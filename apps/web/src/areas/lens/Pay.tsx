@@ -58,6 +58,7 @@ import { WorkspaceLabel, useWorkspaceLabels } from '../../labels/workspace'
 import { PAY_OUT } from '../../labels/capabilities'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { PayToAPerson } from './PayPerson'
+import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
 import { ListFileDownload } from './ListFile'
 
 // Pay.tsx — B30.96: money out of an account. Saved payees outside Talyvor, each checked against its account by the account
@@ -423,7 +424,8 @@ function PayForm({
   const first = payee !== undefined && !sent.some((p) => p.payee_id === payee.id)
   const risky = SCAM_QUESTIONS.some((q) => answers[q.key] === true)
   const checked = !first || (SCAM_QUESTIONS.every((q) => answers[q.key] !== undefined) && (!risky || stillPay))
-  const complete = account !== undefined && payee !== undefined && !payee.needs_confirmation && minor !== null && checked
+  const { steps, missing } = useMoneySteps('pay', account?.currency)
+  const complete = !missing && account !== undefined && payee !== undefined && !payee.needs_confirmation && minor !== null && checked
   const preparedFor = payee === undefined ? undefined : waiting.find((r) => (r.items ?? []).some((i) => i.payee_id === payee.id))
   // B58.8 — Lens pays live money at a person's word only once the workspace has a passkey or a phone key that can sign
   // (Lens B58.7), so with none the step to add one stands where Send would. The Sandbox pays as before.
@@ -454,8 +456,9 @@ function PayForm({
     },
     onError: () => playSound('refused'),
   })
-  const why =
-    payee === undefined
+  const why = missing
+    ? STEPS_FIRST
+    : payee === undefined
       ? 'Choose who to pay.'
       : payee.needs_confirmation
         ? `Confirm ${payee.name} with a passkey first.`
@@ -480,6 +483,7 @@ function PayForm({
           <h2 className="font-display text-head font-bold text-ink">Pay a saved payee</h2>
           <WorkspaceLabel capability={PAY_OUT} />
         </div>
+        {missing ? <MoneySteps steps={steps} /> : null}
         <Field label="From">
           {/* What the account holds sits inside the box, at its end, as the reference draws it. */}
           <span className="relative block">
@@ -620,7 +624,11 @@ function PayForm({
             </PocketButton>
           </div>
         )}
-        {pay.isError ? <Said ok={false}>{refusalText(pay.error)}</Said> : null}
+        {pay.isError ? (
+          <Said ok={false}>
+            <RefusalWords error={pay.error} fallback={refusalText(pay.error)} />
+          </Said>
+        ) : null}
         {made !== null ? (
           <Said ok>
             <span className="font-figure">{formatMinor(made.amount_minor, made.currency)}</span> to {made.payee_name}: {paymentStatus(made.status).text.toLowerCase()}

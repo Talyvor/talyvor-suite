@@ -8,6 +8,7 @@ import { CURRENCY_ACCOUNT } from '../../labels/capabilities'
 import { BOOK_KEY } from './AgentBank'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { readFailure } from './WalletMoney'
+import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
 import { type CurrencyAccount, agentBankApi, newMoveKey, refusalText, useAccount } from './agentBankApi'
 
 // AgentFunding.tsx — B61.84: Add money and Take back, as Pocket Live's fund and take panels draw them. The owner or an
@@ -112,7 +113,8 @@ export function AgentFundingDialog({
     },
     onError: () => playSound('refused'),
   })
-  const ready = agentAccount !== undefined && companyAccount !== undefined && minor !== null
+  const { steps, missing } = useMoneySteps('agent', currency || undefined)
+  const ready = !missing && agentAccount !== undefined && companyAccount !== undefined && minor !== null
   return (
     <Dialog
       position="panel"
@@ -145,14 +147,16 @@ export function AgentFundingDialog({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={!ready} disabledReason={!ready ? 'Add an amount first.' : undefined} onClick={() => setConfirming(true)}>
+            <Button type="button" disabled={!ready} disabledReason={missing ? STEPS_FIRST : !ready ? 'Add an amount first.' : undefined} onClick={() => setConfirming(true)}>
               Continue
             </Button>
           </>
         )
       }
     >
-      {read.isError ? (
+      {missing ? (
+        <MoneySteps steps={steps} />
+      ) : read.isError ? (
         <p className="text-body text-ink-2">{readFailure(read.error, 'Your accounts')}</p>
       ) : read.isPending ? (
         <p className="text-body text-ink-3">Reading…</p>
@@ -286,7 +290,9 @@ function Refused({ error }: { error: unknown }) {
   return (
     <p className="flex items-start gap-1.5 text-body text-danger" role="alert">
       <Icon name="x" size={16} />
-      <span>{refusalText(error)}</span>
+      <span>
+        <RefusalWords error={error} fallback={refusalText(error)} />
+      </span>
     </p>
   )
 }

@@ -74,6 +74,15 @@ describe('the Capability terms screen', () => {
     expect(bff.convert().status).toBe(201)
   })
 
+  it('B61.138: a money step’s link, ?capability=fx, opens fx’s terms to read and accept', async () => {
+    mockBff()
+    window.history.pushState({}, '', '/settings/terms?capability=fx')
+    render(<App />)
+    const fx = await screen.findByTestId('terms-fx')
+    expect(await within(fx).findByRole('button', { name: 'Accept version 1' })).toBeTruthy()
+    expect(within(screen.getByTestId('terms-payments_out')).queryByTestId('terms-text')).toBeNull()
+  })
+
   it('shows Lens’s sentence when a newer version was published while the owner read the old one', async () => {
     const bff = mockBff()
     window.history.pushState({}, '', '/settings/terms')

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card, Chip, Dialog, EmptyState, Field, Icon, Input, KindTile, Select, pocketFocusRing, showSnack, showToast, type ChipTone } from '@talyvor/ui/pocket'
 import { cn, inlineLink } from '@talyvor/ui'
 import { readFailure } from './WalletMoney'
+import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
 import { BOOK_KEY } from './AgentBank'
 import { WorkspaceLabel } from '../../labels/workspace'
 import { PAY_IN } from '../../labels/capabilities'
@@ -172,6 +173,7 @@ function OpenAccountDialog({ onClose }: { onClose: () => void }) {
   const [holder, setHolder] = useState('')
   const [currency, setCurrency] = useState('GBP')
   const agents = (book.data?.agents ?? []).filter((a) => !a.archived_at)
+  const { steps, missing } = useMoneySteps('open', currency)
   const open = useMutation({
     mutationFn: () => agentBankApi.openMoneyAccount(currency, holder),
     onSuccess: (a) => {
@@ -191,19 +193,20 @@ function OpenAccountDialog({ onClose }: { onClose: () => void }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="open-account" variant="primary" disabled={open.isPending}>
+          <Button type="submit" form="open-account" variant="primary" disabled={missing || open.isPending} disabledReason={missing ? STEPS_FIRST : undefined}>
             {open.isPending ? 'Opening…' : 'Open account'}
           </Button>
         </>
       }
     >
       <p>You choose a currency (dollars, pounds or euros) and whose account it is: the company’s or an agent’s.</p>
+      {missing ? <MoneySteps steps={steps} /> : null}
       <form
         id="open-account"
         className="grid gap-3.5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!open.isPending) open.mutate()
+          if (!missing && !open.isPending) open.mutate()
         }}
       >
         <Field label="Whose account">
@@ -228,7 +231,7 @@ function OpenAccountDialog({ onClose }: { onClose: () => void }) {
       </form>
       {open.isError ? (
         <p role="alert" className="text-ink">
-          {refusalText(open.error)}
+          <RefusalWords error={open.error} fallback={refusalText(open.error)} />
         </p>
       ) : null}
     </Dialog>

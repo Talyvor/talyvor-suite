@@ -1,19 +1,18 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn, inlineLink } from '@talyvor/ui'
 import { Button, Card, Chip, Crumb, pocketFocusRing, type ChipTone } from '@talyvor/ui/pocket'
 import { Markdown } from '../chat/Markdown'
 import { formatWhen } from './format'
 import { Note, readFailure } from './WalletMoney'
-import { type WorkspaceTerms, agentBankApi, refusalText } from './agentBankApi'
+import { type WorkspaceTerms, TERMS_KEY, agentBankApi, refusalText } from './agentBankApi'
 
 // CapabilityTerms.tsx — B30.103: each money capability's terms (Lens B30.9). Every capability with terms, its latest
 // version and whether this workspace has accepted it; its text to read; and the button that accepts the version read.
 // Until a capability's latest terms are accepted Lens refuses its money, test or live, so accepting here is what lets
 // its first use through. Lens decides who may accept and which version is the latest; a refusal shows its sentence.
 
-export const TERMS_KEY = ['capability-terms']
 const termsTextKey = (capability: string) => ['capability-terms', capability]
 
 /** " by <who>" when Lens names the person by an address a reader knows; nothing for an internal id such as jwt:user:…. */
@@ -31,7 +30,9 @@ function state(t: WorkspaceTerms): { text: string; tone: ChipTone } {
 
 export function CapabilityTermsScreen() {
   const terms = useQuery({ queryKey: TERMS_KEY, queryFn: agentBankApi.terms })
-  const [open, setOpen] = useState<string | null>(null)
+  // B61.138 — a money step's link names its capability (?capability=), and its terms open ready to read and accept.
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState<string | null>(params.get('capability'))
   const list = terms.data?.terms ?? []
   const accepted = list.filter((t) => t.accepted).length
   // B57.42 — Pocket's w-capability: the crumb, the line, and one white card listing every capability with terms.
