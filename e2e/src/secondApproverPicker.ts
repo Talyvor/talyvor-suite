@@ -1,20 +1,20 @@
 // B17.553 — the second approver picked from Team and roles (Lens B28.464: the roles list names who took each role up), once a run,
 // on a Business workspace of its own. On Team and roles the owner gives two emails the Approver role; only the first signs in to
-// the account with it, as the BFF signs them in (POST /v1/provision/roles on the provisioning secret). Lens's roles list names the
+// the account with it, as the BFF signs them in (POST /v1/provision/roles on the provisioning secret, or in a run without it on
+// the synthetic key, B17.585). Lens's roles list names the
 // person who took the first role up by their user id, and "" for the one nobody has. The owner presses Choose on Second approver:
 // Who lists the person who signed in, by that user id, and not the email nobody has taken up. The owner saves them above 1¢. An
 // agent pays another agent above that line: after the owner's approval it is still held with no pay line on either statement, and
-// after the picked person's approval the retry posts exactly one pay pair. A run without the provisioning secret is a SKIP.
+// after the picked person's approval the retry posts exactly one pay pair.
 
 import type { Page } from 'playwright'
 import { ACTION_TIMEOUT_MS, fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { sessionAnswer, signInWithRole } from './roleSession.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario, type ScenarioCtx } from './scenarios.ts'
 import { giveOnScreen } from './workspaceRoles.ts'
 
-/** cmd/lens/provision_handler.go provisionSecretHeader. */
-const PROVISION_HEADER = 'X-Gateway-Auth'
 /** 3 LXC into the payer; 2 LXC ($0.20 at Lens's $0.10 an LXC) paid above a second-approver line of 1¢. */
 const FUND_ULXC = 3_000_000
 const PAY_ULXC = 2_000_000
@@ -85,7 +85,6 @@ export function secondApproverPicker(open: (ctx: ScenarioCtx) => Promise<Picker>
     run: async (ctx) => {
       const { lens, provisionSecret } = ctx.env
       const user = ctx.app.user
-      if (provisionSecret === '') throw new CannotTest('the Approver signs in to the account on LENS_PROVISION_SECRET, which this run was not given')
       const parse = <T>(text: string): T | undefined => {
         try {
           return JSON.parse(text) as T
@@ -117,13 +116,10 @@ export function secondApproverPicker(open: (ctx: ScenarioCtx) => Promise<Picker>
         }
 
         // 3. Only the first signs in to the account with it.
-        const session = await lens.as('', 'POST', '/v1/provision/roles',
-          { identity: `e2e-picked-approver-${RUN_SALT}-${user.workspaceID}`, email: taken, mode: 'session', account_id: user.workspaceID, ttl_hours: 1 },
-          { [PROVISION_HEADER]: provisionSecret })
-        ctx.evidence.push({ note: `${taken} signs in to the account with the Approver role`, answer: `${session.status} ${session.status === 200 ? '(token withheld)' : session.text.slice(0, 200)}` })
-        if (session.status === 401) throw new CannotTest("Lens refused this run's LENS_PROVISION_SECRET: it is not the value Lens boots with")
-        approverToken = session.status === 200 ? parse<{ token?: string }>(session.text)?.token ?? '' : ''
-        if (approverToken === '') return fail(`${taken} signing in with the Approver role must answer 200 with a session; Lens answered ${session.status} ${session.text.slice(0, 200)}`)
+        const session = await signInWithRole(lens, provisionSecret, user, { email: taken, role: 'approver', identity: `e2e-picked-approver-${RUN_SALT}-${user.workspaceID}` })
+        ctx.evidence.push({ note: `${taken} signs in to the account with the Approver role`, answer: sessionAnswer(session) })
+        approverToken = session.token
+        if (approverToken === '') return fail(`${taken} signing in with the Approver role must answer 200 with a session; Lens answered ${session.status} on ${session.via} ${session.text.slice(0, 200)}`)
 
         // 4. Lens's roles list names who took each role up: the person's user id, and "" for the role nobody has.
         const roles = await lens.act<{ items: { email: string; role: string; user_id?: string }[] | null }>(user, 'GET', '/v1/workspaces/{ws}/roles')

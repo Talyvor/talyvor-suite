@@ -1,18 +1,18 @@
 // B17.537 — two-person approval above a second amount (B28.40, Lens B28.315), on Lens's API, once a run, on a Business workspace of
 // its own. The owner gives a person the Approver role on Team and roles; that person signs in to the account with it, as the BFF
-// signs them in (POST /v1/provision/roles on the provisioning secret), and the owner names them the second approver above 1¢. An
+// signs them in (POST /v1/provision/roles on the provisioning secret, or in a run without it on the synthetic key, B17.585), and
+// the owner names them the second approver above 1¢. An
 // agent pays another agent above that line: Lens holds it 202 for approval whatever the agent's own rules say. The owner's approval
 // leaves it pending, "Approved by you. Waiting for a second approver.", and the retry is still held with no pay line on either
 // statement; the owner approving again is refused 409. The Approver's approval approves it, and the retry posts exactly one pay
-// pair: the amount off the payer's statement and onto the payee's. A run without the provisioning secret is a SKIP, never a pass.
+// pair: the amount off the payer's statement and onto the payee's.
 
 import { fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { sessionAnswer, signInWithRole } from './roleSession.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario } from './scenarios.ts'
 
-/** cmd/lens/provision_handler.go provisionSecretHeader. */
-const PROVISION_HEADER = 'X-Gateway-Auth'
 /** 3 LXC into the payer; 2 LXC ($0.20 at Lens's $0.10 an LXC) paid above a second-approver line of 1¢. */
 const FUND_ULXC = 3_000_000
 const PAY_ULXC = 2_000_000
@@ -33,7 +33,6 @@ export function secondApprover(): Scenario {
     run: async (ctx) => {
       const { lens, provisionSecret } = ctx.env
       const user = ctx.app.user
-      if (provisionSecret === '') throw new CannotTest('the Approver signs in to the account on LENS_PROVISION_SECRET, which this run was not given')
       const note = (what: string, r: { status: number; text: string }) => ctx.evidence.push({ note: what, answer: `${r.status} ${r.text.slice(0, 300)}` })
       const parse = <T>(text: string): T | undefined => {
         try {
@@ -56,13 +55,10 @@ export function secondApprover(): Scenario {
       const given = await lens.act(user, 'PUT', '/v1/workspaces/{ws}/roles', { email, role: 'approver' })
       ctx.evidence.push({ note: `the owner gives ${email} the Approver role`, answer: said(given) })
       if (!given.ok) return fail(`giving ${email} the Approver role on Team and roles must answer 200; Lens answered ${said(given)}`)
-      const session = await lens.as('', 'POST', '/v1/provision/roles',
-        { identity: `e2e-second-approver-${RUN_SALT}-${user.workspaceID}`, email, mode: 'session', account_id: user.workspaceID, ttl_hours: 1 },
-        { [PROVISION_HEADER]: provisionSecret })
-      ctx.evidence.push({ note: `${email} signs in to the account with the Approver role`, answer: `${session.status} ${session.status === 200 ? '(token withheld)' : session.text.slice(0, 200)}` })
-      if (session.status === 401) throw new CannotTest("Lens refused this run's LENS_PROVISION_SECRET: it is not the value Lens boots with")
-      const approverToken = session.status === 200 ? parse<{ token?: string; role?: string }>(session.text)?.token ?? '' : ''
-      if (approverToken === '') return fail(`${email} signing in with the Approver role must answer 200 with a session; Lens answered ${session.status} ${session.text.slice(0, 200)}`)
+      const session = await signInWithRole(lens, provisionSecret, user, { email, role: 'approver', identity: `e2e-second-approver-${RUN_SALT}-${user.workspaceID}` })
+      ctx.evidence.push({ note: `${email} signs in to the account with the Approver role`, answer: sessionAnswer(session) })
+      const approverToken = session.token
+      if (approverToken === '') return fail(`${email} signing in with the Approver role must answer 200 with a session; Lens answered ${session.status} on ${session.via} ${session.text.slice(0, 200)}`)
       const roles = await lens.act<{ items: { email: string; role: string; user_id: string }[] | null }>(user, 'GET', '/v1/workspaces/{ws}/roles')
       ctx.evidence.push({ note: 'the owner reads Team and roles', answer: said(roles) })
       const person = roles.ok ? (roles.value.items ?? []).find((r) => r.email === email) : undefined

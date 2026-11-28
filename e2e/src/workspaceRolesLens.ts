@@ -1,19 +1,18 @@
 // B17.545 — roles: Viewer, Finance, Approver, Admin (Lens B28.342, the Lens side of B28.70), on Lens's API, once a run, on a
 // workspace of its own. The owner gives four emails the four roles (PUT /v1/workspaces/{ws}/roles) and each person signs in with
-// theirs the way the BFF signs in a person who proved their email (POST /v1/provision/roles on the provisioning secret). Every
-// role reads the agent's summary. The Viewer's and the Approver's funds are refused 403 and write no posting; Finance's posts
-// exactly one. An agent's payment above its approval amount waits: the Viewer's and Finance's approvals are refused and it stays
-// pending with no posting; the Approver's approves it, and the agent's payment then posts once on each agent's account. Admin
-// does all but the owner's own parts: their try at giving a role is refused and the owner's list is as it was. A run without
-// the provisioning secret is a SKIP, never a pass.
+// theirs the way the BFF signs in a person who proved their email (POST /v1/provision/roles on the provisioning secret), or, in a
+// run without it, on the synthetic key (B17.585, Lens B17.584). Every role reads the agent's summary. The Viewer's and the
+// Approver's funds are refused 403 and write no posting; Finance's posts exactly one. An agent's payment above its approval
+// amount waits: the Viewer's and Finance's approvals are refused and it stays pending with no posting; the Approver's approves
+// it, and the agent's payment then posts once on each agent's account. Admin does all but the owner's own parts: their try at
+// giving a role is refused and the owner's list is as it was.
 
 import { fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { sessionAnswer, signInWithRole } from './roleSession.ts'
 import { books, movedBy, said, type Side } from './routes.ts'
 import { CannotTest, type Scenario } from './scenarios.ts'
 
-/** cmd/lens/provision_handler.go provisionSecretHeader. */
-const PROVISION_HEADER = 'X-Gateway-Auth'
 const START_ULXC = 3_000_000
 const FUND_ULXC = 1_000_000
 const APPROVAL_ABOVE_ULXC = 1_000_000
@@ -35,7 +34,6 @@ export function workspaceRolesLens(): Scenario {
     run: async (ctx) => {
       const { lens, provisionSecret } = ctx.env
       const user = ctx.app.user
-      if (provisionSecret === '') throw new CannotTest('each person signs in to the account with their role on LENS_PROVISION_SECRET, which this run was not given')
       const ws = `/v1/workspaces/${user.workspaceID}`
       const note = (what: string, r: { status: number; text: string }) => ctx.evidence.push({ note: what, answer: `${r.status} ${r.text.slice(0, 200)}` })
 
@@ -60,19 +58,10 @@ export function workspaceRolesLens(): Scenario {
         const given = await lens.as(user.token, 'PUT', `${ws}/roles`, { email, role })
         note(`the owner gives ${email} the ${role} role`, given)
         if (given.status !== 200) return fail(`the owner giving ${email} the ${role} role must answer 200; Lens answered ${given.status} ${given.text.slice(0, 200)}`)
-        const session = await lens.as('', 'POST', '/v1/provision/roles',
-          { identity: `e2e-roles-lens-${role}-${RUN_SALT}-${user.workspaceID}`, email, mode: 'session', account_id: user.workspaceID, ttl_hours: 1 },
-          { [PROVISION_HEADER]: provisionSecret })
-        ctx.evidence.push({ note: `${email} signs in to the account as ${role}`, answer: `${session.status} ${session.status === 200 ? '(token withheld)' : session.text.slice(0, 200)}` })
-        if (session.status === 401) throw new CannotTest("Lens refused this run's LENS_PROVISION_SECRET: it is not the value Lens boots with")
-        let token = ''
-        try {
-          token = session.status === 200 ? (JSON.parse(session.text) as { token?: string }).token ?? '' : ''
-        } catch {
-          token = ''
-        }
-        if (token === '') return fail(`${email} signing in as ${role} must answer 200 with a session; Lens answered ${session.status} ${session.text.slice(0, 200)}`)
-        tokens[role] = token
+        const session = await signInWithRole(lens, provisionSecret, user, { email, role, identity: `e2e-roles-lens-${role}-${RUN_SALT}-${user.workspaceID}` })
+        ctx.evidence.push({ note: `${email} signs in to the account as ${role}`, answer: sessionAnswer(session) })
+        if (session.token === '') return fail(`${email} signing in as ${role} must answer 200 with a session; Lens answered ${session.status} on ${session.via} ${session.text.slice(0, 200)}`)
+        tokens[role] = session.token
       }
 
       // 3. Every role reads the agent's summary.

@@ -6,8 +6,9 @@ import type { Evidence, ScenarioCtx, Verdict } from '../src/scenarios.ts'
 import { ROLE_NAME, type Team, workspaceRoles } from '../src/workspaceRoles.ts'
 
 // B17.540 — workspace-roles against the stub Lens (selftest/stub-second-approver.ts), which holds what each role may do as Lens
-// B28.342 does: it passes there, FAILs on a Lens where a Viewer's fund moves the money (STUB_BREAK=role-viewer-funds), and SKIPs
-// without the provisioning secret. Team and roles is the owner's own Lens routes here; the self-test presses the screen.
+// B28.342 does: it passes there, FAILs on a Lens where a Viewer's fund moves the money (STUB_BREAK=role-viewer-funds), and signs
+// the role person in on the synthetic key without the provisioning secret (B17.585). Team and roles is the owner's own Lens
+// routes here; the self-test presses the screen.
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -72,7 +73,9 @@ describe('workspace-roles (B17.540)', () => {
     expect(verdict.detail).toMatch(/^a Viewer's fund must be refused 403 and write no posting; Lens answered 200/)
   })
 
-  it('SKIPs without the provisioning secret', async () => {
-    await expect(runAgainstStub('', '')).rejects.toThrow(/LENS_PROVISION_SECRET/)
+  it('B17.585: without the provisioning secret it signs the role person in on the synthetic key, and passes', async () => {
+    const { verdict, evidence } = await runAgainstStub('', '')
+    expect(verdict).toMatchObject({ pass: true })
+    expect(evidence.find((e) => e.note?.endsWith('signs in to the account as Viewer'))?.answer).toMatch(/^200 on the synthetic key \(token withheld\)$/)
   })
 }, 60_000)

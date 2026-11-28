@@ -4,6 +4,8 @@
 //   GET/PUT /v1/workspaces/{ws}/roles               the roles the owner gave, by email; a role taken up names its user_id
 //   DELETE  /v1/workspaces/{ws}/roles?email=…       B17.540: the role taken away, 204, and every session it gave ended
 //   POST    /v1/provision/roles                     the BFF, on the provisioning secret: {"mode": "session"} mints a role session
+//   POST    /v1/synthetic/workspaces/{ws}/role-session  B17.585 (Lens B17.584): the same session on the synthetic key, for the
+//                                                   role the owner gave that email (none 404, another 403)
 //   GET/PUT /v1/workspaces/{ws}/second-approver     who, and the amount above which an agent's payment needs them
 //   POST    /v1/workspaces/{ws}/second-approver/challenge
 //
@@ -94,13 +96,35 @@ export class SecondApproverDesk {
     if (mode !== 'session') return this.json(res, 400, { error: 'mode must be list or session' }), true
     const role = (this.roles.get(account_id) ?? []).find((r) => r.email === email.toLowerCase())
     if (role === undefined) return this.json(res, 404, { error: 'no such account' }), true
+    return this.takeUp(res, account_id, role, identity), true
+  }
+
+  /**
+   * B17.585 — POST /v1/synthetic/workspaces/{ws}/role-session (Lens B17.584), the synthetic key already checked: the role session
+   * /v1/provision/roles mints, for a test workspace only and only the role the owner gave that email.
+   */
+  async synthetic(req: IncomingMessage, res: ServerResponse, path: string, isTest: (ws: string) => boolean): Promise<boolean> {
+    const m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/role-session$/.exec(path)
+    if (m === null || req.method !== 'POST') return false
+    const ws = decodeURIComponent(m[1])
+    const { email = '', role: asked = '' } = await this.body<{ email?: string; role?: string }>(req)
+    if (email === '' || asked === '') return this.json(res, 400, { error: 'email and role required' }), true
+    if (!isTest(ws)) return this.json(res, 404, { error: 'no such test workspace' }), true
+    const role = (this.roles.get(ws) ?? []).find((r) => r.email === email.toLowerCase())
+    if (role === undefined) return this.json(res, 404, { error: 'workspace: that email has no role in this workspace' }), true
+    if (role.role !== asked) return this.json(res, 403, { error: 'that email holds another role in this workspace' }), true
+    return this.takeUp(res, ws, role, `synthetic-role|${role.email}`), true
+  }
+
+  /** The person identity names takes up role in ws, and is answered a session of it. */
+  private takeUp(res: ServerResponse, ws: string, role: Role, identity: string): void {
     const person = 'p' + createHash('sha256').update(identity).digest('hex').slice(0, 26)
-    if (role.signed_in && role.user_id !== person) return this.json(res, 409, { error: 'workspace: that role was taken up by another person' }), true
+    if (role.signed_in && role.user_id !== person) return this.json(res, 409, { error: 'workspace: that role was taken up by another person' })
     role.signed_in = true
     role.user_id = person
     const token = `role_${randomBytes(16).toString('hex')}`
-    this.sessions.set(token, { ws: account_id, person, role: role.role, email: role.email })
-    return this.json(res, 200, { workspace_id: account_id, role: role.role, token, expires_at: new Date(Date.now() + 3600e3).toISOString() }), true
+    this.sessions.set(token, { ws, person, role: role.role, email: role.email })
+    this.json(res, 200, { workspace_id: ws, role: role.role, token, expires_at: new Date(Date.now() + 3600e3).toISOString() })
   }
 
   /** The owner's routes: the roles and the second-approver line. */
