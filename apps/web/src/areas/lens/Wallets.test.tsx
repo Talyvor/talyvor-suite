@@ -32,20 +32,39 @@ const OWN_BANK = { id: 'payee_own', name: 'Maya Lind', country: 'US', routing_nu
 const SUPPLIER = { ...OWN_BANK, id: 'payee_lf', name: 'Lumen Freight GmbH', own: false }
 
 let kind: string
+let type: string
+let accounts: ReturnType<typeof acct>[]
 let posts: { path: string; body: Record<string, unknown>; key: string | null }[]
 let creds: string[]
+/** B61.138 — the identity level and whether the account terms are accepted; null leaves Lens unasked (no step shows). */
+let readiness: { level: string; accepted: boolean } | null
 
 beforeEach(() => {
   kind = 'hybrid'
+  type = 'business'
+  accounts = ACCOUNTS
   posts = []
   creds = []
+  readiness = null
   Object.defineProperty(navigator, 'credentials', { value: { get: vi.fn().mockResolvedValue(ASSERTION), create: vi.fn() }, configurable: true })
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).split('?')[0]
     if (init?.method === 'POST') posts.push({ path, body: JSON.parse(String(init.body)), key: new Headers(init.headers).get('Idempotency-Key') })
-    if (path === '/api/workspace/account') return json({ account_type: 'business', money_kind: kind })
+    if (path === '/api/workspace/account') return json({ account_type: type, money_kind: kind })
+    if (path === '/api/verification' && readiness) return json({ level: readiness.level, meaning: '', live_level: 'L0', live_meaning: '', checks: [] })
+    if (path === '/api/terms' && readiness) {
+      const terms = { capability: 'currency_accounts', name: 'Accounts in pounds, euros, dollars and USDC', class: 'RED', version: 2, published_at: '2026-10-01T09:00:00Z' }
+      const accepted = { capability: 'currency_accounts', version: 2, person: 'maya@example.com', accepted_at: '2026-11-01T09:00:00Z' }
+      return json({ terms: [readiness.accepted ? { ...terms, accepted } : terms] })
+    }
     if (path === '/api/agents') return json({ workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0, agents: [{ id: 'agt_remy', name: 'Remy', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:00:00Z' }] })
-    if (path === '/api/money/accounts') return json({ accounts: ACCOUNTS })
+    if (path === '/api/money/accounts' && init?.method === 'POST') {
+      const opened = acct('macc_own_eur', 'EUR', 'company', 0)
+      accounts = [...accounts, opened]
+      return json(opened, 201)
+    }
+    if (path === '/api/money/accounts') return json({ accounts })
+    if (path === '/api/money/accounts/macc_own_eur/top-up') return json({ id: 'ent_2' }, 201)
     if (path === '/api/money/payees') return json({ payees: [OWN_BANK, SUPPLIER] })
     if (path === '/api/money/accounts/macc_usd/top-up') return json({ id: 'ent_1' }, 201)
     if (path === '/api/money/accounts/macc_usd/withdraw/challenge' || path === '/api/money/convert/challenge') return json({ challenge: 'Y2g', allow_credentials: creds, user_verification: 'required' })
@@ -182,5 +201,49 @@ describe('Wallets — each action confirms first', () => {
     show('/money/wallets?do=convert')
     await screen.findByTestId('wallets-fiat')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+// B61.137 — a new personal Fiat account holds only its agent's Euro account: Add money and Withdraw open the owner's own
+// account inside the panel, in Euro, worded for the account's type, then ask the amount. Never "Open an account on Invoices".
+describe('Wallets — no account of your own yet', () => {
+  beforeEach(() => {
+    kind = 'fiat'
+    accounts = [acct('macc_agent_eur', 'EUR', 'agent', 0, 'agt_remy')]
+    readiness = { level: 'L3', accepted: true }
+  })
+
+  it('personal: Home’s Add money opens your account in Euro in the panel, then adds the money to it', async () => {
+    type = 'personal'
+    show('/money/wallets?do=top-up')
+    const dialog = await screen.findByRole('dialog', { name: 'Add money' })
+    expect(read(await within(dialog).findByTestId('wallets-open-own'))).toContain('To add money, open your account in Euro first.')
+    expect(within(dialog).queryByText(/Invoices/)).toBeNull()
+    expect(read(screen.getByTestId('wallets-tile-EUR'))).not.toContain('All yours')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open your account in Euro' }))
+    await waitFor(() => expect(posts[0]).toMatchObject({ path: '/api/money/accounts', body: { currency: 'EUR', agent_id: '' } }))
+    fireEvent.change(await within(dialog).findByRole('textbox', { name: 'Amount' }), { target: { value: '40' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }))
+    expect(read(await screen.findByTestId('top-up-confirm'))).toContain('Your account · EUR')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add money' }))
+    await waitFor(() => expect(posts.map((p) => p.path)).toEqual(['/api/money/accounts', '/api/money/accounts/macc_own_eur/top-up']))
+    expect(posts[1].body).toEqual({ amount_minor: 4_000 })
+  })
+
+  it('business: Withdraw opens the company’s account', async () => {
+    show('/money/wallets?do=withdraw')
+    const dialog = await screen.findByRole('dialog', { name: 'Withdraw' })
+    expect(read(await within(dialog).findByTestId('wallets-open-own'))).toContain('To withdraw, open the company’s account in Euro first.')
+    expect(within(dialog).getByRole('button', { name: 'Open the company’s account in Euro' })).toBeTruthy()
+  })
+
+  it('terms not accepted: the steps show, never a button Lens would refuse', async () => {
+    type = 'personal'
+    readiness = { level: 'L3', accepted: false }
+    show('/money/wallets?do=top-up')
+    const dialog = await screen.findByRole('dialog', { name: 'Add money' })
+    expect(read(await within(dialog).findByTestId('money-step-terms-currency_accounts'))).toBe('Accept the terms for Accounts in pounds, euros and dollars')
+    expect(within(dialog).queryByRole('button', { name: 'Open your account in Euro' })).toBeNull()
+    expect(posts).toEqual([])
   })
 })

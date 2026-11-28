@@ -8,7 +8,8 @@ import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySte
 import { BOOK_KEY } from './AgentBank'
 import { WorkspaceLabel } from '../../labels/workspace'
 import { PAY_IN } from '../../labels/capabilities'
-import { type CurrencyAccount, type Invoice, type InvoiceRequest, FIATS, agentBankApi, formatMinor, minorOf, refusalText } from './agentBankApi'
+import { type CurrencyAccount, type Invoice, type InvoiceRequest, FIATS, agentBankApi, formatMinor, minorOf, refusalText, useAccount, usePersonal } from './agentBankApi'
+import { accountCurrency } from './Budgets'
 
 // Invoices.tsx — B30.97: invoices and their pay links (Lens B30.20). An agent's currency account issues an invoice —
 // lines with optional VAT, a due date, a reminder — and sends a public pay link that takes a card, a transfer quoting the
@@ -166,19 +167,26 @@ export function InvoicesScreen() {
   )
 }
 
-/** Open the company's or an agent's account in a currency (Lens B30.13): an agent's is a sub-account of the company's. */
+/** Open the company's or an agent's account in a currency (Lens B30.13): an agent's is a sub-account of the company's.
+ *  B61.137 — the owner's own is named for the account's type, as Wallets names it, and it starts on the account's own
+ *  currency. */
 function OpenAccountDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
+  const { shows } = useAccount()
+  const personal = usePersonal()
+  const owner = shows?.owner ?? 'The company'
   const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
+  const accounts = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts })
   const [holder, setHolder] = useState('')
-  const [currency, setCurrency] = useState('GBP')
+  const [chosen, setCurrency] = useState<string | null>(null)
+  const currency = chosen ?? accountCurrency(accounts.data?.accounts ?? [])
   const agents = (book.data?.agents ?? []).filter((a) => !a.archived_at)
   const { steps, missing } = useMoneySteps('open', currency)
   const open = useMutation({
     mutationFn: () => agentBankApi.openMoneyAccount(currency, holder),
     onSuccess: (a) => {
       void qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY })
-      const whose = holder === '' ? 'The company' : (agents.find((x) => x.id === holder)?.name ?? a.name)
+      const whose = holder === '' ? owner : (agents.find((x) => x.id === holder)?.name ?? a.name)
       showSnack({ title: `Opened: ${whose} · ${a.currency}`, line: 'It opens its statement from Accounts.' })
       onClose()
     },
@@ -199,7 +207,7 @@ function OpenAccountDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <p>You choose a currency (dollars, pounds or euros) and whose account it is: the company’s or an agent’s.</p>
+      <p>You choose a currency (dollars, pounds or euros) and whose account it is: {personal ? 'yours' : 'the company’s'} or an agent’s.</p>
       {missing ? <MoneySteps steps={steps} /> : null}
       <form
         id="open-account"
@@ -211,7 +219,7 @@ function OpenAccountDialog({ onClose }: { onClose: () => void }) {
       >
         <Field label="Whose account">
           <Select value={holder} onChange={(e) => setHolder(e.target.value)}>
-            <option value="">The company</option>
+            <option value="">{owner}</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
