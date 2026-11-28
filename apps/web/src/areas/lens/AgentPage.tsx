@@ -17,6 +17,7 @@ import { AgentMoneySection } from './AgentMoney'
 import { TopUpLink } from './AgentWalletActions'
 import { LowBalanceCard } from './LowBalanceCard'
 import { AllowanceCard } from './AllowanceCard'
+import { TaskBudgetCard } from './TaskBudgetCard'
 import { DownloadFailed, dayIn, lineWhat, lineWhen, useMonthFile } from './AgentStatement'
 import { approvalSheetTo } from './ApprovalSheet'
 import { PAYEES_KEY } from './Pay'
@@ -33,6 +34,7 @@ import { merchantCategoriesText } from './merchantCategories'
 // B61.84: its Balance card's Add money and Take back move money between the company's account and the agent's.
 // B28.61: under the Balance card, the agent's low-balance alert for each of its accounts.
 // B28.33: under that, its monthly allowance for each of its pound, euro and dollar accounts.
+// B28.34: under that, its budgets for one task each, until a time; what it did not spend goes back when one ends.
 // B48.44: opened from its wallet_topup_link (?top_up=<move>), above the Balance card, the top-up it asked for.
 
 /** Under BOOK_KEY, so every pause, resume, move and archive that refreshes the book refreshes the page too. */
@@ -482,6 +484,7 @@ export function AgentSummaryView({ id }: { id: string }) {
               <BalanceCard s={s} />
               {s.agent.archived_at ? null : <LowBalanceCard agent={s.agent} accounts={s.currency_accounts ?? []} />}
               {s.agent.archived_at ? null : <AllowanceCard agent={s.agent} accounts={s.currency_accounts ?? []} />}
+              {s.agent.archived_at ? null : <TaskBudgetCard agent={s.agent} accounts={s.currency_accounts ?? []} />}
               {(s.approvals ?? [])
                 .filter((a) => a.status === 'pending')
                 .map((a) => (

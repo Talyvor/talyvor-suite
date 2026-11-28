@@ -194,6 +194,56 @@ func (a *app) handleMoneyAllowanceRuns(w http.ResponseWriter, r *http.Request, t
 	a.lensRelay(w, r, t.token, http.MethodGet, "/v1/money/allowances/"+url.PathEscape(id)+"/runs", nil, "allowance runs")
 }
 
+// B28.34 — a budget for one task that ends at a time, on this session's own token (Lens B28.310).
+//
+//	GET  /api/money/task-budgets?agent_id=   the budgets, the latest first, each with what was spent and what went back
+//	POST /api/money/task-budgets             {agent_id, task, currency, amount_minor, expires_at, idempotency_key} — pay the
+//	                                         agent the budget from the company's account now; what is left goes back at expires_at
+//	POST /api/money/task-budgets/{id}/end    end it now and send what is left back
+//
+// Lens decides who may give one (the owner or an admin), refuses a reused idempotency_key with another budget, and returns
+// what is left once, however often its scheduler runs.
+func (a *app) handleMoneyTaskBudgets(w http.ResponseWriter, r *http.Request, t tenant) {
+	switch r.Method {
+	case http.MethodGet:
+		path := "/v1/money/task-budgets"
+		if id := r.URL.Query().Get("agent_id"); id != "" {
+			path += "?" + url.Values{"agent_id": {id}}.Encode()
+		}
+		a.lensRelay(w, r, t.token, http.MethodGet, path, nil, "task budgets")
+	case http.MethodPost:
+		var in struct {
+			AgentID        string `json:"agent_id"`
+			Task           string `json:"task"`
+			Currency       string `json:"currency"`
+			AmountMinor    int64  `json:"amount_minor"`
+			ExpiresAt      string `json:"expires_at"`
+			IdempotencyKey string `json:"idempotency_key"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+			return
+		}
+		// UPSTREAM-BINDS-ONLY lensMoneyTaskBudgetBody: created_at, detail, ended_at, fund_entry_id, funding, id, return_entry_id, returned_minor, spent_minor, status, workspace_id
+		body, _ := json.Marshal(in)
+		a.lensRelay(w, r, t.token, http.MethodPost, "/v1/money/task-budgets", body, "task budgets")
+	default:
+		methodNotAllowed(w, "GET, POST")
+	}
+}
+
+func (a *app) handleMoneyTaskBudgetEnd(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	id, ok := pathID(w, "task budget id", r.PathValue("id"))
+	if !ok {
+		return
+	}
+	a.lensRelay(w, r, t.token, http.MethodPost, "/v1/money/task-budgets/"+url.PathEscape(id)+"/end", nil, "task budget")
+}
+
 // B41.20 — the payments that recur, on this session's own token.
 //
 //	GET /api/money/spending/subscriptions   each card payment or payment out that recurs weekly or monthly, with its next date,

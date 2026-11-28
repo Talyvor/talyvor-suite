@@ -849,6 +849,10 @@ const BY_PATH: Record<string, unknown> = {
   '/api/money/allowances/mal_1/runs': {
     runs: [{ allowance_id: 'mal_1', period: '2026-10', swept_minor: 4_500, funded_minor: 20_000, status: 'funded', created_at: '2026-10-01T00:01:00Z' }],
   },
+  '/api/money/task-budgets': {
+    task_budgets: [{ id: 'mtb_1', agent_id: 'agt_research', task: 'Pull the Q3 filings for the board pack', currency: 'USD', amount_minor: 5_000, funding: 'test',
+      expires_at: '2026-10-06T18:00:00Z', status: 'active', spent_minor: 1_200, returned_minor: 0, created_at: '2026-10-05T09:00:00Z' }],
+  },
   '/api/money/alerts/channels': {
     channels: [
       { id: 'ach_1', kind: 'push', created_at: '2026-09-18T09:00:00Z' },

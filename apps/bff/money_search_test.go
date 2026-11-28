@@ -377,3 +377,59 @@ func TestMoneyAllowancesReachLens(t *testing.T) {
 		t.Fatalf("Lens got %q; want %q", got, want)
 	}
 }
+
+// B28.34 — an agent's task budget is given, listed and ended early through Lens's /v1/money/task-budgets routes: only
+// {agent_id, task, currency, amount_minor, expires_at, idempotency_key} goes up, never funding, and Lens's refusal comes
+// back in its own words.
+func TestMoneyTaskBudgetsReachLens(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == provisionPath {
+			serveFakeProvision(w, r)
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, strings.TrimSpace(r.Method+" "+r.URL.RequestURI()+" "+string(b)))
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && strings.Contains(string(b), `"amount_minor":999999`):
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":"economy: the company's account holds less than the task budget"}`))
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/end"):
+			_, _ = w.Write([]byte(`{"id":"mtb_1","status":"returned","spent_minor":500,"returned_minor":1500}`))
+		case r.Method == http.MethodPost:
+			_, _ = w.Write([]byte(`{"id":"mtb_1","agent_id":"agt_1","task":"Book the venue","currency":"GBP","amount_minor":2000,"status":"active"}`))
+		default:
+			_, _ = w.Write([]byte(`{"task_budgets":[]}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	a := newApp(config{addr: "127.0.0.1:0", lensBaseURL: srv.URL, provisionSecret: testProvisionSecret, webDist: t.TempDir(), authMode: authModeDisabled}, nil)
+
+	if rec := doJSON(a, http.MethodPost, "/api/money/task-budgets", `{"agent_id":"agt_1","task":"Book the venue","currency":"GBP","amount_minor":2000,"expires_at":"2026-12-01T18:00:00Z","idempotency_key":"k1","funding":"live"}`); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"id":"mtb_1"`) {
+		t.Fatalf("give = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/money/task-budgets", `{"agent_id":"agt_1","task":"t","currency":"GBP","amount_minor":999999,"expires_at":"2026-12-01T18:00:00Z","idempotency_key":"k2"}`); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), "holds less than the task budget") {
+		t.Fatalf("too much = %d %s; want 409 in Lens's words", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodGet, "/api/money/task-budgets?agent_id=agt_1&workspace_id=ws_other", ""); rec.Code != http.StatusOK {
+		t.Fatalf("list = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/money/task-budgets/mtb_1/end", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"returned_minor":1500`) {
+		t.Fatalf("end = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodGet, "/api/money/task-budgets/mtb_1/end", ""); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET end = %d; want 405", rec.Code)
+	}
+	want := []string{
+		`POST /v1/money/task-budgets {"agent_id":"agt_1","task":"Book the venue","currency":"GBP","amount_minor":2000,"expires_at":"2026-12-01T18:00:00Z","idempotency_key":"k1"}`,
+		`POST /v1/money/task-budgets {"agent_id":"agt_1","task":"t","currency":"GBP","amount_minor":999999,"expires_at":"2026-12-01T18:00:00Z","idempotency_key":"k2"}`,
+		"GET /v1/money/task-budgets?agent_id=agt_1",
+		"POST /v1/money/task-budgets/mtb_1/end",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("Lens got %q; want %q", got, want)
+	}
+}

@@ -1198,6 +1198,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Put("/v1/money/allowances", func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensMoneyAllowanceBody",
   },
+  // B28.34 — an agent's budget for one task, given on the agent's page (Lens B28.310).
+  {
+    route: "POST /v1/money/task-budgets",
+    file: "apps/bff/money_search.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleMoneyTaskBudgets(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/money_task_budgets_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/money/task-budgets", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensMoneyTaskBudgetBody",
+  },
   // B52.28 — a Scan agent's watch, set on Scan agents (Lens B52.27).
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/scan-watches",
