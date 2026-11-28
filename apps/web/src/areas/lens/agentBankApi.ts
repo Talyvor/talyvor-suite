@@ -598,6 +598,34 @@ export interface MoneyAllowanceRequest {
   sweep_back: boolean
 }
 
+/** B28.34 — Lens economy.MoneyTaskBudget (B28.310): an agent's budget for one task, paid from the company's account when it
+ *  is given; at expires_at, or when the owner ends it first, what the agent did not spend goes back in one entry. */
+export interface MoneyTaskBudget {
+  id: string
+  agent_id: string
+  task: string
+  currency: string
+  amount_minor: number
+  funding: string
+  expires_at: string
+  /** active until it ends; returned once what was left went back; refused when that return was refused (detail says why) */
+  status: 'active' | 'returned' | 'refused'
+  spent_minor: number
+  returned_minor: number
+  detail?: string
+  ended_at?: string
+  created_at: string
+}
+
+export interface MoneyTaskBudgetRequest {
+  agent_id: string
+  task: string
+  currency: string
+  amount_minor: number
+  expires_at: string
+  idempotency_key: string
+}
+
 export interface LimitAlert {
   id: string
   kind: 'budget' | 'card' | 'agent_limit'
@@ -1506,6 +1534,11 @@ export const agentBankApi = {
   setAllowance: (a: MoneyAllowanceRequest) => send<MoneyAllowance>('PUT', '/api/money/allowances', a),
   stopAllowance: (id: string) => send<void>('DELETE', `/api/money/allowances/${e(id)}`),
   allowanceRuns: (id: string) => getJSON<{ runs: MoneyAllowanceRun[] | null }>(`/api/money/allowances/${e(id)}/runs`, { runs: 'list' }),
+  // B28.34 — an agent's budget for one task, until a time (Lens B28.310).
+  taskBudgets: (agentId: string) =>
+    getJSON<{ task_budgets: MoneyTaskBudget[] | null }>(`/api/money/task-budgets?agent_id=${e(agentId)}`, { task_budgets: 'list' }),
+  giveTaskBudget: (b: MoneyTaskBudgetRequest) => send<MoneyTaskBudget>('POST', '/api/money/task-budgets', b),
+  endTaskBudget: (id: string) => send<MoneyTaskBudget>('POST', `/api/money/task-budgets/${e(id)}/end`),
   budgets: () => getJSON<{ budgets: SpendBudget[] | null }>('/api/money/budgets', { budgets: 'list' }),
   setBudget: (b: SpendBudgetRequest) => send<SpendBudget>('PUT', '/api/money/budgets', b),
   deleteBudget: (id: string) => send<{ deleted: string }>('DELETE', `/api/money/budgets/${e(id)}`),

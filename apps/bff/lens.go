@@ -705,6 +705,8 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/money/allowances", a.requireTenant(a.handleMoneyAllowances))                // B28.33, money_search.go
 	a.mux.HandleFunc("/api/money/allowances/{id}", a.requireTenant(a.handleMoneyAllowance))            // B28.33, money_search.go
 	a.mux.HandleFunc("/api/money/allowances/{id}/runs", a.requireTenant(a.handleMoneyAllowanceRuns))   // B28.33, money_search.go
+	a.mux.HandleFunc("/api/money/task-budgets", a.requireTenant(a.handleMoneyTaskBudgets))             // B28.34, money_search.go
+	a.mux.HandleFunc("/api/money/task-budgets/{id}/end", a.requireTenant(a.handleMoneyTaskBudgetEnd))  // B28.34, money_search.go
 	a.mux.HandleFunc("/api/money/budgets", a.requireTenant(a.handleMoneyBudgets))                      // B41.39, money_search.go
 	a.mux.HandleFunc("/api/money/budgets/{id}", a.requireTenant(a.handleMoneyBudget))                  // B41.39, money_search.go
 	a.mux.HandleFunc("/api/money/spending/subscriptions", a.requireTenant(a.handleMoneySubscriptions)) // B41.20, money_search.go
