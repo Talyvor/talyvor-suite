@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { PageBackground, personalHues } from '@talyvor/ui/pocket'
@@ -20,15 +20,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // to untick (Sharing.tsx's SharingLine), stating what Lens recorded. needs_pooling_choice is false on
   // every later sign-in, so a returning user is never sent there again; routed once, they are free.
   const newWorkspace = q.data?.authenticated === true && q.data.needs_pooling_choice === true
-  const routed = useRef(false)
+  const workspace = q.data?.workspace_id ?? ''
   useEffect(() => {
+    // B61.141 — ONCE PER TAB, NOT ONCE PER PAGE LOAD. The BFF answers needs_pooling_choice for the whole session that
+    // created the workspace, and a refresh or a typed address mounts this gate afresh: a ref here sent every one of
+    // them to Home. The tab remembers it has landed, as /welcome's does (Welcome.tsx's WELCOMED).
+    if (!newWorkspace || landed(workspace)) return
+    markLanded(workspace)
     // B57.50 — the shell sends an unnamed workspace on to /welcome, its first page, so it is not sent back. Read from
     // the address bar, not this render: the shell's redirect can land in the same commit, before this effect runs.
-    if (newWorkspace && !routed.current && window.location.pathname !== '/welcome') {
-      routed.current = true
-      navigate('/', { replace: true })
-    }
-  }, [newWorkspace, navigate])
+    if (window.location.pathname !== '/welcome') navigate('/', { replace: true })
+  }, [newWorkspace, workspace, navigate])
   const signedOut = q.data?.mode === 'oidc' && !q.data.authenticated
   useEffect(() => {
     if (q.data === undefined) return
@@ -74,6 +76,25 @@ function rememberSession(on: boolean) {
     else localStorage.removeItem(SESSION_HINT)
   } catch {
     // Storage refused (private mode, quota): the next cold load shows the wait line instead.
+  }
+}
+
+// B61.141 — the tab has opened Home on the sign-in that created this workspace; it is not sent there again.
+const LANDED = 'talyvor.landed'
+
+function landed(workspace: string): boolean {
+  try {
+    return sessionStorage.getItem(LANDED) === workspace
+  } catch {
+    return false
+  }
+}
+
+function markLanded(workspace: string) {
+  try {
+    sessionStorage.setItem(LANDED, workspace)
+  } catch {
+    // Storage refused: the next load in this tab opens Home again, as every load did before.
   }
 }
 
