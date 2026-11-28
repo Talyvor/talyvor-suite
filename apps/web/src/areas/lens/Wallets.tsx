@@ -38,6 +38,7 @@ import {
 } from './agentBankApi'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { AgentFundingButtons } from './AgentFunding'
+import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
 import { AllStatements, ApprovalsWaiting, DRAG_TYPE, MoveBetweenAgents, movePairs } from './WalletsTogether'
 
 // Wallets.tsx — B59.53: Wallets on the web, the twin of the phone's (B59.33). Each side the account's kind shows (SPEC
@@ -274,7 +275,9 @@ function Refused({ error }: { error: unknown }) {
   return (
     <p className="flex items-start gap-1.5 text-body text-danger" role="alert">
       <Icon name="x" size={16} />
-      <span>{text}</span>
+      <span>
+        <RefusalWords error={error} fallback={text} />
+      </span>
     </p>
   )
 }
@@ -337,6 +340,7 @@ function TopUp({ open, onClose, shows }: { open: boolean; onClose: () => void; s
   const [key, setKey] = useState(newMoveKey)
   const account = accounts.find((a) => a.id === accountID) ?? accounts[0]
   const minor = account ? amountMinor(amount, account.currency) : null
+  const { steps, missing } = useMoneySteps('add')
   const close = () => {
     setConfirming(false)
     setAmount('')
@@ -377,14 +381,21 @@ function TopUp({ open, onClose, shows }: { open: boolean; onClose: () => void; s
             <PocketButton type="button" variant="secondary" onClick={close}>
               Cancel
             </PocketButton>
-            <PocketButton type="button" disabled={minor === null} disabledReason={minor === null ? 'Add an amount first.' : undefined} onClick={() => setConfirming(true)}>
+            <PocketButton
+              type="button"
+              disabled={missing || minor === null}
+              disabledReason={missing ? STEPS_FIRST : minor === null ? 'Add an amount first.' : undefined}
+              onClick={() => setConfirming(true)}
+            >
               Continue
             </PocketButton>
           </>
         )
       }
     >
-      {read.isError ? (
+      {missing ? (
+        <MoneySteps steps={steps} />
+      ) : read.isError ? (
         <p className="text-body text-ink-2">{readFailure(read.error, 'Your accounts')}</p>
       ) : read.isPending ? (
         <p className="text-body text-ink-3">Reading…</p>
@@ -449,7 +460,8 @@ function Withdraw({ open, onClose, shows }: { open: boolean; onClose: () => void
     },
     onError: () => playSound('refused'),
   })
-  const why = minor === null ? 'Add an amount first.' : !bank ? 'Add your own bank first.' : undefined
+  const { steps, missing } = useMoneySteps('withdraw')
+  const why = missing ? STEPS_FIRST : minor === null ? 'Add an amount first.' : !bank ? 'Add your own bank first.' : undefined
   return (
     <>
       <Dialog
@@ -479,7 +491,9 @@ function Withdraw({ open, onClose, shows }: { open: boolean; onClose: () => void
           )
         }
       >
-        {read.isError ? (
+        {missing ? (
+          <MoneySteps steps={steps} />
+        ) : read.isError ? (
           <p className="text-body text-ink-2">{readFailure(read.error, 'Your accounts')}</p>
         ) : read.isPending ? (
           <p className="text-body text-ink-3">Reading…</p>

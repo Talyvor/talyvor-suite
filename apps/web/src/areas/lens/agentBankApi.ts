@@ -2498,6 +2498,9 @@ export interface TermsAcceptance {
   accepted_at: string
 }
 
+/** The terms list's query: Capability terms and the money panels' steps (B61.138) read the same one. */
+export const TERMS_KEY = ['capability-terms']
+
 /** Lens economy.WorkspaceTerms (B30.9): a capability's latest terms, and whether this workspace has accepted them. */
 export interface WorkspaceTerms {
   capability: string
