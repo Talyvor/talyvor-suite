@@ -21,6 +21,7 @@ import { AllowanceCard } from './AllowanceCard'
 import { TaskBudgetCard } from './TaskBudgetCard'
 import { DownloadFailed, dayIn, lineWhat, lineWhen, useMonthFile } from './AgentStatement'
 import { approvalSheetTo } from './ApprovalSheet'
+import { FundRequestSheetHost } from './FundRequestSheet'
 import { PAYEES_KEY } from './Pay'
 import { type AgentApproval, type AgentRules, type AgentSummary, agentBankApi } from './agentBankApi'
 import { useMoney } from './money'
@@ -38,6 +39,7 @@ import { merchantCategoriesText } from './merchantCategories'
 // B28.34: under that, its budgets for one task each, until a time; what it did not spend goes back when one ends.
 // B48.44: opened from its wallet_topup_link (?top_up=<move>), above the Balance card, the top-up it asked for.
 // B61.143: at its foot, what only the old agent view had: the claim, its Settings, and once archived, its details.
+// B28.471: opened from a fund request's approval link (?fund_request=<id>), the request in the approval sheet's frame.
 
 /** Under BOOK_KEY, so every pause, resume, move and archive that refreshes the book refreshes the page too. */
 export const summaryKey = (id: string) => [...BOOK_KEY, 'summary', id]
@@ -468,6 +470,7 @@ export function AgentSummaryView({ id }: { id: string }) {
   return (
     <section data-design="pocket" className="grid gap-5 px-gutter pb-8 pt-4 wide:px-8" data-testid="agent-page">
       <Crumb trail={[{ label: 'Agents', href: '/agents' }, { label: s?.agent.name ?? 'Agent' }]} />
+      <FundRequestSheetHost />
       {q.isError ? (
         <div className="grid justify-items-start gap-3">
           <p className="text-body text-ink-2">
