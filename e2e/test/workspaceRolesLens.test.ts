@@ -23,7 +23,7 @@ afterEach(() => {
   stub = undefined
 })
 
-async function runOnStub(broken: string): Promise<Verdict> {
+async function runOnStub(broken: string, secret = 'provision-secret'): Promise<Verdict> {
   const port = await freePort()
   stub = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../selftest/stub-lens.ts', import.meta.url).pathname], {
     env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'roles-lens-key', STUB_PROVISION_SECRET: 'provision-secret', STUB_BREAK: broken },
@@ -35,7 +35,7 @@ async function runOnStub(broken: string): Promise<Verdict> {
   })
   const lens = new LensClient(`http://127.0.0.1:${port}`, 'roles-lens-key')
   const [user] = await lens.createUsers(1)
-  return workspaceRolesLens().run({ app: { user }, env: { lens, provisionSecret: 'provision-secret' }, evidence: [] } as unknown as ScenarioCtx)
+  return workspaceRolesLens().run({ app: { user }, env: { lens, provisionSecret: secret }, evidence: [] } as unknown as ScenarioCtx)
 }
 
 describe('workspace-roles-lens (B28.342)', () => {
@@ -49,5 +49,10 @@ describe('workspace-roles-lens (B28.342)', () => {
     const verdict = await runOnStub('role-finance-approves')
     expect(verdict).toMatchObject({ pass: false })
     expect(verdict.detail).toMatch(/^the finance's approval of \S+ must be refused 403 and leave it pending; Lens answered 200/)
+  })
+
+  it('B17.585: without the provisioning secret each person signs in on the synthetic key, and it passes', async () => {
+    const verdict = await runOnStub('', '')
+    expect(verdict).toMatchObject({ pass: true })
   })
 }, 60_000)

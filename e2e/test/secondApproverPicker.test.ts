@@ -7,7 +7,7 @@ import { NO_CHOOSE, type Picker, secondApproverPicker } from '../src/secondAppro
 
 // B17.553 — second-approver-picker against the stub Lens (selftest/stub-second-approver.ts), whose roles list names who took each
 // role up as Lens B28.464 does: it passes there, FAILs on a Lens whose roles list names nobody (STUB_BREAK=roles-no-user-id), and
-// SKIPs without the provisioning secret. Team and roles is the owner's own Lens routes here, Who offering what the screen offers
+// signs the Approver in on the synthetic key without the provisioning secret (B17.585). Team and roles is the owner's own Lens routes here, Who offering what the screen offers
 // (TeamRoles.tsx SecondApprover: Approvers and Admins with a user_id); the self-test presses the screen.
 
 async function freePort(): Promise<number> {
@@ -76,7 +76,9 @@ describe('second-approver-picker (B17.553)', () => {
     expect(verdict.detail).toMatch(/^the roles list must name picked-.* by a user id/)
   })
 
-  it('SKIPs without the provisioning secret', async () => {
-    await expect(runAgainstStub('', '')).rejects.toThrow(/LENS_PROVISION_SECRET/)
+  it('B17.585: without the provisioning secret it signs the role person in on the synthetic key, and passes', async () => {
+    const { verdict, evidence } = await runAgainstStub('', '')
+    expect(verdict).toMatchObject({ pass: true })
+    expect(evidence.find((e) => e.note?.endsWith('signs in to the account with the Approver role'))?.answer).toMatch(/^200 on the synthetic key \(token withheld\)$/)
   })
 }, 60_000)

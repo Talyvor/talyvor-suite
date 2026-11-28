@@ -2067,6 +2067,8 @@ export class Bank {
   async syntheticRoute(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
     const { json } = this.d
     const now = new Date().toISOString()
+    // B17.585 — talyvor-lens B17.584: a test workspace's role person signed in on the synthetic key.
+    if (await this.second.synthetic(req, res, path, (ws) => this.d.workspace(ws) !== undefined)) return true
     // B17.558 — talyvor-lens B62.12: a test workspace's approved payment out re-pointed at another of its payees, what the owner
     // was shown kept, so the same payment to that payee finds the approval (the stub's fingerprint names the payee fourth).
     let m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/agents\/approvals\/([^/]+)\/payee$/.exec(path)

@@ -5,7 +5,7 @@
 // Viewer's fund is refused 403 and writes no posting, Finance's posts exactly one fund line, and once the owner presses Remove and
 // Remove it on the phone, Your team no longer lists the Viewer and their session reads nothing more. Accounts shared with you
 // cannot be reached here: the BFF sends no code to a test session (409 "a test session holds one account"), so its wrong-code
-// sentence is talyvor-mobile's own component test (B28.463's CHECKS). A run without the provisioning secret or the phone is a SKIP.
+// sentence is talyvor-mobile's own component test (B28.463's CHECKS). A run without the phone is a SKIP.
 
 import { openPhone, type Phone, type Sent, sentWords } from './phoneJourneys.ts'
 import type { Scenario, ScenarioCtx } from './scenarios.ts'

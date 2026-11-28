@@ -7,7 +7,7 @@ import { secondApprover } from '../src/secondApprover.ts'
 
 // B17.537 — second-approver against the stub Lens (selftest/stub-second-approver.ts), which holds a payment over the second-approver
 // line for two people as Lens B28.315 does: it passes there, FAILs on a Lens where the first approval pays
-// (STUB_BREAK=second-approver-one-approval), and SKIPs without the provisioning secret.
+// (STUB_BREAK=second-approver-one-approval), and, without the provisioning secret, signs the Approver in on the synthetic key (B17.585).
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -54,7 +54,9 @@ describe('second-approver (B17.537)', () => {
     expect(verdict.detail).toMatch(/^the owner's approval above the line must answer 200 with the approval still pending/)
   })
 
-  it('SKIPs without the provisioning secret', async () => {
-    await expect(runAgainstStub('', '')).rejects.toThrow(/LENS_PROVISION_SECRET/)
+  it('B17.585: without the provisioning secret it signs the role person in on the synthetic key, and passes', async () => {
+    const { verdict, evidence } = await runAgainstStub('', '')
+    expect(verdict).toMatchObject({ pass: true })
+    expect(evidence.find((e) => e.note?.endsWith('signs in to the account with the Approver role'))?.answer).toMatch(/^200 on the synthetic key \(token withheld\)$/)
   })
 }, 60_000)

@@ -2,19 +2,19 @@
 // owner opens Settings → Team and roles and, as a person does, presses Give a role twice: one email Viewer, another Finance. Your
 // team lists each with its role, not yet signed in. Each person signs in to the account with their role the way the BFF signs
 // them in once they have proved their email with the code (POST /v1/provision/roles on the provisioning secret; the run reads no
-// mail, so the code itself is the BFF's own test, TestB2870_ATypedAddressShowsNoRoleAndOpensNoSession). The Viewer reads the
+// mail, so the code itself is the BFF's own test, TestB2870_ATypedAddressShowsNoRoleAndOpensNoSession), or, in a run without the
+// secret, on the synthetic key (B17.585, Lens B17.584). The Viewer reads the
 // agent's page, and the Viewer's fund is refused 403 and writes no posting: the agent's statement and the workspace's book are
 // as they were. The Finance person's fund of the same amount posts exactly one fund line, so the refusal is the Viewer's role and
 // not every role session's. The owner then removes the Viewer on the screen: Your team no longer lists them, and the Viewer's
-// session reads nothing more. A run without the provisioning secret is a SKIP, never a pass.
+// session reads nothing more.
 
 import type { Page } from 'playwright'
 import { ACTION_TIMEOUT_MS, fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { sessionAnswer, signInWithRole } from './roleSession.ts'
 import { CannotTest, type Scenario, type ScenarioCtx } from './scenarios.ts'
 
-/** cmd/lens/provision_handler.go provisionSecretHeader. */
-const PROVISION_HEADER = 'X-Gateway-Auth'
 /** What the owner first moves to the agent, and what the Viewer and then Finance each try to move: 1 LXC. */
 const START_ULXC = 1_000_000
 const FUND_ULXC = 1_000_000
@@ -91,7 +91,6 @@ export function workspaceRoles(open: (ctx: ScenarioCtx) => Promise<Team> = onScr
     run: async (ctx) => {
       const { lens, provisionSecret } = ctx.env
       const user = ctx.app.user
-      if (provisionSecret === '') throw new CannotTest('a person signs in to the account with their role on LENS_PROVISION_SECRET, which this run was not given')
       const ws = `/v1/workspaces/${user.workspaceID}`
 
       // 1. One agent, given a first LXC by the owner; the workspace keeps enough free for the two tries.
@@ -124,19 +123,10 @@ export function workspaceRoles(open: (ctx: ScenarioCtx) => Promise<Team> = onScr
           }
 
           // 3. They sign in to the account with that role, as the BFF signs in a person who proved this email.
-          const session = await lens.as('', 'POST', '/v1/provision/roles',
-            { identity: `e2e-roles-${role}-${RUN_SALT}-${user.workspaceID}`, email, mode: 'session', account_id: user.workspaceID, ttl_hours: 1 },
-            { [PROVISION_HEADER]: provisionSecret })
-          ctx.evidence.push({ note: `${email} signs in to the account as ${ROLE_NAME[role]}`, answer: `${session.status} ${session.status === 200 ? '(token withheld)' : session.text.slice(0, 200)}` })
-          if (session.status === 401) throw new CannotTest("Lens refused this run's LENS_PROVISION_SECRET: it is not the value Lens boots with")
-          let token = ''
-          try {
-            token = session.status === 200 ? (JSON.parse(session.text) as { token?: string }).token ?? '' : ''
-          } catch {
-            token = ''
-          }
-          if (token === '') return fail(`${email} signing in as ${ROLE_NAME[role]} must answer 200 with a session; Lens answered ${session.status} ${session.text.slice(0, 200)}`)
-          tokens[role] = token
+          const session = await signInWithRole(lens, provisionSecret, user, { email, role, identity: `e2e-roles-${role}-${RUN_SALT}-${user.workspaceID}` })
+          ctx.evidence.push({ note: `${email} signs in to the account as ${ROLE_NAME[role]}`, answer: sessionAnswer(session) })
+          if (session.token === '') return fail(`${email} signing in as ${ROLE_NAME[role]} must answer 200 with a session; Lens answered ${session.status} on ${session.via} ${session.text.slice(0, 200)}`)
+          tokens[role] = session.token
         }
         const viewer = tokens.viewer ?? ''
         const finance = tokens.finance ?? ''

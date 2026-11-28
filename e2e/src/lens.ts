@@ -2201,6 +2201,14 @@ export class LensClient {
     return this.synthetic('POST', `/v1/synthetic/workspaces/${user.workspaceID}/plan`, { plan })
   }
 
+  /**
+   * B17.585 — a person the owner gave `role` signs in to the test user's account on the synthetic key (talyvor-lens B17.584):
+   * Lens's status and body, never thrown. A real workspace, or an email with no role, is 404; another role 403.
+   */
+  async syntheticRoleSession(user: SyntheticUser, email: string, role: string): Promise<{ status: number; text: string }> {
+    return this.as('', 'POST', `/v1/synthetic/workspaces/${user.workspaceID}/role-session`, { email, role, ttl_hours: 1 }, { [SYNTHETIC_KEY_HEADER]: this.key })
+  }
+
   private async synthetic<T>(method: string, path: string, body?: unknown): Promise<Answered<T>> {
     const res = await this.send(method, path, {
       headers: { [SYNTHETIC_KEY_HEADER]: this.key, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
