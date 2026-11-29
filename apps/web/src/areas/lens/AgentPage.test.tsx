@@ -41,7 +41,7 @@ function summary(over: { agent?: Record<string, unknown>; all_paused_at?: string
   }
 }
 
-function mockBff(first: ReturnType<typeof summary>, rules: Record<string, unknown> = {}) {
+function mockBff(first: ReturnType<typeof summary>, rules: Record<string, unknown> = {}, decided: Array<Record<string, unknown>> = []) {
   let now = first
   const sent: string[] = []
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -67,6 +67,11 @@ function mockBff(first: ReturnType<typeof summary>, rules: Record<string, unknow
     }
     if (url === '/api/agents/agt_1/rules')
       return json({ max_per_request_ulxc: 10_000 * M, daily_limit_ulxc: 5_000 * M, monthly_limit_ulxc: 20_000 * M, approval_above_ulxc: 2_500 * M, allowed_models: null, allowed_providers: null, active_from: '08:00', active_until: '20:00', timezone: 'Europe/London', ...rules })
+    // B57.241 — the approvals list, whose decided ones for this agent the page names who decided.
+    if (url === '/api/agents/approvals') return json({ approvals: [...(now.approvals ?? []), ...decided] })
+    if (url === '/api/roles') return json({ emails: ['nick@example.com'], accounts: [] })
+    if (url === '/api/workspace/roles')
+      return json({ items: [{ email: 'ada@northwind.example', role: 'approver', signed_in: true, granted_at: '2026-10-01T09:00:00Z', user_id: 'pada' }] })
     if (url === '/api/agents') return json({ workspace_balance_ulxc: 100_000 * M, allocated_ulxc: 16_500 * M, unallocated_ulxc: 83_500 * M, spent_ulxc: 0, agents: [now.agent] })
     return new Response('null', { status: 404 })
   })
@@ -83,8 +88,8 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-async function open(s: ReturnType<typeof summary>, rules: Record<string, unknown> = {}) {
-  const bff = mockBff(s, rules)
+async function open(s: ReturnType<typeof summary>, rules: Record<string, unknown> = {}, decided: Array<Record<string, unknown>> = []) {
+  const bff = mockBff(s, rules, decided)
   window.history.pushState({}, '', '/agents/agt_1')
   render(<App />)
   const page = await screen.findByTestId('agent-page-balance')
@@ -123,6 +128,27 @@ describe('An agent’s page (B57.20)', () => {
     const card = screen.getByTestId('agent-page-card')
     expect(card).toHaveTextContent('Agent card · pounds')
     expect(card).not.toHaveTextContent('4242')
+  })
+
+  // B57.241 — its decided approvals say who decided each one and the note they kept (Lens B28.317), as Approvals' Decided does.
+  it('lists what was decided for it, who decided each one and the note, and opens each in the approval sheet', async () => {
+    const acme = { agent_id: 'agt_1', amount_ulxc: 3_400 * M, model: '', created_at: '2026-10-21T08:17:00Z', payee: { kind: 'outside', id: 'payee_acme', name: 'Acme Hosting' } }
+    await open(summary(), {}, [
+      { ...acme, id: 'apr_old', status: 'denied', decided_at: '2026-10-21T09:20:00Z', decided_by: 'jwt:user:pada:role:approver', decision_note: 'over budget for Q4' },
+      { ...acme, id: 'apr_new', status: 'used', decided_at: '2026-10-21T10:31:00Z', decided_by: 'jwt:user:usr_nick' },
+      { ...acme, id: 'apr_other', agent_id: 'agt_2', status: 'approved', decided_at: '2026-10-21T10:40:00Z' },
+    ])
+    const card = await screen.findByTestId('agent-page-decided')
+    expect(within(card).getByText('Decided')).toBeInTheDocument()
+    const rows = Array.from(card.querySelectorAll<HTMLElement>('[data-decided]'))
+    expect(rows.map((r) => r.dataset.decided)).toEqual(['apr_new', 'apr_old'])
+    await waitFor(() => expect(rows[1]).toHaveTextContent('by ada@northwind.example'))
+    expect(text(rows[0])).toContain('Acme Hosting, $340.00')
+    expect(rows[0]).toHaveTextContent(/^Acme Hosting, \$340\.00Approved and used · .+ by you$/)
+    expect(within(rows[0]).queryByTestId('decision-note')).toBeNull()
+    expect(rows[1]).toHaveTextContent(/Declined · .+ by ada@northwind\.example/)
+    expect(within(rows[1]).getByTestId('decision-note')).toHaveTextContent(/^Note: “over budget for Q4”$/)
+    expect(within(rows[1]).getByRole('link', { name: 'Open Research’s declined request' })).toHaveAttribute('href', '/agents/agt_1?approval=apr_old')
   })
 
   // B57.198 — the launch pack's W4 row: the rules card names the merchants and categories it may pay in by card, in words.
