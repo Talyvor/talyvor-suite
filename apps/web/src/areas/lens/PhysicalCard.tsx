@@ -51,8 +51,9 @@ function stateOf(c: PhysicalCard): { line: string; chip: React.ReactNode } {
  * account's type is known, so a face never claims a type the read did not give.
  * B57.143 — drawn in Pocket: a white card with the art 312 wide, as W4 draws a card, and beside it the choice under its
  * own heading and line, as Settings draws "Show amounts in".
+ * B61.144 — Cards draws it too, first, so Home's cards and Cards list the same cards.
  */
-function OwnerCardFace({ account }: { account: WorkspaceAccount }) {
+export function OwnerCardFace({ account }: { account: WorkspaceAccount }) {
   const family = ownerFamily(account)
   const card = useOwnerFace(family)
   const workspace = useQuery({ queryKey: WORKSPACE_NAME_KEY, queryFn: agentBankApi.workspaceName, staleTime: 60_000, retry: false })

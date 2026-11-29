@@ -8,8 +8,9 @@ import { DESIGN_ATTR } from '../../pocketPending'
 import { BOOK_KEY, PASSKEYS_KEY, rulesKey } from './AgentBank'
 import { Purchases, cardKey } from './AgentCardPanel'
 import { CardDisputesAndRefunds, CardExport } from './CardDisputes'
-import { type Agent, type AgentCard, type AgentRules, agentBankApi, refusalText } from './agentBankApi'
+import { type Agent, type AgentCard, type AgentRules, agentBankApi, refusalText, useAccount } from './agentBankApi'
 import { fromB64u, passkeysSupported } from './passkeys'
+import { OwnerCardFace } from './PhysicalCard'
 import { readFailure } from './WalletMoney'
 
 // Cards.tsx — B59.45: Cards on the web, as the phone's Cards tab draws it (talyvor-mobile B59.34): each agent's card in its
@@ -25,6 +26,9 @@ import { readFailure } from './WalletMoney'
 // B28.47 — Replace card and Cancel card (Lens B28.321), each asked once in a dialog: a replaced card is cancelled and its
 // new one keeps its freeze and merchant lock; a cancelled one is gone for good. A purchase on either is refused and nothing
 // leaves the agent's wallet.
+//
+// B61.144 — the owner's own card comes first, in the tier art Home draws it in, so Home's cards and Cards list the same
+// cards.
 
 export function frozenText(name: string, card: AgentCard): string {
   return card.frozen
@@ -319,11 +323,13 @@ function AgentCardEntry({ agent, shown, onShown }: { agent: Agent; shown: boolea
 
 export function CardsScreen() {
   const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
+  const { account } = useAccount()
   const agents = (book.data?.agents ?? []).filter((a) => a.archived_at === undefined && a.kind !== 'room')
   // Whose details show: one card at a time, and none once you leave the page.
   const [shown, setShown] = useState<string | null>(null)
   return (
     <div {...{ [DESIGN_ATTR]: 'pocket' }} className="grid gap-5 px-gutter py-4 wide:py-6">
+      {account ? <OwnerCardFace account={account} /> : null}
       {book.isError ? (
         <p className="text-body text-ink-2">{readFailure(book.error, 'The agents')}</p>
       ) : book.isPending ? (
