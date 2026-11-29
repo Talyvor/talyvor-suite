@@ -153,6 +153,30 @@ describe('Spending, Budgets and Subscriptions in Pocket (B57.89)', () => {
     }
   })
 
+  it('B61.145: a Euro account with no "Show amounts in" reads Spending in euros, the spend, the safe figure and the income alike', async () => {
+    mockBff([])
+    const inner = vi.mocked(fetch).getMockImplementation()!
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      const path = url.split('?')[0]
+      if (url === '/api/money/accounts')
+        return json({ accounts: [{ id: 'acc_eur', currency: 'EUR', purpose: 'company', status: 'open', name: 'Euro', balance_minor: 0, test_minor: 0, live_minor: 0 }] })
+      if (path === '/api/money/spending') return json({ from: '', to: '', categories: [], payments: [], totals: [] })
+      // Lens's own fallback when the workspace holds nothing yet: pounds.
+      if (url === '/api/money/plan')
+        return json({ currency: 'GBP', until: '2026-11-30', days: 15, money_now_minor: 0, upcoming_minor: 0, budgets_left_minor: 0, safe_per_day_minor: 0, pace_per_day_minor: 0, payments: [], findings: [], income: null })
+      return inner(input, init)
+    })
+    window.history.pushState({}, '', '/money/spending')
+    render(<App />)
+    const spent = await screen.findByTestId('spending-spent')
+    await waitFor(() => expect(spent.querySelector('[data-money]')?.textContent).toBe('€0.00'))
+    const safe = await screen.findByTestId('plan-safe-per-day')
+    await waitFor(() => expect(safe.querySelector('[data-money]')?.textContent).toBe('€0.00'))
+    expect(screen.getByText('Income in EUR')).toBeTruthy()
+  })
+
   it('a budget’s bar turns tangerine from 80%, and not before', async () => {
     mockBff([])
     window.history.pushState({}, '', '/money/budgets')

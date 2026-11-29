@@ -11,12 +11,14 @@ import { MonthPlan } from './MonthPlan'
 import { PHYSICAL_CARDS_KEY, physicalCardSource } from './PhysicalCard'
 import { type CoachLine, type NoticeSettings, type SpendFinding, type Spending, agentBankApi, formatMinor, refusalText } from './agentBankApi'
 import { DESIGN_ATTR } from '../../pocketPending'
+import { SHOWN_WORD, converted, inOne, useShownIn } from './shownIn'
 
 // Spending.tsx — B53.8: the owner's own spending in one place, every number from Lens (B53.3–B53.7): this week and this
 // month by category, the budgets and how far each has gone, the subscriptions with what they cost a year, what was
 // unusual with the Coach's sentence on it, every payment of the month with its category (one correction moves that
 // merchant's payments, past and future), and when and which notices arrive. B53.16 puts the month plan first: what is safe
 // to spend each day until payday, the payments due before it, and what to change when the month is off plan (MonthPlan.tsx).
+// B61.145 — every total in one currency, Home's: the account's own unless "Show amounts in" says otherwise (shownIn.ts).
 
 export const SPENDING_KEY = ['money-spending']
 const UNUSUAL_KEY = ['money-spending-unusual']
@@ -103,7 +105,9 @@ function sentences(findings: SpendFinding[], lines: CoachLine[]): (CoachLine | u
 function Totals({ period, title }: { period: 'week' | 'month'; title?: string }) {
   const [at] = useState(() => spendPeriod(period))
   const q = useQuery({ queryKey: [...SPENDING_KEY, period], queryFn: () => agentBankApi.spending(at.from, at.to) })
-  const cats = largestFirst(byCategory(q.data))
+  const all = byCategory(q.data)
+  const shown = useShownIn([...all.values()].flatMap((cur) => [...cur.keys()]))
+  const cats = largestFirst(new Map([...all].map(([cat, cur]) => [cat, inOne(cur, shown)])))
   const top = cats.length > 0 ? Math.max(...cats[0][1].values()) : 0
   return (
     <Card className="grid gap-1" data-testid={`spending-${period}`}>
@@ -174,7 +178,9 @@ export function SpendingScreen() {
   const said = sentences(findings, coach.data?.lines ?? [])
   const payments = spending.data?.payments ?? []
 
-  const spent = spentIn(spending.data)
+  const spentEach = spentIn(spending.data)
+  const shown = useShownIn([...spentEach.keys()])
+  const spent = inOne(spentEach, shown)
 
   return (
     <div {...{ [DESIGN_ATTR]: 'pocket' }} className="grid max-w-6xl gap-6 px-gutter py-4 wide:py-6">
@@ -191,11 +197,14 @@ export function SpendingScreen() {
           ) : spending.isPending ? (
             <p className="text-body text-ink-3">Reading…</p>
           ) : spent.size === 0 ? (
-            <Money size="card" minor={0} currency="USD" />
+            <Money size="card" minor={0} currency={shown.fiat} />
           ) : (
             [...spent].map(([c, m]) => <Money key={c} size={spent.size > 1 ? 'card-sm' : 'card'} minor={m} currency={c} />)
           )}
           <p className="text-body text-ink-3">By you and your agents</p>
+          {spent.size === 1 && converted(spentEach.keys(), shown) ? (
+            <p className="text-body text-ink-3">In {SHOWN_WORD[shown.fiat]}, at the day’s rate.</p>
+          ) : null}
         </Card>
         <section className="grid content-start gap-2">
           <h2 className={heading}>Where it went</h2>
