@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { cn, inlineLink } from '@talyvor/ui'
-import { Icon } from '@talyvor/ui/pocket'
+import { Icon, type IconName, RoomBadge, Row, pocketFocusRing } from '@talyvor/ui/pocket'
 import { neededLevel, rank, useVerification } from './IdentityChecks'
 import {
   type MoneyKind,
@@ -86,17 +86,25 @@ export function useMoneySteps(panel: MoneyPanel, currency?: string): { steps: Mo
 /** The reason a panel's Continue is off while a step is missing. */
 export const STEPS_FIRST = 'Finish the steps above first.'
 
-/** The steps, each its own link, in place of the form. */
+/** A step's icon: the person for the identity check, the document for a capability's terms. */
+const stepIcon = (s: MoneyStep): IconName => (s.key === 'identity' ? 'user' : 'doc')
+
+/** The steps, each its own link, in place of the form. B57.233 — in Pocket: each step is one of pocket.css's .li rows,
+ *  the whole row its link, the step's icon on its tile, a chevron at the end and a hairline between them. */
 export function MoneySteps({ steps }: { steps: MoneyStep[] }) {
   return (
-    <div className="grid gap-2" data-testid="money-steps">
+    <div className="grid gap-1.5" data-testid="money-steps">
       <p className="text-reading font-semibold text-ink">Before you can move money</p>
-      <ul className="grid gap-1.5">
+      <ul className="divide-y divide-line">
         {steps.map((s) => (
-          <li key={s.key} className="flex items-start gap-2 text-body text-ink-2" data-testid={`money-step-${s.key}`}>
-            <Icon name="arrow" size={16} />
-            <Link className={cn(inlineLink, 'font-semibold text-ink')} to={s.to}>
-              {s.text}
+          <li key={s.key} data-testid={`money-step-${s.key}`}>
+            <Link to={s.to} className={cn('block rounded-control', pocketFocusRing)}>
+              <Row
+                className="border-t-0"
+                leading={<RoomBadge icon={<Icon name={stepIcon(s)} />} />}
+                title={s.text}
+                action={<Icon name="chev" size={16} className="text-ink-3" />}
+              />
             </Link>
           </li>
         ))}
