@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { cn, focusRing, inlineLink, useSounds, useTheme, type ThemeChoice } from '@talyvor/ui'
+import { cn, computerAsksLessMotion, focusRing, inlineLink, useCalm, useSounds, useTheme, type ThemeChoice } from '@talyvor/ui'
 import { Card, Dialog, Icon, KindTile, Row, Switch, Tabs, pocketFocusRing } from '@talyvor/ui/pocket'
 import { ApiError } from '../../lib/api'
 import { useAuthMeReader } from '../../lib/authMe'
@@ -191,6 +191,8 @@ function LookAndSound() {
   const choose = useTheme((s) => s.choose)
   const soundsOn = useSounds((s) => s.on)
   const setSoundsOn = useSounds((s) => s.setOn)
+  const calmOn = useCalm((s) => s.on)
+  const setCalmOn = useCalm((s) => s.setOn)
   const chosen = THEMES.find((t) => t.choice === choice) ?? THEMES[0]
   return (
     <>
@@ -201,6 +203,7 @@ function LookAndSound() {
           <span className="text-reading font-semibold">Look and sound</span>
           <span id="settings-look-line" className="text-body text-ink-3">
             {chosen.short}, {soundsOn ? 'sounds on' : 'sounds off'}
+            {calmOn ? ', calm' : ''}
           </span>
         </span>
         <Icon name="chev" size={16} className="shrink-0 text-ink-3" />
@@ -224,6 +227,12 @@ function LookAndSound() {
             title={<span id="settings-sounds">Sounds</span>}
             line="Soft sounds when money moves"
             action={<Switch aria-labelledby="settings-sounds" checked={soundsOn} onCheckedChange={setSoundsOn} />}
+          />
+          {/* B61.158 — off by default, kept per browser (lib/calm.ts). The computer's reduced motion is followed whatever it says. */}
+          <Row
+            title={<span id="settings-calm">Calm</span>}
+            line={computerAsksLessMotion() ? 'Your computer asks for less motion, so nothing moves' : 'The background stays still'}
+            action={<Switch aria-labelledby="settings-calm" checked={calmOn} onCheckedChange={setCalmOn} />}
           />
         </Card>
       </Dialog>
