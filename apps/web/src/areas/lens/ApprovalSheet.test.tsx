@@ -244,6 +244,26 @@ describe('the approval sheet', () => {
     expect(within(sheet).queryByTestId('approval-sheet-ends')).toBeNull()
   })
 
+  // B57.239 — in Pocket, the unused approval's end is the sheet's line under its facts, with its tick, as w-home+sheet-A
+  // draws "You approved this payment"; a lapsed one's end is a fact that says it expired, not when it expires.
+  it('draws an unused approval’s end as the sheet’s line under its facts, and a lapsed one’s as Expired', async () => {
+    mockBff({
+      approvals: [
+        acme({ status: 'approved', decided_at: '2026-11-13T09:20:00Z' }),
+        acme({ id: 'apr_B', status: 'expired', decided_at: '2026-11-13T09:20:00Z', expires_at: '2026-11-14T09:20:00Z' }),
+      ],
+    })
+    let sheet = await openSheet('/approvals?approval=apr_A')
+    const ends = within(sheet).getByTestId('approval-sheet-ends')
+    expect(ends.parentElement?.querySelector('svg')).not.toBeNull()
+    expect(ends.compareDocumentPosition(within(sheet).getByTestId('approval-sheet-state')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(sheet).getByText('Expires').nextElementSibling).toHaveTextContent('Tomorrow at 09:17')
+    cleanup()
+    sheet = await openSheet('/approvals?approval=apr_B')
+    expect(within(sheet).queryByText('Expires')).toBeNull()
+    expect(within(sheet).getByText('Expired').nextElementSibling).toHaveTextContent('14 Nov at')
+  })
+
   // B28.42 — who approved or declined, and an optional note for the record (Lens B28.317's decided_by and decision_note).
   it('sends a note for the record with the approval, and a decided one names who decided it and shows the note', async () => {
     const { decisions } = mockBff()
