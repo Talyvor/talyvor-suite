@@ -178,6 +178,58 @@ describe('an agent’s rules page', () => {
     expect(off.find((s) => s.method === 'PUT')?.body).toMatchObject({ quiet_from: '', quiet_until: '' })
   })
 
+  // B41.10 — country and currency rules (Lens B41.110): payees outside GB and the EU asked about are saved as
+  // payee_countries {GB: allow, EU: allow, *: ask}; turned off, as {} and {}; a save that leaves them alone names neither.
+  it('saves country and currency rules, clears them when turned off, and leaves them out of a save that does not change them', async () => {
+    const sent = mockBff()
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+
+    await screen.findByRole('switch', { name: 'Countries and currencies' })
+    turnOn('Countries and currencies')
+    const add = (place: string) => field('Add a country or currency for Research', place)
+    add('country:GB')
+    add('country:EU')
+    add('country:*')
+    add('currency:USD')
+    field('Payees in United Kingdom, for Research', 'allow')
+    field('Payees in the EU, for Research', 'allow')
+    expect(screen.getByLabelText('Payees in any other country, for Research')).toHaveValue('ask')
+    field('Payees paid in dollars, for Research', 'block')
+    fireEvent.click(screen.getByRole('button', { name: 'Stop the rule for payees paid in dollars' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(sent.some((s) => s.method === 'PUT')).toBe(true))
+    const saved = sent.find((s) => s.method === 'PUT')?.body as Record<string, unknown>
+    expect(saved.payee_countries).toEqual({ GB: 'allow', EU: 'allow', '*': 'ask' })
+    expect(saved.payee_currencies).toEqual({})
+    cleanup()
+    queryClient.clear()
+
+    const held = mockBff({ payee_countries: { GB: 'allow', EU: 'allow', '*': 'ask' }, payee_currencies: {} })
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+    expect(await screen.findByLabelText('Payees in any other country, for Research')).toHaveValue('ask')
+    expect(screen.getByRole('switch', { name: 'Countries and currencies' })).toBeChecked()
+    turnOn('At most a day')
+    field('At most a day for Research, in dollars', '5')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(held.some((s) => s.method === 'PUT')).toBe(true))
+    expect(held.find((s) => s.method === 'PUT')?.body).not.toHaveProperty('payee_countries')
+    cleanup()
+    queryClient.clear()
+
+    const off = mockBff({ payee_countries: { '*': 'ask' }, payee_currencies: { USD: 'block' } })
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+    await screen.findByRole('switch', { name: 'Countries and currencies' })
+    turnOn('Countries and currencies')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(off.some((s) => s.method === 'PUT')).toBe(true))
+    const cleared = off.find((s) => s.method === 'PUT')?.body as Record<string, unknown>
+    expect(cleared.payee_countries).toEqual({})
+    expect(cleared.payee_currencies).toEqual({})
+  })
+
   it('says Nothing changed and sends nothing when no rule changed, and a rule turned off is saved as none', async () => {
     const sent = mockBff()
     window.history.pushState({}, '', '/agents/agt_1/rules')

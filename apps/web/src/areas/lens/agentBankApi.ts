@@ -821,6 +821,13 @@ export interface AgentRules {
    */
   quiet_from?: string
   quiet_until?: string
+  /**
+   * B41.10 — country and currency rules (Lens B41.110): by the payee's country (an ISO code, "EU" or "*" for any other)
+   * and the currency its account is in (GBP, EUR, USD, USDC or "*"), allow, ask about or block a payment to a saved payee
+   * outside Talyvor; the stricter wins. A save without them keeps what Lens holds; {} clears one.
+   */
+  payee_countries?: Record<string, 'allow' | 'ask' | 'block'>
+  payee_currencies?: Record<string, 'allow' | 'ask' | 'block'>
   /** B19.6 — pause the agent on an unusual-spend alert. Carried back unchanged on a save. */
   pause_on_unusual_spend?: boolean
   /** B59.19 — "Can use Instant transfer" (Lens B59.15), off by default. A save without it keeps what Lens holds. */
@@ -893,6 +900,10 @@ export interface AgentApproval {
   waiting_for_second_approver?: boolean
   /** B41.9 — the agent started it in its quiet hours (Lens B41.109): it asks for that, and names no approval amount. */
   in_quiet_hours?: boolean
+  /** B41.10 — it asks because the rules ask about its payee's country, or the currency it is paid in (Lens B41.110), and
+   *  names no approval amount. */
+  payee_country_asked?: boolean
+  payee_currency_asked?: boolean
   /** B28.42 — who approved or declined it (Lens B28.317): "jwt:user:<id>", with ":role:<role>" for a member deciding by
    *  their role, or "agent:<id>"; and the note they kept with it. Neither reaches an agent's own key. */
   decided_by?: string

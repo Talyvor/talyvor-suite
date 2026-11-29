@@ -391,6 +391,27 @@ func TestAgentRulesCarryTheQuietHours(t *testing.T) {
 	}
 }
 
+// B41.10 — the country and currency rules reach Lens with the other rules, the save and its challenge alike, and {}
+// clears one; a save that does not name them sends null, which Lens (B41.110) reads as "keep the rules it holds".
+func TestAgentRulesCarryTheCountryAndCurrencyRules(t *testing.T) {
+	a, f := newFakeLensAgentBank(t)
+	doJSON(a, http.MethodPut, "/api/agents/agt_1/rules", `{"payee_countries":{"GB":"allow","EU":"allow","*":"ask"},"payee_currencies":{"USD":"block"}}`)
+	doJSON(a, http.MethodPost, "/api/agents/agt_1/rules-challenge", `{"rules":{"payee_countries":{},"payee_currencies":{}}}`)
+	doJSON(a, http.MethodPut, "/api/agents/agt_1/rules", `{"daily_limit_ulxc":5000000}`)
+	if len(f.got) != 3 {
+		t.Fatalf("Lens received %d requests, want 3: %q", len(f.got), f.got)
+	}
+	if !strings.Contains(f.got[0], `"payee_countries":{"*":"ask","EU":"allow","GB":"allow"},"payee_currencies":{"USD":"block"}`) {
+		t.Fatalf("Lens received %q, want the country and currency rules", f.got[0])
+	}
+	if !strings.Contains(f.got[1], `"payee_countries":{},"payee_currencies":{}`) {
+		t.Fatalf("Lens received %q, want the challenge to carry the country and currency rules cleared", f.got[1])
+	}
+	if !strings.Contains(f.got[2], `"payee_countries":null,"payee_currencies":null`) {
+		t.Fatalf("Lens received %q, want null country and currency rules when the save does not name them", f.got[2])
+	}
+}
+
 // B28.28 — the per-payee daily caps reach Lens with the other rules; a save that does not name them sends null, which
 // Lens reads as "keep the caps it holds", never as "no caps".
 func TestAgentRulesCarryThePayeeDailyCaps(t *testing.T) {

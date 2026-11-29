@@ -13,6 +13,7 @@ import { RULE_TEMPLATES, type RuleTemplate } from './ruleTemplates'
 import { usePanelName } from '../../lib/pagePanel'
 import { FX_KEY, fetchFX, pegQuery, useLensWords, useMoney, useMoneyFigures, type FXRates } from './money'
 import { MERCHANT_CATEGORIES, merchantCategoriesText, merchantCategoryName } from './merchantCategories'
+import { COUNTRIES } from '../auth/signupWords'
 import { CURRENCY_WORDS, type MinorLimit, agentCurrency, convertDown, heldIn, parseRuleAmount, ruleAmountText } from './rulesCurrency'
 import {
   type Agent,
@@ -47,6 +48,10 @@ import {
 //
 // B61.64 — Merchants and categories (Lens B61.43): the merchant categories the agent may pay in by card, a row with its
 // choices; a save names them only when they changed, and Lens judges allowing more as loosening, which asks the passkey.
+//
+// B41.10 — Countries and currencies (Lens B41.110): block, or ask the owner about, payments to payees in chosen countries
+// (a country, the EU, or any other) or paid in chosen currencies. A save names payee_countries and payee_currencies only
+// when they changed, and Lens judges making one less strict as loosening, which asks the passkey.
 
 const MAIN_LIMITS = [
   ['approval_above_minor', 'Asks you above'],
@@ -59,7 +64,30 @@ const MORE_LIMITS = [
   ['weekly_limit_minor', 'At most a week'],
 ] as const
 type LimitField = MinorLimit
-type Switched = LimitField | 'hours' | 'quiet' | 'payees' | 'allow' | 'models' | 'listings' | 'rate' | 'merchants'
+type Switched = LimitField | 'hours' | 'quiet' | 'payees' | 'allow' | 'models' | 'listings' | 'rate' | 'merchants' | 'places'
+
+/** B41.10 — what a country or currency rule does with a payment to a payee it names (Lens B41.110). */
+type PlaceAction = 'allow' | 'ask' | 'block'
+const PLACE_ACTIONS: [PlaceAction, string][] = [
+  ['allow', 'Allow'],
+  ['ask', 'Ask you'],
+  ['block', 'Block'],
+]
+/** Each country and currency a rule may name, "country:GB" or "currency:USD", with its words after "Payees …". */
+const PLACES: [string, string][] = [
+  ['country:*', 'in any other country'],
+  ['country:EU', 'in the EU'],
+  ...COUNTRIES.map(([code, name]) => [`country:${code}`, `in ${name}`] as [string, string]),
+  ...['GBP', 'EUR', 'USD', 'USDC'].map((c) => [`currency:${c}`, `paid in ${CURRENCY_WORDS[c]}`] as [string, string]),
+  ['currency:*', 'paid in any other currency'],
+]
+/** "in United Kingdom" for "country:GB"; a code Lens holds that the list does not name reads as itself. */
+const placeWords = (place: string) => PLACES.find(([p]) => p === place)?.[1] ?? (place.startsWith('currency:') ? `paid in ${place.slice(9)}` : `in ${place.slice(8)}`)
+/** "United Kingdom", "The EU" or "Paid in dollars": a rule's line, short enough for the phone. */
+const placeName = (place: string) => {
+  const w = placeWords(place).replace(/^in /, '')
+  return w.charAt(0).toUpperCase() + w.slice(1)
+}
 
 /** Each limit's µLXC form, which a Lens older than B61.12 names alone: dollars at the peg. */
 const ULXC_OF: Record<LimitField, keyof AgentRules> = {
@@ -101,6 +129,8 @@ interface Draft {
   /** B61.64 — the merchant categories it may pay in by card, and those it never may */
   merchants: string[]
   blockedMerchants: string[]
+  /** B41.10 — each country or currency rule: "country:GB" or "currency:USD", and what it does */
+  places: [string, PlaceAction][]
   /** payee, amount in dollars as typed, per */
   allowances: [string, string, PayeeAllowance['per']][]
   modelCaps: [string, string][]
@@ -134,6 +164,7 @@ function draftOf(r: AgentRules, peg: number, currency: string, fx: FXRates | und
       listings: (r.allowed_listings ?? []).length > 0,
       rate: (r.requests_per_minute ?? 0) > 0,
       merchants: (r.allowed_merchant_categories ?? []).length > 0,
+      places: Object.keys(r.payee_countries ?? {}).length + Object.keys(r.payee_currencies ?? {}).length > 0,
     },
     rate: (r.requests_per_minute ?? 0) > 0 ? String(r.requests_per_minute) : '',
     from: r.active_from,
@@ -148,6 +179,10 @@ function draftOf(r: AgentRules, peg: number, currency: string, fx: FXRates | und
     blocked: r.blocked_payees ?? [],
     merchants: r.allowed_merchant_categories ?? [],
     blockedMerchants: r.blocked_merchant_categories ?? [],
+    places: [
+      ...Object.entries(r.payee_countries ?? {}).map(([k, a]) => [`country:${k}`, a] as [string, PlaceAction]),
+      ...Object.entries(r.payee_currencies ?? {}).map(([k, a]) => [`currency:${k}`, a] as [string, PlaceAction]),
+    ],
     allowances,
     modelCaps: Object.entries(r.model_daily_limits_ulxc ?? {}).map(([m, v]) => [m, limitText(v)]),
     payeeDay: Object.entries(r.payee_daily_limits_ulxc ?? {}).map(([id, v]) => [id, usd(v)]),
@@ -164,6 +199,18 @@ function parseRate(text: string): number | null {
   if (!/^\d+$/.test(t)) return null
   const n = Number(t)
   return n <= 2_147_483_647 ? n : null
+}
+
+/** B41.10 — the country and currency rules as Lens takes them; none while the row is off. */
+function placeMaps(d: Draft): { payee_countries: Record<string, PlaceAction>; payee_currencies: Record<string, PlaceAction> } {
+  const pick = (kind: string) =>
+    Object.fromEntries(
+      (d.on.places ? d.places : [])
+        .filter(([p]) => p.startsWith(`${kind}:`))
+        .map(([p, a]) => [p.slice(kind.length + 1), a] as const)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    )
+  return { payee_countries: pick('country'), payee_currencies: pick('currency') }
 }
 
 const amounts = (pairs: [string, string][], parse: (t: string) => number | null) =>
@@ -189,6 +236,9 @@ function bodyOf(d: Draft, was: Draft, instantShown: boolean, peg: number): Agent
   const quiet = (x: Draft) => (x.on.quiet ? [x.quietFrom.trim(), x.quietUntil.trim()] : ['', ''])
   const [quietFrom, quietUntil] = quiet(d)
   const quietChanged = JSON.stringify(quiet(d)) !== JSON.stringify(quiet(was))
+  // B41.10 — and so are the country and currency rules.
+  const places = placeMaps(d)
+  const placesChanged = JSON.stringify(places) !== JSON.stringify(placeMaps(was))
   const wasAllowances = was.on.allow ? Object.fromEntries(was.allowances.map(([id, t, per]) => [id, { amount_ulxc: usd(t) ?? 0, per }])) : {}
   return {
     currency: d.currency,
@@ -215,6 +265,7 @@ function bodyOf(d: Draft, was: Draft, instantShown: boolean, peg: number): Agent
     ...(instantShown && d.instant !== was.instant ? { may_instant_transfer: d.instant } : {}),
     ...(merchantsChanged ? { allowed_merchant_categories: merchants, blocked_merchant_categories: d.blockedMerchants } : {}),
     ...(quietChanged ? { quiet_from: quietFrom, quiet_until: quietUntil } : {}),
+    ...(placesChanged ? places : {}),
   }
 }
 
@@ -284,6 +335,14 @@ function versionChanges(
   if (hours(was) !== hours(now)) out.push(`Hours: was ${hours(was)}, now ${hours(now)}`)
   const quiet = (r: AgentRules) => (r.quiet_from ? `${r.quiet_from} to ${r.quiet_until} ${cityOf(r.timezone)} time` : 'none')
   if (quiet(was) !== quiet(now)) out.push(`Quiet hours: was ${quiet(was)}, now ${quiet(now)}`)
+  const placesText = (m: Record<string, string> | undefined, kind: string) => {
+    const lines = Object.entries(m ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    return lines.length > 0 ? lines.map(([k, a]) => `${placeWords(`${kind}:${k}`)} ${PLACE_ACTIONS.find(([x]) => x === a)?.[1].toLowerCase() ?? a}`).join(', ') : 'none'
+  }
+  for (const [f, kind, rule] of [['payee_countries', 'country', 'Payees by country'], ['payee_currencies', 'currency', 'Payees by currency']] as const) {
+    const [a, b] = [placesText(was[f], kind), placesText(now[f], kind)]
+    if (a !== b) out.push(`${rule}: was ${a}, now ${b}`)
+  }
   const lists: [keyof AgentRules, string, string, (id: string) => string][] = [
     ['allowed_payees', 'Who it may pay', 'anyone', payeeName],
     ['blocked_payees', 'Never pays', 'nobody', payeeName],
@@ -452,14 +511,16 @@ function RulesEditor({
   }
   const fill = (t: RuleTemplate) => {
     const next = draftOf(t.rules, peg, currency, fx)
-    // A template names every rule but Always allow, Instant transfer and the merchant categories, which it leaves as they are.
+    // A template names every rule but Always allow, Instant transfer, the merchant categories and the country and currency
+    // rules, which it leaves as they are.
     setD((x) => ({
       ...next,
       converted: x.converted,
       allowances: x.allowances,
       merchants: x.merchants,
       blockedMerchants: x.blockedMerchants,
-      on: { ...next.on, allow: x.on.allow, merchants: x.on.merchants },
+      places: x.places,
+      on: { ...next.on, allow: x.on.allow, merchants: x.on.merchants, places: x.on.places },
       instant: x.instant,
     }))
     setFilled(t)
@@ -574,6 +635,15 @@ function RulesEditor({
               />
             ) : null}
           </RuleRow>
+          <RuleRow
+            title="Countries and currencies"
+            line="Block, or ask you about, payees by their country or the currency they’re paid in"
+            on={d.on.places}
+            onSwitch={(on) => turn('places', on)}
+            below
+          >
+            {d.on.places ? <Places agent={agent} places={d.places} onChange={(places) => set({ places })} /> : null}
+          </RuleRow>
           <RuleRow title="Only these marketplace listings" on={d.on.listings} onSwitch={(on) => turn('listings', on)}>
             {d.on.listings ? (
               <IdList
@@ -637,6 +707,50 @@ function MerchantChoices({ label, chosen, onChange }: { label: string; chosen: s
         </Pick>
       ))}
     </PickRow>
+  )
+}
+
+/** B41.10 — the country and currency rules: a line each, with what it does, and a list to add another. */
+function Places({ agent, places, onChange }: { agent: Agent; places: Draft['places']; onChange: (places: Draft['places']) => void }) {
+  const left = PLACES.filter(([p]) => !places.some(([x]) => x === p))
+  return (
+    <div className="grid gap-2">
+      {places.map(([place, action], i) => (
+        <span key={place} className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-body text-ink">{placeName(place)}</span>
+          <Select
+            aria-label={`Payees ${placeWords(place)}, for ${agent.name}`}
+            className="w-32"
+            value={action}
+            onChange={(e) => onChange(places.map((x, j) => (j === i ? [place, e.target.value as PlaceAction] : x)))}
+          >
+            {PLACE_ACTIONS.map(([a, words]) => (
+              <option key={a} value={a}>
+                {words}
+              </option>
+            ))}
+          </Select>
+          <button
+            type="button"
+            aria-label={`Stop the rule for payees ${placeWords(place)}`}
+            className={`rounded-pill p-1 text-ink-3 ${pocketFocusRing}`}
+            onClick={() => onChange(places.filter((_, j) => j !== i))}
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </span>
+      ))}
+      {left.length > 0 ? (
+        <Select aria-label={`Add a country or currency for ${agent.name}`} value="" onChange={(e) => e.target.value && onChange([...places, [e.target.value, 'ask']])}>
+          <option value="">Add a country or currency…</option>
+          {left.map(([p, words]) => (
+            <option key={p} value={p}>
+              Payees {words}
+            </option>
+          ))}
+        </Select>
+      ) : null}
+    </div>
   )
 }
 
