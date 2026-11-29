@@ -40,7 +40,7 @@ import { ApiError, UnreadableError } from './lib/api'
 import { Overview } from './areas/lens/Overview'
 import { Home } from './areas/lens/Home'
 import { AppMoney } from './areas/lens/money'
-import { WORKSPACE_NAME_KEY, accountChip, agentBankApi, useAccount, usePersonal } from './areas/lens/agentBankApi'
+import { type Shows, WORKSPACE_NAME_KEY, accountChip, agentBankApi, useAccount, usePersonal } from './areas/lens/agentBankApi'
 import { Ledger } from './areas/lens/Ledger'
 import { Earnings, EarningsMoved, ROYALTIES_PATH } from './areas/lens/Earnings'
 import { Keys } from './areas/lens/Keys'
@@ -107,7 +107,7 @@ import { BudgetsScreen } from './areas/lens/Budgets'
 import { ScanAgentsScreen, ScanReportsScreen, ScanTrackRecordScreen } from './areas/lens/Scan'
 import { ScanReportScreen } from './areas/lens/ScanReport'
 import { SpendingScreen } from './areas/lens/Spending'
-import { PhysicalCardScreen } from './areas/lens/PhysicalCard'
+import { PhysicalCardScreen, physicalCardSource } from './areas/lens/PhysicalCard'
 import { ApproveScreen } from './areas/lens/Approve'
 import { PayInvoicePage } from './areas/pay/PayInvoice'
 import { OperatorWorkspaces } from './areas/lens/OperatorWorkspaces'
@@ -651,15 +651,22 @@ function Avatar() {
  * B28.135 — the pages the command palette opens: the console's routes by their own titles, so a page cannot be added
  * without the palette finding it. Stripe's two return pages are where Stripe sends a person, not somewhere to go, and
  * the operator's are offered only to someone the BFF's operator gate admits, as in the sidebar.
+ *
+ * B61.142 — and only the pages an address alone opens: one that needs an id (an agent's, a payment's, a request's) or
+ * Join's invite is reached from its own link, never from here; and each title once, the first route that has it.
  */
 function palettePages(operator: boolean, shows: (path: string) => boolean): PalettePage[] {
   return CONSOLE_ROUTES.filter(
     (r) =>
       r.path !== '/billing/success' &&
       r.path !== '/billing/cancel' &&
+      r.path !== '/join' &&
+      !r.path.includes(':') &&
       (operator || !r.path.startsWith('/operator')) &&
       shows(r.path),
-  ).map((r) => ({ path: r.path.replace(/\/\*$/, ''), title: r.title, place: PLACE_OF[r.path] }))
+  )
+    .filter((r, i, all) => all.findIndex((o) => o.title === r.title) === i)
+    .map((r) => ({ path: r.path.replace(/\/\*$/, ''), title: r.title, place: PLACE_OF[r.path] }))
 }
 
 /** B61.3 — the sidebar row a page that left the sidebar now opens from, which the palette says beside its title. */
@@ -673,13 +680,33 @@ const PLACE_OF: Record<string, string> = {
 }
 
 /** B61.3 — what a Personal account is never offered: Members, Pay's Invoices and the Developers pages. */
-const BUSINESS_ONLY = new Set(['/members', '/money/invoices', '/setup', '/keys'])
+const BUSINESS_ONLY = new Set(['/members', '/money/invoices', '/setup', '/keys', '/settings/company'])
 
-/** B59.10 — Members is a Business's team; a Personal account is never offered it (B61.3: nor Invoices or Developers). Its own component, told only whether
- * the account is Personal, so the account's read re-renders the palette once at most and never the whole shell. */
+/**
+ * B61.142 — the pages whose screen sends an account it is not for somewhere else, offered only once the account is read
+ * and is one they open for, by the same test each screen makes: Bulk payouts, Instant transfer, and the Talyvor Card,
+ * which opens Spending until this deployment serves physical cards.
+ */
+const OFFERED_WHEN: Record<string, (shows: Shows) => boolean> = {
+  '/money/pay/bulk-payouts': (s) => !s.bankTransfers || s.payoutBatches,
+  '/money/pay/instant-transfer': (s) => s.instantTransfer,
+  '/money/card': () => physicalCardSource.served,
+}
+
+/** B59.10 — Members is a Business's team; a Personal account is never offered it (B61.3: nor Invoices or Developers). Its own component, told only
+ * what the account is, so the account's read re-renders the palette once at most and never the whole shell. */
 function Palette({ pages, trigger }: { pages: PalettePage[]; trigger: (open: () => void) => React.ReactNode }) {
-  const personal = usePersonal()
-  const offered = useMemo(() => (personal ? pages.filter((p) => !BUSINESS_ONLY.has(p.path)) : pages), [pages, personal])
+  const { account, shows } = useAccount()
+  const personal = account?.account_type === 'personal'
+  const offered = useMemo(
+    () =>
+      pages.filter((p) => {
+        if (personal && BUSINESS_ONLY.has(p.path)) return false
+        const when = OFFERED_WHEN[p.path]
+        return when === undefined || (shows !== null && when(shows))
+      }),
+    [pages, personal, shows],
+  )
   return <CommandPalette pages={offered} trigger={trigger} />
 }
 

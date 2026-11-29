@@ -283,7 +283,7 @@
   "src/caseCallSites.test.ts": 9,
   "src/checkoutRefusalSurface.test.tsx": 5,
   "src/ClaimsAudit.test.tsx": 38,
-  "src/CommandPalette.test.tsx": 14,
+  "src/CommandPalette.test.tsx": 16,
   "src/CompanyLine.test.tsx": 13,
   "src/components/HelpChat.test.tsx": 9,
   "src/components/Waitlist.test.tsx": 3,

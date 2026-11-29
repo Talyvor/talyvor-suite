@@ -162,6 +162,42 @@ describe('the one search box (B41.7)', () => {
   })
 })
 
+describe('the command box opens what it names, once (B61.142)', () => {
+  // Every page is chosen in turn and the address it leaves is read: an entry that needs an id or an invite, or a screen
+  // that sends this account elsewhere, lands on a ":" route or on another entry's address, and either fails here.
+  async function walk(account: { account_type: string; money_kind: string }): Promise<{ labels: string[]; landed: string[] }> {
+    vi.restoreAllMocks()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    populatedBff((impl) => vi.spyOn(globalThis, 'fetch').mockImplementation(impl), { '/api/workspace/account': account })
+    await mountAt('/settings')
+    await settleQueries(queryClient, waitFor)
+    const bar = await openPalette()
+    const labels = group(bar, 'Pages').getAllByRole('option').map((o) => o.textContent ?? '')
+    fireEvent.click(within(bar).getByRole('button', { name: 'Close' }))
+    const landed: string[] = []
+    for (const i of labels.keys()) {
+      fireEvent.click(group(await openPalette(), 'Pages').getAllByRole('option')[i])
+      await settleQueries(queryClient, waitFor)
+      landed.push(window.location.pathname)
+    }
+    return { labels, landed }
+  }
+
+  for (const account of [
+    { account_type: 'business', money_kind: 'hybrid' },
+    { account_type: 'personal', money_kind: 'fiat' },
+  ]) {
+    it(`for a ${account.account_type} ${account.money_kind} account, every entry opens its own route with no ":" in it`, async () => {
+      const { labels, landed } = await walk(account)
+      expect(labels.length).toBeGreaterThan(20)
+      expect(landed.filter((path) => path.includes(':'))).toEqual([])
+      expect(labels.filter((l, i) => labels.indexOf(l) !== i)).toEqual([])
+      expect(landed.filter((path, i) => landed.indexOf(path) !== i).map((path) => labels[landed.indexOf(path)] + ' ⇢ ' + path)).toEqual([])
+      expect(labels).not.toContain('Join a workspace')
+    }, 120_000)
+  }
+})
+
 describe('the ⌘K bar in Pocket (B57.9)', () => {
   it('lists Actions, every agent, every saved payee and every page before a word is typed', async () => {
     await mountPopulated('/settings')
