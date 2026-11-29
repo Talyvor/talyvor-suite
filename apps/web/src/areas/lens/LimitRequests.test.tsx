@@ -79,13 +79,21 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('1 waiting')
     expect(await screen.findByRole('link', { name: 'Approvals 1 waiting' })).toBeInTheDocument()
 
+    // B57.236 — Review opens Pocket's approval sheet (w-home+sheet-A): the agent's face, the limit it asks for at the
+    // sheet's size, what approving changes in Lens's words, when it asked, and Approve signed with the passkey.
     fireEvent.click(within(row).getByRole('button', { name: 'Review' }))
-    expect(await within(row).findByText('Daily limit $5.00 → $20.00')).toBeInTheDocument()
+    const sheet = await screen.findByRole('dialog', { name: 'Researcher asks for a daily limit' })
+    expect(within(sheet).getByRole('img', { name: 'Researcher agent' })).toBeInTheDocument()
+    expect(within(sheet).getByText('“A larger crawl today”')).toBeInTheDocument()
+    expect(sheet.querySelector('[data-sheet]')?.textContent).toContain('$20.00')
+    expect(await within(sheet).findByText('Daily limit $5.00 → $20.00')).toBeInTheDocument()
+    expect(within(sheet).getByText('Asked')).toBeInTheDocument()
+    expect(within(sheet).getByText(/This approves this daily limit only\. Approving asks for your passkey\./)).toBeInTheDocument()
     // Reviewing reads the challenge only: nothing is approved before the person presses Approve.
     expect(calls.map((c) => c.url)).toEqual(['/api/agents/agt_1/limit-requests/rprop_1/challenge'])
     expect(get).not.toHaveBeenCalled()
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Approve' }))
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Approve with your passkey' }))
     expect(await screen.findByText('Approved. Researcher’s daily limit is now $20.00.')).toBeInTheDocument()
     expect(calls).toEqual([
       { url: '/api/agents/agt_1/limit-requests/rprop_1/challenge', body: {} },
@@ -94,6 +102,7 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     ])
     expect(get).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(document.querySelector('[data-limit-request="rprop_1"]')).toBeNull())
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('Decline sends the decline, and nothing is signed', async () => {
@@ -102,7 +111,8 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
     const row = await openRequest()
     fireEvent.click(within(row).getByRole('button', { name: 'Review' }))
-    fireEvent.click(await within(row).findByRole('button', { name: 'Decline' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Researcher asks for a daily limit' })
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Decline' }))
     expect(await screen.findByText('Declined. Researcher’s daily limit stays as it was.')).toBeInTheDocument()
     expect(calls.filter((c) => !c.url.endsWith('/challenge'))).toEqual([{ url: '/api/agents/agt_1/limit-requests/rprop_1/decline', body: {} }])
     expect(get).not.toHaveBeenCalled()

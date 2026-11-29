@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Money as PocketMoney, Button as PocketButton, Row as PocketRow } from '@talyvor/ui/pocket'
+import { Money as PocketMoney, Button as PocketButton, Row as PocketRow, Face, Layer, SheetFrame } from '@talyvor/ui/pocket'
 import { BOOK_KEY, rulesHistoryKey, rulesKey } from './AgentBank'
 import { agentBankApi, refusalText, type LimitRequest } from './agentBankApi'
 import { formatWhen } from './format'
@@ -24,9 +24,9 @@ async function approveSigned(r: LimitRequest) {
 }
 
 /**
- * B28.44 — an agent asked, through MCP, for a higher daily limit. Nothing changes until a person approves it here, signed
+ * B28.44 — an agent asked, through MCP, for a higher daily limit. Nothing changes until a person approves it, signed
  * with the passkey as any raise is; approving raises only the daily limit, and declining leaves it as it was. With only the
- * phone's key, this browser cannot sign.
+ * phone's key, this browser cannot sign. B57.236 — Review opens it in Pocket's approval sheet (w-home+sheet-A).
  */
 export function LimitRequestRow({
   r,
@@ -41,11 +41,53 @@ export function LimitRequestRow({
   hold: boolean
   onOutcome: (o: { ok: boolean; text: string }) => void
 }) {
-  const qc = useQueryClient()
-  const words = useLensWords()
-  const figures = useMoneyFigures()
   const [open, setOpen] = useState(false)
   const name = nameOf(r.agent_id)
+  return (
+    // In Pocket's row, wrapped as MandateRequestRow is, so it reads the same as the other requests on Approvals.
+    <div data-limit-request={r.id} {...{ [DESIGN_ATTR]: 'pocket' }} className="border-t border-line first:border-t-0">
+      <PocketRow
+        wrap
+        title={
+          <span className="whitespace-normal">
+            {name} asks for a daily limit of <PocketMoney minor={r.daily_limit_minor ?? 0} currency={r.currency ?? ''} />
+          </span>
+        }
+        line={
+          <span>
+            “{r.reason}” · asked <span className="font-figure">{formatWhen(r.created_at)}</span>
+          </span>
+        }
+        action={
+          <PocketButton variant="secondary" size="sm" data-tangerine="your-move" onClick={() => setOpen(true)}>
+            Review
+          </PocketButton>
+        }
+      />
+      {open ? <LimitRequestSheet r={r} name={name} onlyThePhone={onlyThePhone} hold={hold} onOutcome={onOutcome} onClose={() => setOpen(false)} /> : null}
+    </div>
+  )
+}
+
+function LimitRequestSheet({
+  r,
+  name,
+  onlyThePhone,
+  hold,
+  onOutcome,
+  onClose,
+}: {
+  r: LimitRequest
+  name: string
+  onlyThePhone: boolean
+  hold: boolean
+  onOutcome: (o: { ok: boolean; text: string }) => void
+  onClose: () => void
+}) {
+  const qc = useQueryClient()
+  const titleId = useId()
+  const words = useLensWords()
+  const figures = useMoneyFigures()
   const daily = r.daily_limit_minor ?? 0
   const currency = r.currency ?? ''
   // What approving changes, in Lens's words: the daily limit from what it is now to what is asked.
@@ -53,17 +95,18 @@ export function LimitRequestRow({
     // Its own key, so the list read again after a decision does not ask for a decided request's challenge.
     queryKey: ['agent-limit-request-challenge', r.id],
     queryFn: () => agentBankApi.limitRequestChallenge(r.agent_id, r.id),
-    enabled: open,
   })
   const decide = useMutation({
     mutationFn: async (approve: boolean) => {
       await (approve ? approveSigned(r) : agentBankApi.declineLimitRequest(r.agent_id, r.id))
     },
-    onSuccess: (_, approve) =>
+    onSuccess: (_, approve) => {
+      onClose()
       onOutcome({
         ok: true,
         text: approve ? `Approved. ${name}’s daily limit is now ${figures.minor(daily, currency)}.` : `Declined. ${name}’s daily limit stays as it was.`,
-      }),
+      })
+    },
     onError: (err) =>
       onOutcome({ ok: false, text: err instanceof DOMException && err.name === 'NotAllowedError' ? 'Cancelled. Nothing changed.' : refusalText(err) }),
     onSettled: () =>
@@ -75,47 +118,61 @@ export function LimitRequestRow({
       ]),
   })
   const changes = (judged.data?.changes ?? []).map(words)
+  const signs = !!judged.data?.looser && !!judged.data.challenge && (judged.data.allow_credentials ?? []).length > 0
+  const facts: { label: React.ReactNode; value: React.ReactNode }[] = []
+  if (changes.length > 0)
+    facts.push({
+      label: 'What changes',
+      value: (
+        <span className="flex flex-col" data-testid="limit-request-changes">
+          {changes.map((c) => (
+            <span key={c}>{c}</span>
+          ))}
+        </span>
+      ),
+    })
+  facts.push({ label: 'Asked', value: <span className="font-figure">{formatWhen(r.created_at)}</span> })
+  const closeButton = (
+    <PocketButton variant="secondary" size="lg" className="w-full" onClick={onClose}>
+      Close
+    </PocketButton>
+  )
   return (
-    // In Pocket's row, wrapped as MandateRequestRow is, so it reads the same as the other requests on Approvals.
-    <div data-limit-request={r.id} {...{ [DESIGN_ATTR]: 'pocket' }} className="border-t border-line first:border-t-0">
-      <PocketRow
-        wrap
-        title={
-          <span className="whitespace-normal">
-            {name} asks for a daily limit of <PocketMoney minor={daily} currency={currency} />
-          </span>
+    <Layer labelledBy={titleId} onClose={onClose} position="panel">
+      <SheetFrame
+        onClose={onClose}
+        head={
+          <>
+            <Face agent={{ id: r.agent_id, name }} size={40} waiting />
+            <div className="min-w-0">
+              <div id={titleId} className="font-semibold text-ink">
+                {name} asks for a daily limit
+              </div>
+              {r.reason ? <div className="text-caption text-ink-3">“{r.reason}”</div> : null}
+            </div>
+          </>
         }
-        line={
-          <span>
-            “{r.reason}” · asked <span className="font-figure">{formatWhen(r.created_at)}</span>
-          </span>
-        }
-        action={
-          !open ? (
-            <PocketButton variant="secondary" size="sm" data-tangerine="your-move" onClick={() => setOpen(true)}>
-              Review
-            </PocketButton>
-          ) : onlyThePhone ? (
-            <span className="text-body text-ink-2">Approve this limit with a passkey on this browser: add this browser first.</span>
-          ) : hold ? null : (
-            <span className="flex flex-wrap gap-2">
-              <PocketButton size="sm" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-                Approve
+        amount={<PocketMoney minor={daily} currency={currency} size="sheet" />}
+        facts={facts}
+        only={onlyThePhone ? undefined : `This approves this daily limit only.${signs ? ' Approving asks for your passkey.' : ''}`}
+        actions={
+          onlyThePhone ? (
+            <>
+              <p className="text-body text-ink-2">Approve this limit with a passkey on this browser: add this browser first.</p>
+              {closeButton}
+            </>
+          ) : (
+            <>
+              <PocketButton size="lg" className="w-full" disabled={hold || judged.isPending || decide.isPending} onClick={() => decide.mutate(true)}>
+                {signs ? 'Approve with your passkey' : 'Approve'}
               </PocketButton>
-              <PocketButton variant="secondary" size="sm" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+              <PocketButton variant="secondary" size="lg" className="w-full" disabled={hold || decide.isPending} onClick={() => decide.mutate(false)}>
                 Decline
               </PocketButton>
-            </span>
+            </>
           )
         }
       />
-      {open && changes.length > 0 ? (
-        <ul className="mb-2 flex list-disc flex-col gap-0.5 pl-6 text-caption text-ink-2" data-testid="limit-request-changes">
-          {changes.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    </Layer>
   )
 }
