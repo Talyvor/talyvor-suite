@@ -1,0 +1,14 @@
+[
+  {
+    "route": "/agents/agt_research?fund_request=afr_1",
+    "screen": "w-home+sheet-A",
+    "frame": true,
+    "answers": {
+      "/api/fund-requests/afr_1": {
+        "id": "afr_1", "agent_id": "agt_research", "amount_ulxc": 500000000, "idempotency_key": "sdk-fund-7f3a", "status": "pending",
+        "requested_by": "workspace_key:key:key_research", "created_at": "2026-11-28T09:17:00Z",
+        "approval_url": "https://app.talyvor.com/agents/agt_research?fund_request=afr_1", "balance_ulxc": null
+      }
+    }
+  }
+]
