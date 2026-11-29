@@ -817,14 +817,15 @@ function Cards({ account, agents }: { account: WorkspaceAccount; agents: Agent[]
           Cards
         </h3>
         {/* B17.492 — See all opens the Cards tab; /money/card is the owner's physical card, and sends the person to
-            Spending while Lens's physical-card switch is off. */}
+            Spending while Lens's physical-card switch is off. B61.144 — so the owner's own card opens Cards too, which
+            draws it first. */}
         <Link to="/cards" className={cn(inlineLink, 'text-body')}>
           See all
         </Link>
       </div>
       <ul className="mt-3 grid grid-cols-2 gap-3" data-testid="home-card-list">
         <li className="@container">
-          <Link to="/money/card" className={cn('block rounded-tile', pocketFocusRing)}>
+          <Link to="/cards" className={cn('block rounded-tile', pocketFocusRing)}>
             <TalyvorCard card={face} holder={named ?? OWNER_HOLDER[family]} sub={OWNER_SUB[face.id]} />
           </Link>
         </li>

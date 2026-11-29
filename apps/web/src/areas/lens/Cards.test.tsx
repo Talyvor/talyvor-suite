@@ -57,6 +57,7 @@ function mockBff({ passkeys = [] as string[] } = {}) {
     if (url === '/api/agents/passkeys')
       return json({ passkeys: passkeys.map((id) => ({ credential_id: id, name: 'This device', created_at: '2026-10-01T09:00:00Z' })) })
     if (url === '/api/agents/approvals') return json({ approvals: [] })
+    if (url === '/api/workspace/account') return json({ account_type: 'personal', money_kind: 'fiat' })
     return new Response('null', { status: 404 })
   })
   return sent
@@ -87,6 +88,19 @@ describe('Cards on the web', () => {
     // An agent with no card says so, and links to where one is issued.
     const writer = screen.getByTestId('card-agt_2')
     expect(await within(writer).findByText('No card for Writer yet.')).toBeTruthy()
+  })
+
+  // B61.144 — Home's cards and Cards list the same cards: the owner's own card first, in the tier art Home draws it in,
+  // then each agent's.
+  it("shows the owner's own card first, as Home draws it", async () => {
+    mockBff()
+    window.history.pushState({}, '', '/cards')
+    render(<App />)
+
+    const owner = await screen.findByTestId('owner-card-face')
+    expect(within(owner).getByRole('img', { name: 'Owner card, Daily personal card' })).toBeTruthy()
+    expect(owner.textContent).toContain('Your everyday account')
+    expect(owner.compareDocumentPosition(await screen.findByTestId('card-agt_1')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   // B57.155 — drawn as Pocket's card page (REFERENCE 4.1 w-card) and the agent page's rules card (w-agent-research): each

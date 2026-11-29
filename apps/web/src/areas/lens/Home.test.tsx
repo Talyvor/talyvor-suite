@@ -506,6 +506,15 @@ describe('Home — the agents and the cards (B57.18)', () => {
     const cards = (await screen.findByRole('heading', { level: 3, name: 'Cards' })).closest<HTMLElement>('[aria-labelledby="home-cards"]')!
     expect(within(cards).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/cards')
   })
+
+  // B61.144 — the owner's own card opens Cards, which shows it too, never /money/card and so Spending.
+  it("the owner's own card opens Cards", async () => {
+    mockBff({ agents: [] })
+    render(<App />)
+
+    const face = await within(await screen.findByTestId('home-card-list')).findByRole('img', { name: /corporate card$/ })
+    expect(face.closest('a')).toHaveAttribute('href', '/cards')
+  })
 })
 
 
