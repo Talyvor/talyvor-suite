@@ -43,7 +43,8 @@ func newFakeLensAgentBank(t *testing.T) (*app, *fakeLensAgentBank) {
 				"message": "economy: payment of 6 LXC is above the agent's approval amount. Approval apr_x must be approved before it is sent"})
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/fund"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"agent_id": "agt_1", "balance_ulxc": 10_000_000})
-		case strings.HasSuffix(r.URL.Path, "/resume/challenge"), strings.HasSuffix(r.URL.Path, "/agents/resume-all/challenge"):
+		case strings.HasSuffix(r.URL.Path, "/resume/challenge"), strings.HasSuffix(r.URL.Path, "/agents/resume-all/challenge"),
+			strings.HasSuffix(r.URL.Path, "/end-date/challenge"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"challenge": "ch_1", "allow_credentials": []string{"cred_1"}, "user_verification": "required"})
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/resume"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"agent_id": "agt_1", "paused": false})
@@ -754,6 +755,36 @@ func TestAgentRenameAndArchiveReachLens(t *testing.T) {
 	}
 }
 
+// B28.35 — an agent's end date reaches Lens as its owner set it: a date, null to clear it, and the passkey's assertion
+// when one signed it; the challenge a later date or none is signed over names exactly that date.
+func TestAgentEndDateReachesLens(t *testing.T) {
+	a, f := newFakeLensAgentBank(t)
+	if rec := doJSON(a, http.MethodPatch, "/api/agents/agt_1", `{"ends_at":"2026-12-31T17:00:00Z"}`); rec.Code != http.StatusOK {
+		t.Fatalf("give it an end date = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/agents/agt_1/end-date-challenge", `{"ends_at":null}`); rec.Code != http.StatusOK {
+		t.Fatalf("the challenge for none = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPatch, "/api/agents/agt_1", `{"ends_at":null,"assertion":{"credential_id":"k1","client_data_json":"c","authenticator_data":"d","signature":"s"}}`); rec.Code != http.StatusOK {
+		t.Fatalf("clear it, signed = %d %s", rec.Code, rec.Body.String())
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []string{
+		`/agents/agt_1 {"name":null,"description":null,"ends_at":"2026-12-31T17:00:00Z"}`,
+		`/agents/agt_1/end-date/challenge {"ends_at":null}`,
+		`/agents/agt_1 {"name":null,"description":null,"ends_at":null,"assertion":{"credential_id":"k1","client_data_json":"c","authenticator_data":"d","signature":"s"}}`,
+	}
+	if len(f.got) != len(want) {
+		t.Fatalf("Lens got %q; want …%q", f.got, want)
+	}
+	for i := range want {
+		if !strings.HasSuffix(f.got[i], want[i]) {
+			t.Fatalf("Lens got %q; want …%q", f.got[i], want[i])
+		}
+	}
+}
+
 // B57.124 — the helper the owner picks reaches Lens as the agent's colour, on create and on edit; an edit that
 // leaves the helper alone sends no colour, so Lens keeps the one it has.
 func TestAgentHelperColourReachesLens(t *testing.T) {
@@ -1185,5 +1216,18 @@ func TestAgentResumeCarriesTheAssertion(t *testing.T) {
 	}
 	if ws == "" || ws == "ws_other" || strings.Join(f.got, "|") != strings.Join(want, "|") {
 		t.Fatalf("Lens received %q, want %q", f.got, want)
+	}
+}
+
+// B61.149 — a screen that lists an agent with no card asks for it with X-Talyvor-No-Card: empty, and "none" comes back
+// as an answer, not a 404. Without the header (the phone's read) it is still Lens's 404, as above.
+func TestAgentWithNoCardIsAnEmptyAnswerWhenAsked(t *testing.T) {
+	a, _ := newFakeLensAgentBank(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/agents/agt_1/card", nil)
+	req.Header.Set("X-Talyvor-No-Card", "empty")
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"authorizations":[],"card":null}` {
+		t.Fatalf("read = %d %s, want 200 {\"authorizations\":[],\"card\":null}", rec.Code, rec.Body.String())
 	}
 }

@@ -13,14 +13,18 @@ const KEPT = 'Invalid Talyvor name: that name is kept for Talyvor'
 const SHORT = 'Invalid Talyvor name: a Talyvor name is 3 to 20 characters'
 
 let posts: Record<string, unknown>[]
+let reads: number
 let recorded: { name: string; email: string; phone: string; by_name: boolean; by_phone: boolean; by_email: boolean }
 let sub: string
+let level: string
 
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
 
 beforeEach(() => {
   posts = []
+  reads = 0
   sub = 'person:per_maya'
+  level = 'L2'
   recorded = { name: '', email: '', phone: '+447700900456', by_name: false, by_phone: false, by_email: false }
   window.localStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -31,11 +35,14 @@ beforeEach(() => {
     if (path === '/api/workspace/account') return json({ account_type: 'personal', money_kind: 'fiat' })
     if (path === '/api/verification') {
       const check = (level: number, subject: string) => ({ level: `L${level}`, subject, method: 'test', test: true, status: 'completed', started_at: '2026-11-18T09:00:00Z', checked_at: '2026-11-18T09:00:00Z' })
-      return json({ workspace_id: 'ws_maya', level: 'L2', meaning: 'identity checked', live_level: 'L0', live_meaning: 'signed in', checks: [check(2, 'person'), check(1, 'contact')] })
+      return json({ workspace_id: 'ws_maya', level, meaning: 'identity checked', live_level: 'L0', live_meaning: 'signed in', checks: [check(2, 'person'), check(1, 'contact')] })
     }
     if (path === '/api/people/finding') {
       if (sub !== 'person:per_maya') return json({ error: 'Confirm your phone number first.', reason: 'phone_needed' }, 409)
-      if (method === 'GET') return json(recorded)
+      if (method === 'GET') {
+        reads++
+        return json(recorded)
+      }
       const change = JSON.parse(String(init?.body)) as Record<string, unknown>
       posts.push(change)
       if (change.name === 'grace.h' || change.name === 'grace_h') return json({ error: TAKEN, reason: null }, 409)
@@ -78,6 +85,19 @@ describe('Settings, Profile', () => {
     expect(screen.queryByTestId('settings-privacy')).toBeNull()
   })
 
+  it('B61.152: says you can’t be found yet while your identity check hasn’t passed, and not once it has', async () => {
+    level = 'L1'
+    let page = await openProfile()
+    expect((await within(page).findByTestId('profile-not-found-yet')).textContent).toBe('People can’t find you yet: your identity check hasn’t passed. Confirm who you are')
+    expect(within(page).getByRole('link', { name: 'Confirm who you are' }).getAttribute('href')).toBe('/settings/verification')
+    cleanup()
+    queryClient.clear()
+    level = 'L2'
+    page = await openProfile()
+    await waitFor(() => expect(queryClient.getQueryData(['verification'])).toBeTruthy())
+    expect(within(page).queryByTestId('profile-not-found-yet')).toBeNull()
+  })
+
   it('saves your Talyvor name and shows the name Lens kept', async () => {
     const page = await openProfile()
     fireEvent.change(within(page).getByLabelText('Your Talyvor name'), { target: { value: ' Maya.L ' } })
@@ -105,6 +125,22 @@ describe('Settings, Profile', () => {
     fireEvent.click(sw(page, FIND_ME))
     await waitFor(() => expect(sw(page, FIND_ME)).toHaveAttribute('aria-checked', 'false'))
     expect(posts.at(-1)).toEqual({ by_name: false, by_phone: false })
+  })
+
+  it('saving a Talyvor name while Let people find me is on turns on being found by name too, and reads it back', async () => {
+    // B61.150: switched on before a name existed (by phone number only), then a name saved — Oakley Hill was found by
+    // phone, not by oakley_hill, while the switch said "By my name or phone number".
+    recorded = { ...recorded, by_phone: true }
+    const page = await openProfile()
+    expect(sw(page, FIND_ME)).toHaveAttribute('aria-checked', 'true')
+    expect(within(page).getByText('By my phone number, to pay me')).toBeInTheDocument()
+    const before = reads
+    fireEvent.change(within(page).getByLabelText('Your Talyvor name'), { target: { value: 'oakley_hill' } })
+    fireEvent.click(within(page).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts).toEqual([{ name: 'oakley_hill', by_name: true }]))
+    expect(recorded).toMatchObject({ name: 'oakley_hill', by_name: true, by_phone: true })
+    expect(await within(page).findByText('By my name or phone number, to pay me')).toBeInTheDocument()
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
   })
 
   it('before a name is chosen, Let people find me is by phone number only; no email, no email switch', async () => {

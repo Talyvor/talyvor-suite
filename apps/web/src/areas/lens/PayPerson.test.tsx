@@ -17,6 +17,7 @@ let posts: { path: string; body: Record<string, unknown> }[]
 let passkeys: string[]
 let refusal: { status: number; error: string } | null
 let lookups: { status: number; error: string } | null
+let ownPhone: string
 
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
 const text = (el: Element | null) => (el?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
@@ -26,6 +27,7 @@ beforeEach(() => {
   passkeys = []
   refusal = null
   lookups = null
+  ownPhone = '+447700900456'
   window.localStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -38,9 +40,10 @@ beforeEach(() => {
     if (path === '/api/money/accounts') return json({ accounts: [acct('macc_usd', 'USD', 'company', 240_000), acct('macc_gbp', 'GBP', 'company', 156_000), acct('macc_agt', 'USD', 'agent', 40_000)] })
     if (path === '/api/agents/passkeys') return json({ passkeys: passkeys.map((id) => ({ id, credential_id: id, created_at: '2026-11-01T09:00:00Z' })) })
     if (path === '/api/money/devices') return json({ devices: [] })
+    if (path === '/api/people/finding') return ownPhone ? json({ name: '', email: '', phone: ownPhone, by_name: false, by_phone: false, by_email: false }) : json({ error: 'Confirm your phone number first.' }, 409)
     if (path === '/api/money/people/find') {
       if (lookups) return json({ error: lookups.error }, lookups.status)
-      return body.to === 'dana' || body.to === '+44 7700 900123'
+      return body.to === 'dana' || body.to === '+44 7700 900123' || body.to === '+447700900123'
         ? json({ shown_name: 'Dana R.' })
         : json({ error: 'Nobody found. Check the name or number, or ask them to turn on being found in Settings.', reason: 'not_found' }, 404)
     }
@@ -72,7 +75,7 @@ async function openPay() {
 }
 
 async function find(card: HTMLElement, to: string) {
-  fireEvent.change(within(card).getByLabelText('Name, phone number or email'), { target: { value: to } })
+  fireEvent.change(within(card).getByLabelText('Talyvor name, phone number or email'), { target: { value: to } })
   fireEvent.click(within(card).getByRole('button', { name: 'Find' }))
 }
 
@@ -94,7 +97,7 @@ describe('Pay, to a person (B61.33)', () => {
     const left = card.parentElement as HTMLElement
     expect(left.firstElementChild).toBe(card)
     expect(within(card).getByRole('heading', { name: 'To a person' })).toBeTruthy()
-    expect(within(card).getByLabelText('Name, phone number or email').getAttribute('placeholder')).toBe('Name, phone number or email')
+    expect(within(card).getByLabelText('Talyvor name, phone number or email').getAttribute('placeholder')).toBe('Talyvor name, phone number or email')
     await find(card, 'dana')
     const found = await within(card).findByTestId('pay-a-person-found')
     expect(text(found)).toContain('Dana R.')
@@ -107,7 +110,7 @@ describe('Pay, to a person (B61.33)', () => {
   it('is drawn as Pocket Live draws it: the person found is one row to press, From is picked by what each account holds, then Send', async () => {
     const card = await openPay()
     // B57.182 — the field is the reference's search pill, named by its placeholder alone.
-    expect(within(card).queryByText('Name, phone number or email', { selector: 'label' })).toBeNull()
+    expect(within(card).queryByText('Talyvor name, phone number or email', { selector: 'label' })).toBeNull()
     await find(card, 'dana')
     const found = await within(card).findByTestId('pay-a-person-found')
     expect(within(card).getByRole('button', { name: 'Pay Dana R.' })).toBe(found)
@@ -130,6 +133,32 @@ describe('Pay, to a person (B61.33)', () => {
     const order = Array.from(dialog.querySelectorAll('button')).map((b) => text(b))
     expect(order.indexOf('Send')).toBeGreaterThan(-1)
     expect(order.indexOf('Send')).toBeLessThan(order.indexOf('Change something'))
+  })
+
+  it('B61.152: the field says it takes a Talyvor name, and before a search says the person must have turned on being found', async () => {
+    const card = await openPay()
+    expect(within(card).getByLabelText('Talyvor name, phone number or email')).toBeTruthy()
+    expect(text(within(card).getByTestId('pay-a-person-switched-on'))).toBe('You can find someone only once they have turned on being found in Settings.')
+    await find(card, 'dana')
+    await within(card).findByTestId('pay-a-person-found')
+    expect(within(card).queryByTestId('pay-a-person-switched-on')).toBeNull()
+  })
+
+  it('B61.152: a phone number without its country code is looked up with the sender’s own, and asked for when they have none', async () => {
+    const card = await openPay()
+    await waitFor(() => expect(queryClient.getQueryData(['people-finding'])).toBeTruthy())
+    await find(card, '07700 900123')
+    await within(card).findByTestId('pay-a-person-found')
+    expect(posts).toEqual([{ path: '/api/money/people/find', body: { to: '+447700900123' } }])
+    expect(text(within(card).getByTestId('pay-a-person-completed'))).toBe('Looked for +447700900123, with your country code.')
+    cleanup()
+    queryClient.clear()
+    posts = []
+    ownPhone = ''
+    const again = await openPay()
+    await find(again, '07700 900123')
+    expect(text(await within(again).findByTestId('pay-a-person-code'))).toBe('Add their country code, like +447700900123.')
+    expect(posts).toEqual([])
   })
 
   it('says Lens’s words when nobody is found, and at the limit of lookups', async () => {

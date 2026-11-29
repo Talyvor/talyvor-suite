@@ -67,6 +67,19 @@ describe('Money steps — before the form', () => {
     expect(screen.queryByLabelText('Amount')).toBeNull()
   })
 
+  // B57.233 — in Pocket: each step is one of Pocket's list rows, the whole row its link, with its icon and a chevron.
+  it('each step is a Pocket row: the whole row is the link, with the step\'s icon and a chevron', async () => {
+    show('/money/wallets?do=top-up')
+    const steps = await screen.findByTestId('money-steps')
+    const identity = within(steps).getByRole('link', { name: 'Confirm who you are' })
+    expect(identity.querySelector('[data-icon="user"]')).not.toBeNull()
+    expect(identity.querySelector('[data-icon="chev"]')).not.toBeNull()
+    const terms = within(steps).getByRole('link', { name: 'Accept the terms for Accounts in pounds, euros and dollars' })
+    expect(terms.querySelector('[data-icon="doc"]')).not.toBeNull()
+    expect(terms.querySelector('[data-icon="chev"]')).not.toBeNull()
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2)
+  })
+
   it('a ready account sees the form and no steps', async () => {
     level = 'L2'
     accepted = true

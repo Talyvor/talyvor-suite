@@ -164,8 +164,8 @@ const CARD_HEADER_CENSUS: Readonly<Record<string, number>> = {
   // also draws the workspace's Requests, Credit line, Loans, Escrow and Cash-outs as its own panels.
   // B57.43: one fewer, the Face ID and notifications card moved to Approvals and devices.
   // B57.22 — eight more (name and description, pay, schedules, top-up, key, credential, limit boost, archive) open from its Settings rows.
-  '/agents/:id': 1, // 14 → 12 at B57.23: Would it pass? and the rules history moved to the agent's rules page; 12 → 11 at B57.111: its spend by day, model and destination is a Pocket card with its own heading; 11 → 10 at B61.14: the old view's Money card (its LXC and Move LXC) is not drawn; 10 → 8 at B61.55: nor its Statement for every agent and its credit Statement; 8 → 1 at B61.143: of the old view under the page only its Approvals region is drawn
-  '/agents/:id/rules': 1, // B57.23 drew it in Pocket; 0 → 8 at B61.121: it opens in the right panel over the agent's page, which has 8; 8 → 1 at B61.143, with the page
+  '/agents/:id': 0, // 14 → 12 at B57.23: Would it pass? and the rules history moved to the agent's rules page; 12 → 11 at B57.111: its spend by day, model and destination is a Pocket card with its own heading; 11 → 10 at B61.14: the old view's Money card (its LXC and Move LXC) is not drawn; 10 → 8 at B61.55: nor its Statement for every agent and its credit Statement; 8 → 1 at B61.143: of the old view under the page only its Approvals region is drawn; 1 → 0 at B61.153: nor that, whose controls are Approvals' now
+  '/agents/:id/rules': 0, // B57.23 drew it in Pocket; 0 → 8 at B61.121: it opens in the right panel over the agent's page, which has 8; 8 → 1 at B61.143, with the page; 1 → 0 at B61.153, with the page
   '/agents': 0, // B57.19 drew /agents in Pocket: its cards are AgentCards, so today's card headers are on /agents/:id alone
   // B20.3 — the catalog's Listings card. 1 → 0 at B29.11: the listings are cards of their own, a list
   // named Listings in the Browse region, and no card header.

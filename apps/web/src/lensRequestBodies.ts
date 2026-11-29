@@ -924,6 +924,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Patch("/v1/workspaces/{wsID}/agents/{agentID}", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensAgentUpdateBody",
   },
+  // B28.35 — the challenge a later end date for an agent, or none, is signed over (Lens B28.311).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/end-date/challenge",
+    file: "apps/bff/agent_bank.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleAgentEndDateChallenge(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/agent_accounts_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/end-date/challenge", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensAgentEndDateChallengeBody",
+  },
   // B28.30 — would the agent's rules let this request through? Lens judges it and moves nothing.
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/rules/simulate",

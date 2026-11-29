@@ -40,9 +40,10 @@ import (
 //	GET  /api/agents/{id}/analytics?from=&to=          B28.53: its spend for a period by day, model and destination
 //	GET  /api/agents/statement?from=&to=&format=json|csv|pdf|journal|xlsx   B19.22: every account in the bank, for a period
 //	POST /api/agents/{id}/claim                        B19.23: the signed-in person becomes an ownerless agent's owner
-//	PATCH /api/agents/{id}              {"name"?, "description"?, "colour"?, "face"?, "picture"?}   B28.21: rename it, describe it; B57.124: its helper; B57.22: its face; B61.102: its picture
+//	PATCH /api/agents/{id}              {"name"?, "description"?, "colour"?, "face"?, "picture"?, "ends_at"?, "assertion"?}   B28.21: rename it, describe it; B57.124: its helper; B57.22: its face; B61.102: its picture; B28.35: its end date
+//	POST /api/agents/{id}/end-date-challenge  {"ends_at"}  B28.35: the challenge a later end date, or none, is signed over
 //	POST /api/agents/{id}/archive                      B28.21: retire it — its balance back to the workspace, its keys revoked
-//	GET  /api/agents/{id}/card                         B19.24: its test-mode card and every purchase on it (404: none)
+//	GET  /api/agents/{id}/card                         B19.24: its test-mode card and every purchase on it (404: none; B61.149: {"card": null} with X-Talyvor-No-Card: empty)
 //	POST /api/agents/{id}/card          {cardholder}   B19.24: issue it one, the cardholder's name and billing address
 //	POST /api/agents/{id}/pay           {"to_agent_id", "amount_ulxc", "memo"}   pay another of this workspace's agents
 //	GET  /api/agents/approvals                         what the agents' rules sent to a person, newest first (B28.59: ?format=csv as a CSV)
@@ -781,18 +782,46 @@ func (a *app) handleAgent(w http.ResponseWriter, r *http.Request, t tenant) {
 		Colour      *string `json:"colour,omitempty"`  // B57.124: its helper; left out, Lens keeps the colour it has
 		Face        *string `json:"face,omitempty"`    // B57.22: circle, squircle, hexagon or flower; left out, Lens keeps it
 		Picture     *string `json:"picture,omitempty"` // B61.102: one of the gallery's; Lens sets the colour it is drawn in
+		// B28.35: an RFC 3339 time gives it an end date, null clears it; left out, Lens keeps the date it has. A later
+		// date or none carries the passkey's assertion over …/end-date/challenge (Lens B28.311).
+		EndsAt    json.RawMessage   `json:"ends_at,omitempty"`
+		Assertion *passkeyAssertion `json:"assertion,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return
 	}
-	if in.Name == nil && in.Description == nil && in.Colour == nil && in.Face == nil && in.Picture == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send a new name, a description, a colour, a face, a picture, or any of them"})
+	if in.Name == nil && in.Description == nil && in.Colour == nil && in.Face == nil && in.Picture == nil && in.EndsAt == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send a new name, a description, a colour, a face, a picture, an end date, or any of them"})
 		return
 	}
 	// UPSTREAM-BINDS-ONLY lensAgentUpdateBody: role, role_word
 	body, _ := json.Marshal(in)
 	a.agentBankRelay(w, r, t, http.MethodPatch, "/agents/"+url.PathEscape(id), body)
+}
+
+// handleAgentEndDateChallenge — POST /api/agents/{id}/end-date-challenge {"ends_at": "<RFC 3339 time>" or null} (Lens:
+// …/end-date/challenge, B28.311): the challenge giving the agent exactly that later end date, or none, is signed over,
+// and the passkeys that may sign it. A first or earlier date needs none: it applies at once.
+func (a *app) handleAgentEndDateChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "end-date/challenge")
+	if !ok {
+		return
+	}
+	var in struct {
+		EndsAt *time.Time `json:"ends_at"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": `send {"ends_at": "<RFC 3339 time>" or null}`})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensAgentEndDateChallengeBody: none
+	body, _ := json.Marshal(in)
+	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
 }
 
 // handleAgentArchive — POST /api/agents/{id}/archive (B28.21): Lens retires the agent in one step — its
@@ -822,6 +851,10 @@ func (a *app) handleAgentCard(w http.ResponseWriter, r *http.Request, t tenant) 
 		return
 	}
 	if r.Method == http.MethodGet {
+		if r.Header.Get("X-Talyvor-No-Card") == "empty" {
+			a.agentCardOrNone(w, r, t, suffix)
+			return
+		}
 		a.agentBankRelay(w, r, t, http.MethodGet, suffix, nil)
 		return
 	}
@@ -844,6 +877,47 @@ func (a *app) handleAgentCard(w http.ResponseWriter, r *http.Request, t tenant) 
 	// UPSTREAM-BINDS-ONLY lensAgentCardBody: none
 	body, _ := json.Marshal(in)
 	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+}
+
+// agentCardOrNone — B61.149: GET /api/agents/{id}/card with X-Talyvor-No-Card: empty. An agent with no card is an
+// answer, not an error: Lens's 404 "this agent has no card" comes back 200 {"card": null, "authorizations": []}, so the
+// screens that list agents ask no request that fails. Every other answer is Lens's, as the plain read relays it. The
+// phone still reads the 404 (talyvor-mobile bff-client), which is why the empty answer is asked for, not the default.
+func (a *app) agentCardOrNone(w http.ResponseWriter, r *http.Request, t tenant, suffix string) {
+	held := &heldReply{header: http.Header{}}
+	a.agentBankRelay(held, r, t, http.MethodGet, suffix, nil)
+	if held.status == http.StatusNotFound && strings.Contains(held.body.String(), "has no card") {
+		writeJSON(w, http.StatusOK, map[string]any{"card": nil, "authorizations": []any{}})
+		return
+	}
+	for k, v := range held.header {
+		w.Header()[k] = v
+	}
+	w.WriteHeader(held.status)
+	// nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter -- the relay's own JSON body, and every response carries nosniff (setSecurityHeaders)
+	_, _ = w.Write(held.body.Bytes())
+}
+
+// heldReply keeps a relay's answer so agentCardOrNone can read it before the browser does.
+type heldReply struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (h *heldReply) Header() http.Header { return h.header }
+
+func (h *heldReply) WriteHeader(status int) {
+	if h.status == 0 {
+		h.status = status
+	}
+}
+
+func (h *heldReply) Write(p []byte) (int, error) {
+	if h.status == 0 {
+		h.status = http.StatusOK
+	}
+	return h.body.Write(p)
 }
 
 // handleAgentCardFreeze — POST /api/agents/{id}/card/freeze and /card/unfreeze (B28.360, for B28.97): Lens stops
@@ -942,10 +1016,12 @@ func (a *app) handleAgentDecision(decision string) func(http.ResponseWriter, *ht
 		// this approval's challenge. A decision without one is sent as before — Lens says whether it may.
 		// B41.4: always_allow (Lens B41.104) approves and saves an allowance for the payee; Lens judges it.
 		// B55.19: reason (Lens B55.18) is why the owner declined, shown to the agent; Lens takes it on deny only.
+		// B28.42: note (Lens B28.317) is for the record, with either decision; Lens trims it, caps it and names who decided.
 		var in struct {
 			Assertion   *passkeyAssertion `json:"assertion,omitempty"`
 			AlwaysAllow *payeeAllowance   `json:"always_allow,omitempty"`
 			Reason      *string           `json:"reason,omitempty"`
+			Note        *string           `json:"note,omitempty"`
 		}
 		if r.ContentLength != 0 {
 			if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil && err != io.EOF {
@@ -957,7 +1033,7 @@ func (a *app) handleAgentDecision(decision string) func(http.ResponseWriter, *ht
 			in.Reason = nil
 		}
 		var body []byte
-		if in.Assertion != nil || in.AlwaysAllow != nil || in.Reason != nil {
+		if in.Assertion != nil || in.AlwaysAllow != nil || in.Reason != nil || in.Note != nil {
 			// UPSTREAM-BINDS-ONLY lensApprovalDecisionBody: none
 			body, _ = json.Marshal(in)
 		}

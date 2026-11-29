@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, getJSON } from '../../lib/api'
+import { ApiError, getJSON, readable } from '../../lib/api'
 import { approvalInSentence, unlessHeld } from '../../lib/held'
 import { isSessionExpired } from '../../lib/productState'
 import { currencyText } from './money'
@@ -46,6 +46,24 @@ export interface Agent {
   /** B48.1 — fiat, crypto or both: the wallets it owns, and the currency its fiat wallet is in (B61.87: its rules' currency). */
   wallet_kind?: 'fiat' | 'crypto' | 'both'
   fiat_currency?: string
+  /** B28.35 — its end date, if its owner gave it one: from then on it is refused every movement of its own (Lens B28.311). */
+  ends_at?: string | null
+  /** B28.35 — set once its end date passed: paused, and its whole balance back to the workspace in one withdraw. */
+  ended_at?: string | null
+  /** B28.35 — what could not move back at its end date, for its owner to move. */
+  end_left?: AgentEndLeft[] | null
+}
+
+/** Lens economy.AgentEndLeft (B28.311): one balance an ended agent still holds because the sweep could not move it. */
+export interface AgentEndLeft {
+  /** account or crypto_wallet */
+  what: string
+  account_id?: string
+  currency?: string
+  funding?: string
+  amount_minor?: number
+  network?: string
+  why: string
 }
 
 /** Lens economy.AgentArchive (B28.21): what archiving an agent did. */
@@ -862,6 +880,10 @@ export interface AgentApproval {
    *  first of its two approvals until a second person approves. */
   over_second_approver_line?: boolean
   waiting_for_second_approver?: boolean
+  /** B28.42 — who approved or declined it (Lens B28.317): "jwt:user:<id>", with ":role:<role>" for a member deciding by
+   *  their role, or "agent:<id>"; and the note they kept with it. Neither reaches an agent's own key. */
+  decided_by?: string
+  decision_note?: string
 }
 
 /** Lens economy.PaidFrom: the agent's LXC, one of its accounts, the monthly marketplace bill or its card. */
@@ -1092,6 +1114,23 @@ export interface PersonFinding {
 /** A change to PersonFinding: what is left out stays as it is. */
 export type PersonFindingChange = Partial<Pick<PersonFinding, 'name' | 'by_name' | 'by_phone' | 'by_email'>>
 
+/** Lens economy.AgentFundRequest (B28.73): a key asked to fund an agent; nothing moves until a person approves it. */
+export interface AgentFundRequest {
+  id: string
+  agent_id: string
+  amount_ulxc: number
+  idempotency_key: string
+  status: 'pending' | 'approved' | 'declined'
+  /** who filed it, in Lens's words: "workspace_key:key:<key id>", "jwt:user:<user>" (":role:<role>" for a role) */
+  requested_by: string
+  created_at: string
+  decided_at?: string
+  decided_by?: string
+  approval_url: string
+  /** the agent's balance once the approval funded it; null otherwise */
+  balance_ulxc: number | null
+}
+
 /** A refusal, with the sentence Lens gave for it. */
 export class AgentBankError extends ApiError {
   constructor(
@@ -1136,6 +1175,9 @@ async function send<T>(method: string, path: string, body: object = {}, headers:
 }
 
 const e = encodeURIComponent
+
+/** B61.149 — asks the BFF to answer an agent with no card {"card": null}, not 404 (apps/bff/agent_bank.go, handleAgentCard). */
+export const NO_CARD_IS_EMPTY = { 'X-Talyvor-No-Card': 'empty' } as const
 
 /** B30.103 — a read whose refusal carries Lens's sentence: a frozen agent's credential is a 409 saying why it has none. */
 async function getSaid<T>(path: string): Promise<T> {
@@ -1478,17 +1520,19 @@ export const agentBankApi = {
   approveCards: (id: string) => send<MoneyCardBatch>('POST', `/api/money/cards/${e(id)}/approve`),
   cardExportFile,
   listFile,
-  /** B19.24 — the agent's test-mode card and every purchase on it; null when it has none (Lens answers 404). */
+  /**
+   * B19.24 — the agent's test-mode card and every purchase on it; null when it has none. B61.149: "none" is an answer,
+   * not a 404 — the BFF answers {"card": null} to a read that sends NO_CARD_IS_EMPTY. A 404 still reads as none, from
+   * a BFF older than that.
+   */
   card: async (id: string): Promise<{ card: AgentCard; authorizations: CardAuthorization[] | null } | null> => {
-    try {
-      return await getJSON<{ card: AgentCard; authorizations: CardAuthorization[] | null }>(`/api/agents/${e(id)}/card`, {
-        card: 'object',
-        authorizations: 'list',
-      })
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return null
-      throw err
-    }
+    const path = `/api/agents/${e(id)}/card`
+    const res = await fetch(path, { headers: { Accept: 'application/json', ...NO_CARD_IS_EMPTY } })
+    if (res.status === 404) return null
+    if (!res.ok) throw new ApiError(res.status, path)
+    const body: unknown = await res.json()
+    if (typeof body === 'object' && body !== null && (body as { card?: unknown }).card === null) return null
+    return readable<{ card: AgentCard; authorizations: CardAuthorization[] | null }>(path, body, { card: 'object', authorizations: 'list' })
   },
   issueCard: (id: string, holder: Cardholder) => send<AgentCard>('POST', `/api/agents/${e(id)}/card`, holder),
   /** B57.20 — everything the agent's page shows, read by Lens at one moment (B57.12). */
@@ -1502,6 +1546,11 @@ export const agentBankApi = {
   cancelCard: (id: string) => send<AgentCard>('POST', `/api/agents/${e(id)}/card/cancel`),
   /** B28.21 — renames the agent and/or sets what it is for, and (B57.124) its helper's colour or (B61.102) its picture; Lens answers the agent. */
   update: (id: string, change: { name?: string; description?: string; colour?: string; face?: string; picture?: string }) => send<Agent>('PATCH', `/api/agents/${e(id)}`, change),
+  /** B28.35 — gives the agent an end date, or clears it with null; a later date or none carries the passkey's assertion. */
+  setEndDate: (id: string, endsAt: string | null, assertion?: PasskeyAssertion) =>
+    send<Agent>('PATCH', `/api/agents/${e(id)}`, assertion ? { ends_at: endsAt, assertion } : { ends_at: endsAt }),
+  endDateChallenge: (id: string, endsAt: string | null) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/${e(id)}/end-date-challenge`, { ends_at: endsAt }),
   /** B28.21 — retires the agent: its balance back to the workspace, its keys revoked, its top-up and schedules stopped. */
   archive: (id: string) => send<AgentArchive>('POST', `/api/agents/${e(id)}/archive`),
   /** B19.23 — the signed-in person becomes the owner of an agent that has none. */
@@ -1612,10 +1661,11 @@ export const agentBankApi = {
   /** B19.10: once the workspace has a passkey, a decision carries an assertion over the approval's challenge. */
   /** B41.4 — approving with always_allow also saves that allowance for the approval's payee. */
   /** B55.19 — declining can say why (Lens B55.18); the agent sees it. */
-  decide: (approvalID: string, decision: 'approve' | 'deny', assertion?: PasskeyAssertion, alwaysAllow?: PayeeAllowance, reason?: string) =>
+  /** B28.42 — either decision can keep a note for the record (Lens B28.317); the agent is never told it. */
+  decide: (approvalID: string, decision: 'approve' | 'deny', assertion?: PasskeyAssertion, alwaysAllow?: PayeeAllowance, reason?: string, note?: string) =>
     decision === 'approve'
-      ? send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/approve`, { ...(assertion ? { assertion } : {}), ...(alwaysAllow ? { always_allow: alwaysAllow } : {}) })
-      : send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/deny`, { ...(assertion ? { assertion } : {}), ...(reason ? { reason } : {}) }),
+      ? send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/approve`, { ...(assertion ? { assertion } : {}), ...(alwaysAllow ? { always_allow: alwaysAllow } : {}), ...(note ? { note } : {}) })
+      : send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/deny`, { ...(assertion ? { assertion } : {}), ...(reason ? { reason } : {}), ...(note ? { note } : {}) }),
   // B19.10 — passkeys and push, kept by Lens (B19.16).
   passkeys: () => getJSON<{ passkeys: Passkey[] | null }>('/api/agents/passkeys', { passkeys: 'list' }),
   // B55.2 — the phone keys Lens holds for the workspace (revoked ones included): the phone signs approvals too.
@@ -1629,6 +1679,13 @@ export const agentBankApi = {
     send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/keys/enrolments/${e(id)}/challenge`),
   approveEnrolment: (id: string, assertion: PasskeyAssertion) => send<KeyEnrolment>('POST', `/api/agents/keys/enrolments/${e(id)}/approve`, { assertion }),
   declineEnrolment: (id: string) => send<KeyEnrolment>('POST', `/api/agents/keys/enrolments/${e(id)}/decline`),
+  // B28.471 — a fund request the owner's SDK or an assistant filed (Lens B28.73), opened from its approval link and decided
+  // by the person signed in: approving funds the agent once, declining moves nothing.
+  fundRequest: (id: string) => getJSON<AgentFundRequest>(`/api/fund-requests/${e(id)}`, { id: 'string', agent_id: 'string', amount_ulxc: 'number', status: 'string' }),
+  decideFundRequest: (id: string, decision: 'approve' | 'decline') =>
+    decision === 'approve'
+      ? send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/approve`)
+      : send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/decline`),
   // B55.54 — a recovery code, and a key back when every key of the workspace was removed (Lens B55.48).
   recoveryCodeChallenge: () => send<{ challenge: string; allow_credentials: string[] | null }>('POST', '/api/agents/keys/recovery-code/challenge'),
   newRecoveryCode: (assertion: PasskeyAssertion) => send<{ recovery_code: string }>('POST', '/api/agents/keys/recovery-code', { assertion }),
@@ -3206,6 +3263,8 @@ export interface Shows {
   total: string
   /** The owner's own account, where a payment names it: "Your account", or "The company". */
   owner: string
+  /** B61.147 — the same account inside a sentence: "your account", or "the company’s account". */
+  ownAccount: string
 }
 
 export function shows({ account_type, money_kind }: WorkspaceAccount): Shows {
@@ -3221,6 +3280,7 @@ export function shows({ account_type, money_kind }: WorkspaceAccount): Shows {
     agents: business ? 'Your team’s agents' : 'Your agents',
     total: business ? 'Your company’s total' : 'Your total',
     owner: business ? 'The company' : 'Your account',
+    ownAccount: business ? 'the company’s account' : 'your account',
   }
 }
 

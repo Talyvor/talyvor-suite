@@ -572,6 +572,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/crypto-addresses/{id}", a.requireTenant(a.handleCryptoAddress))
 	// B48.47 — top up, cash out, activity, statements and requests to be paid, on the agent's crypto wallet (Lens B48.8,
 	// B48.14, B48.10). See agent_wallet_moves.go.
+	// B28.471 — a fund request the owner's SDK filed, opened from its link and decided by the person signed in (Lens
+	// B28.73). See fund_requests.go.
+	a.mux.HandleFunc("/api/fund-requests/{id}", a.requireTenant(a.handleFundRequest))
+	a.mux.HandleFunc("/api/fund-requests/{id}/approve", a.requireTenant(a.handleFundRequestDecision("approve")))
+	a.mux.HandleFunc("/api/fund-requests/{id}/decline", a.requireTenant(a.handleFundRequestDecision("decline")))
 	a.mux.HandleFunc("/api/agents/{id}/wallet-moves", a.requireTenant(a.handleWalletMoves))
 	a.mux.HandleFunc("/api/agents/{id}/wallet-moves/quote", a.requireTenant(a.handleWalletMoveQuote))
 	a.mux.HandleFunc("/api/agents/{id}/wallet-moves/{mid}/challenge", a.requireTenant(a.handleWalletMoveChallenge))
@@ -614,8 +619,9 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/resume-all", a.requireTenant(a.handleAgentsPauseAll(false)))
 	a.mux.HandleFunc("/api/agents/{id}/pause", a.requireTenant(a.handleAgentPause(true)))
 	a.mux.HandleFunc("/api/agents/{id}/resume", a.requireTenant(a.handleAgentPause(false)))
-	a.mux.HandleFunc("/api/agents/{id}/resume-challenge", a.requireTenant(a.handleResumeChallenge(false))) // B41.8
-	a.mux.HandleFunc("/api/agents/resume-all/challenge", a.requireTenant(a.handleResumeChallenge(true)))   // B41.8
+	a.mux.HandleFunc("/api/agents/{id}/resume-challenge", a.requireTenant(a.handleResumeChallenge(false)))  // B41.8
+	a.mux.HandleFunc("/api/agents/{id}/end-date-challenge", a.requireTenant(a.handleAgentEndDateChallenge)) // B28.35
+	a.mux.HandleFunc("/api/agents/resume-all/challenge", a.requireTenant(a.handleResumeChallenge(true)))    // B41.8
 	// B19.21 — scheduled payments and automatic top-ups.
 	a.mux.HandleFunc("/api/agents/schedules", a.requireTenant(a.handleAgentSchedules))
 	a.mux.HandleFunc("/api/agents/{id}/schedules", a.requireTenant(a.handleAgentSchedule))

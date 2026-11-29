@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, Card, Eyebrow, Money, Row, Tabs } from '@talyvor/ui/pocket'
 import { isSessionExpired } from '../../lib/productState'
+import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { fetchModels } from '../chat/chatApi'
 import { type Agent, type SpendAnalytics, type SpendBucket, agentBankApi } from './agentBankApi'
 
@@ -109,7 +110,9 @@ function GroupRows({ title, groups, total, testid }: { title: string; groups: re
 function Figures({ a, nameOf }: { a: SpendAnalytics; nameOf: (id: string) => string }) {
   const buckets = a.buckets ?? []
   // A model by the name the agent's statement gives it ("Claude Sonnet 5"), its id while the catalog is not read.
-  const catalog = useQuery({ queryKey: ['agent-statement-doc', 'models'], queryFn: () => fetchModels().catch(() => []), retry: false })
+  // B61.149 — and only where the workspace has the old gateway, whose catalog it is.
+  const gateway = useWorkspaceAreas().has('gateway')
+  const catalog = useQuery({ queryKey: ['agent-statement-doc', 'models'], queryFn: () => fetchModels().catch(() => []), retry: false, enabled: gateway })
   const modelOf = (id: string) => catalog.data?.find((m) => m.id === id)?.display_name ?? id
   return (
     <>

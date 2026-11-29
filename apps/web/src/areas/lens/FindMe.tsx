@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, Card, Crumb, Facts, Field, Input, Switch } from '@talyvor/ui/pocket'
+import { inlineLink } from '@talyvor/ui'
 import { Choice } from '../auth/Choice'
 import { useAuthMeReader } from '../../lib/authMe'
+import { rank, useVerification } from './IdentityChecks'
 import { AgentBankError, agentBankApi, type PersonFinding, type PersonFindingChange } from './agentBankApi'
 
 // FindMe.tsx — B61.93: how the signed-in person is found on Talyvor, to be paid (BFF B61.93, Lens B61.32). B57.196 —
@@ -12,6 +14,9 @@ import { AgentBankError, agentBankApi, type PersonFinding, type PersonFindingCha
 // what was pressed, and a refusal is said in Lens's words.
 
 export const FINDING_KEY = ['people-finding'] as const
+
+/** B61.152 — said on your own Profile while your identity check has not passed: Lens finds nobody until it has. */
+export const NOT_FOUND_YET = 'People can’t find you yet: your identity check hasn’t passed.'
 
 /** What a refused write says: Lens's sentence, or that nothing changed. */
 function refusalWords(err: unknown): string {
@@ -28,6 +33,8 @@ function useChangeFinding(onDone?: () => void) {
     mutationFn: (change: PersonFindingChange) => agentBankApi.changePersonFinding(change),
     onSuccess: (now) => {
       qc.setQueryData<PersonFinding>(FINDING_KEY, now)
+      // B61.150: then read what Lens holds, so the panel never draws a write's answer alone.
+      void qc.invalidateQueries({ queryKey: FINDING_KEY })
       onDone?.()
     },
   })
@@ -88,6 +95,18 @@ function findMe(on: boolean, name: string): PersonFindingChange {
   return name ? { by_name: true, by_phone: true } : { by_phone: true }
 }
 
+/** B61.150: a name saved while "Let people find me" is on is found by too; a name cleared is not. */
+function nameChange(name: string, f: PersonFinding): PersonFindingChange {
+  return f.by_name || f.by_phone ? { name, by_name: name !== '' } : { name }
+}
+
+/** What "Let people find me" finds you by, as Lens holds it. */
+function findMeBy(f: PersonFinding): string {
+  if (f.by_phone && !f.by_name) return 'By my phone number, to pay me'
+  if (f.by_name && !f.by_phone) return 'By my name, to pay me'
+  return 'By my name or phone number, to pay me'
+}
+
 /**
  * /settings/profile — B57.196, Pocket Live's sub:profile: what Talyvor has for you, your Talyvor name, and "Let people
  * find me" (by name or phone number), with being found by email beside it.
@@ -96,6 +115,9 @@ export function ProfileScreen() {
   const finding = useFinding()
   const save = useChangeFinding()
   const recorded = finding.data
+  // Lens finds a person only once their identity check (L2) has passed; only they see that it has not.
+  const verification = useVerification()
+  const notFoundYet = verification.data !== undefined && rank(verification.data.level) < 2
 
   let body: React.ReactNode
   if (finding.isLoading) {
@@ -117,13 +139,13 @@ export function ProfileScreen() {
       <>
         {facts.length ? <Facts facts={facts} /> : null}
         <Card>
-          <NameForm key={recorded.name} saved={recorded.name} saving={save.isPending} onSave={(name) => save.mutate({ name })} />
+          <NameForm key={recorded.name} saved={recorded.name} saving={save.isPending} onSave={(name) => save.mutate(nameChange(name, recorded))} />
         </Card>
         <Card>
           <FindBy
             id="find-me"
             label="Let people find me"
-            by="By my name or phone number, to pay me"
+            by={findMeBy(recorded)}
             checked={recorded.by_name || recorded.by_phone}
             reason={recorded.phone || recorded.name ? undefined : 'Talyvor has no phone number for you yet.'}
             busy={save.isPending}
@@ -138,6 +160,14 @@ export function ProfileScreen() {
             busy={save.isPending}
             onChange={(on) => save.mutate({ by_email: on })}
           />
+          {notFoundYet ? (
+            <p className="border-t border-line pt-3 text-body text-ink-2" data-testid="profile-not-found-yet">
+              {NOT_FOUND_YET}{' '}
+              <Link className={`font-semibold text-ink ${inlineLink}`} to="/settings/verification">
+                Confirm who you are
+              </Link>
+            </p>
+          ) : null}
         </Card>
         <p className="text-body text-ink-2">Someone who finds you sees only your first name and the first letter of your last name.</p>
       </>

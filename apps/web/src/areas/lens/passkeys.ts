@@ -7,6 +7,7 @@
 
 import { playSound } from '@talyvor/ui'
 import {
+  type Agent,
   agentBankApi,
   type EnrolmentWaiting,
   type Mandate,
@@ -183,6 +184,18 @@ export async function approveMandateSigned(mandateID: string): Promise<Mandate> 
 export async function resumeAgent(agentID: string): Promise<{ paused: boolean }> {
   const c = await agentBankApi.resumeChallenge(agentID)
   return agentBankApi.resume(agentID, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B28.35 — an agent's end date: a first or earlier one stops it sooner and applies at once, as pausing does. Moving it
+ * later or clearing it lets the agent run longer, so once the workspace has a passkey Face ID asks here, over the
+ * challenge naming exactly that date (Lens B28.311). With none, it is set as before.
+ */
+export async function setAgentEndDate(agentID: string, endsAt: string | null, current: string | null | undefined): Promise<Agent> {
+  const later = endsAt === null || (current != null && Date.parse(endsAt) > Date.parse(current))
+  if (!current || !later) return agentBankApi.setEndDate(agentID, endsAt)
+  const c = await agentBankApi.endDateChallenge(agentID, endsAt)
+  return agentBankApi.setEndDate(agentID, endsAt, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
 }
 
 /** B41.8 — every agent started again, signed the same way over the resume-all challenge. */

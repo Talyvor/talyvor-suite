@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Input, Row, focusRing } from '@talyvor/ui'
+import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { fetchModels, pickerCatalog } from '../chat/chatApi'
 import { type AgentRules, formatMinor } from './agentBankApi'
 import { heldIn } from './rulesCurrency'
@@ -21,7 +22,9 @@ interface Option {
 
 /** The models and providers the deployment prices, grouped by provider, from the same read Chat uses. */
 export function useRuleChoices() {
-  const catalog = useQuery({ queryKey: MODELS_KEY, queryFn: fetchModels, retry: false })
+  // B61.149 — the catalog is the old gateway's: without that area nothing is asked, and the models already chosen are kept.
+  const gateway = useWorkspaceAreas().has('gateway')
+  const catalog = useQuery({ queryKey: MODELS_KEY, queryFn: fetchModels, retry: false, enabled: gateway })
   const groups = pickerCatalog(catalog.data ?? []).groups
   return {
     failed: catalog.isError,
@@ -51,7 +54,7 @@ export function ChoicePicker({
   const all = groups.flatMap((g) => g.options)
   const name = (v: string) => all.find((o) => o.value === v)?.label ?? v
   return (
-    <Row label={label} hint={hint ?? (chosen.length > 0 ? `Only these. Lens refuses any other` : anyText)}>
+    <Row label={label} hint={hint ?? (chosen.length > 0 ? 'Only these. Any other is refused' : anyText)}>
       <div className="flex max-w-md flex-wrap items-center justify-end gap-2">
         {chosen.map((v) => (
           <Button key={v} type="button" aria-label={`Remove ${name(v)} from ${label.toLowerCase()} for ${agentName}`} onClick={() => onChange(chosen.filter((x) => x !== v))}>
@@ -118,7 +121,7 @@ export function ModelLimitsPicker({
     <>
       <Row
         label="Daily limit per model"
-        hint={limits.length > 0 ? 'Lens refuses a request to a model once its day’s spend would pass its cap' : 'No model has its own cap'}
+        hint={limits.length > 0 ? 'A request to a model is refused once its day’s spend would pass its cap' : 'No model has its own cap'}
       >
         <select
           aria-label={`Cap a model a day for ${agentName}`}

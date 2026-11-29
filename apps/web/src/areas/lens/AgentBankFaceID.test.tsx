@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { b64u } from './passkeys'
@@ -62,13 +62,14 @@ afterEach(() => {
 })
 
 describe('Agent Bank approvals with Face ID', () => {
+  // B61.153 — on Approvals, where the agent's page's old inbox went: the payee in the sentence, the amount and the memo beside it.
   it('says who a payment pays, how much and what for (B23.10)', async () => {
     mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/approvals')
     render(<App />)
-    const asks = await screen.findByText(/wants to pay/)
+    const row = (await screen.findByText(/October invoice/)).closest<HTMLElement>('[data-approval]')!
     // B61.14 — in dollars alone: 3 LXC at $0.10 is $0.30.
-    await waitFor(() => expect(asks).toHaveTextContent(/^Researcher wants to pay Acme Hosting \$0\.30 · October invoice$/))
+    await waitFor(() => expect(row).toHaveTextContent(/Researcher wants to pay Acme Hosting.*October invoice.*\$0\.30/))
   })
 
   it('signs each approve and deny with the passkey over that approval’s challenge', async () => {
@@ -85,12 +86,15 @@ describe('Agent Bank approvals with Face ID', () => {
       }
     })
     Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
-    window.history.pushState({}, '', '/agents/agt_1')
+    // B61.153 — on Approvals: a approves the focused request, and Decline in its sheet declines.
+    window.history.pushState({}, '', '/approvals')
     render(<App />)
 
-    expect(await screen.findByText(/October hosting/)).toBeInTheDocument()
-    const approveButtons = await screen.findAllByRole('button', { name: 'Approve with your passkey' })
-    fireEvent.click(approveButtons[0])
+    const row = (await screen.findByText(/October invoice/)).closest<HTMLElement>('[data-approval]')!
+    await waitFor(() => expect(queryClient.getQueryState(['agent-passkeys'])?.status).toBe('success'))
+    await waitFor(() => expect(queryClient.getQueryState(['money-devices'])?.status).toMatch(/success|error/))
+    row.focus()
+    fireEvent.keyDown(row, { key: 'a' })
     await waitFor(() => expect(bff.decisions).toHaveLength(1))
 
     const opts = get.mock.calls[0][0].publicKey!
@@ -107,8 +111,11 @@ describe('Agent Bank approvals with Face ID', () => {
       } },
     })
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Decline' }))[0])
-    fireEvent.submit(screen.getByLabelText('Why (optional, the agent sees it)').closest('form')!)
+    const second = await waitFor(() => document.querySelector<HTMLElement>('[data-approval="apr_2"]')!)
+    second.focus()
+    fireEvent.keyDown(second, { key: 'd' })
+    const form = await screen.findByRole('dialog', { name: /^Decline / })
+    fireEvent.click(within(form).getByRole('button', { name: 'Decline' }))
     await waitFor(() => expect(bff.decisions).toHaveLength(2))
     expect(bff.decisions[1].id).toBe('apr_2')
     expect(bff.decisions[1].decision).toBe('deny')

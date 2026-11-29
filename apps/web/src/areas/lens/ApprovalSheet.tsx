@@ -11,6 +11,7 @@ import { APPROVALS_KEY, BOOK_KEY, OnThePhone, rulesKey, useKeys } from './AgentB
 import { type AgentApproval, AgentBankError, agentBankApi } from './agentBankApi'
 import { useMoney } from './money'
 import { signApproval } from './passkeys'
+import { useDecisionRecord } from './decisionRecord'
 import { PaymentProofSection, TaskSays, stoppedSentence } from './PaymentProof'
 
 // ApprovalSheet.tsx — B57.15: the approval sheet (Pocket w-home+sheet-A, w-home+sheet-L), over the page you are on.
@@ -57,6 +58,8 @@ export function ApprovalSheetHost() {
   }
   return <ApprovalSheet key={id} id={id} onClose={close} />
 }
+
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** "Tomorrow at 09:17", "Today at 18:02" or "16 Nov at 09:17", on this device's clock. */
 export function expiresText(iso: string, now = new Date()): string {
@@ -114,6 +117,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   const rules = useQuery({ queryKey: rulesKey(a.agent_id), queryFn: () => agentBankApi.rules(a.agent_id), enabled: budgetLeft !== null })
   const [declining, setDeclining] = useState(false)
   const [why, setWhy] = useState('')
+  // B28.42 — a note for the record, kept with either decision (Lens B28.317); the agent is never told it.
+  const [note, setNote] = useState('')
   // B57.17 — ?decline=1 opens the Decline form, only where this browser may decide: the address does not get round B55.2.
   const { search } = useLocation()
   const declineAsked = new URLSearchParams(search).get('decline') === '1'
@@ -125,6 +130,12 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   const agents = book.data?.agents ?? []
   const agent = agents.find((x) => x.id === a.agent_id)
   const name = agent?.name ?? 'Your agent'
+  const record = useDecisionRecord([a], (id) => agents.find((x) => x.id === id)?.name ?? 'an agent')
+  const noteField = (
+    <Field label="Note for the record (optional, the agent does not see it)">
+      <Input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+    </Field>
+  )
   const paused = !!agent?.paused_at || !!book.data?.all_paused_at
   const uses = a.payee?.kind === 'listing' || (!a.payee && !!a.model)
   const payeeName = a.payee ? a.payee.name || a.payee.id : a.model
@@ -137,7 +148,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
 
   const decide = useMutation({
     mutationFn: async ({ decision, reason }: { decision: 'approve' | 'deny'; reason?: string }) =>
-      agentBankApi.decide(a.id, decision, keys.signed ? await signApproval(a.id) : undefined, undefined, reason),
+      agentBankApi.decide(a.id, decision, keys.signed ? await signApproval(a.id) : undefined, undefined, reason, note.trim() || undefined),
     onSuccess: (got, { decision }) => {
       playSound(decision === 'approve' ? 'approved' : 'declined')
       if (decision === 'approve') moneyMoved('in')
@@ -207,6 +218,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
             }}
           />
         </Field>
+        {noteField}
         {failed}
         {keys.signed ? <p className="text-caption text-ink-3">Declining asks for your passkey.</p> : null}
       </Dialog>
@@ -304,8 +316,25 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
           !pending ? (
             <>
               <p className="text-body text-ink" data-testid="approval-sheet-state">
-                {a.status === 'expired' ? `This request expired. If ${name} asks again, it waits for you again.` : `Already decided: ${DECIDED[a.status] ?? 'closed'}.`}
+                {a.status !== 'expired'
+                  ? `Already decided: ${DECIDED[a.status] ?? 'closed'}.`
+                  : a.decided_at
+                  ? `This approval expired: ${name} did not use it within 24 hours, so nothing was paid. If ${name} asks again, it waits for you again.`
+                  : `This request expired. If ${name} asks again, it waits for you again.`}
               </p>
+              {/* B28.42 — who decided it, and the note they kept. */}
+              {record.by(a) || a.decision_note ? (
+                <p className="text-body text-ink-2" data-testid="approval-sheet-record">
+                  {record.by(a) ? `${a.status === 'denied' ? 'Declined' : 'Approved'}${record.by(a)}.` : null}
+                  {record.note(a)}
+                </p>
+              ) : null}
+              {a.status === 'approved' && a.expires_at ? (
+                <p className="text-body text-ink-2" data-testid="approval-sheet-ends">
+                  Not used yet: it goes through the next time {name} sends it, once, until {lower(expiresText(a.expires_at))}. After that it expires
+                  and {name} asks you again.
+                </p>
+              ) : null}
               {/* B62.10 — a payment it approved that was stopped says why (Lens B62.9), and a used one opens its proof. */}
               {a.stopped ? (
                 <p className="text-body text-danger" data-testid="approval-stopped">
@@ -332,6 +361,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
                   Approved once. Waiting for a second approver.
                 </p>
               ) : null}
+              {noteField}
               {failed}
               <Button size="lg" className="w-full" disabled={keys.hold || decide.isPending} onClick={() => decide.mutate({ decision: 'approve' })}>
                 {keys.signed ? 'Approve with your passkey' : 'Approve'}

@@ -7,6 +7,7 @@ import { useAuthMeReader } from '../lib/authMe'
 import { useWorkspaceAreas } from '../lib/workspaceAreas'
 import { WORKSPACE_NAME_KEY, agentBankApi, useAccount } from '../areas/lens/agentBankApi'
 import type { RosterMember } from '../areas/lens/Members'
+import { useFinding } from '../areas/lens/FindMe'
 import { teamTitle } from '../areas/lens/rolesApi'
 
 /**
@@ -120,10 +121,12 @@ export function useSettingsLinks(): SettingsLink[] {
   // B59.10 — Members only for a Business; B59.31 — the company details once the account is known to be one.
   const team = shows?.team !== false
   const business = account?.account_type === 'business'
+  // B61.148 — the roster is Track's, and a Personal account has none: it is asked for once the account is known to
+  // have a team, never while the type is still being read.
   const roster = useQuery({
     queryKey: ['members'],
     queryFn: () => getJSONArray<{ id: string }>('/api/members'),
-    enabled: team,
+    enabled: shows?.team === true,
   })
   const links: PageLink[] = [
     // B57.196 — Profile first, as Pocket Live's settings draws it: your Talyvor name and who can find you (B61.93).
@@ -161,9 +164,12 @@ export function useSettingsLinks(): SettingsLink[] {
 export function SignedIn() {
   const me = useAuthMeReader()
   const qc = useQueryClient()
+  const { shows } = useAccount()
+  // B61.148 — only a Business has a roster to name the person's role from.
   const roster = useQuery({
     queryKey: ['members'],
     queryFn: () => getJSONArray<RosterMember>('/api/members'),
+    enabled: shows?.team === true,
   })
   const workspace = useQuery({
     queryKey: WORKSPACE_NAME_KEY,
@@ -171,19 +177,25 @@ export function SignedIn() {
     staleTime: 60_000,
     retry: false,
   })
+  const email = me.data?.user?.email ?? ''
+  // B61.146 — a person who signed in by phone has no email: their Talyvor name or phone number is read instead.
+  const finding = useFinding(Boolean(me.data?.authenticated && me.data.user && !email))
   if (!me.data?.authenticated || !me.data.user) return null
-  const email = me.data.user.email
-  const self = roster.data?.find((m) => m.email === email)
+  const self = email ? roster.data?.find((m) => m.email === email) : undefined
   // B55.39 — Lens names a new workspace by its id; it is never shown.
   const named = workspace.data?.name && workspace.data.name !== workspace.data.id ? workspace.data.name : null
   const where = named ?? 'your workspace'
-  const who = self?.name || email
-  const line = self ? `Signed in as ${who}, ${self.role === 'owner' ? 'the owner' : 'a member'} of ${where}.` : `Signed in as ${who}.`
+  const known = email ? null : finding.data
+  const who = self?.name || email || (known?.name ? `@${known.name}` : '') || known?.phone || ''
+  // With nothing to name the person by, the line is left out rather than read "Signed in as ."
+  const line = !who ? null : self ? `Signed in as ${who}, ${self.role === 'owner' ? 'the owner' : 'a member'} of ${where}.` : `Signed in as ${who}.`
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="min-w-0 truncate text-reading pk-on-bg" title={email} data-testid="settings-signed-in">
-        {line}
-      </p>
+      {line && (
+        <p className="min-w-0 truncate text-reading pk-on-bg" title={email || who} data-testid="settings-signed-in">
+          {line}
+        </p>
+      )}
       <Button
         variant="secondary"
         onClick={() => {

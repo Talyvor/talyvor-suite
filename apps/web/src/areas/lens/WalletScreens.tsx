@@ -1,7 +1,23 @@
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { cn, inlineLink } from '@talyvor/ui'
-import { Button as PocketButton, Card, Chip, EmptyState, Face, Facts, Icon, Money, RoomBadge, Row, pocketFocusRing, showSnack, type ChipTone } from '@talyvor/ui/pocket'
+import {
+  Button as PocketButton,
+  Card,
+  Chip,
+  EmptyState,
+  Face,
+  Facts,
+  Icon,
+  Money,
+  RoomBadge,
+  Row,
+  Select,
+  pocketFocusRing,
+  showSnack,
+  type ChipTone,
+} from '@talyvor/ui/pocket'
 import { Region, RegionScreen } from '../../components/Region'
 import { WorkspaceLabel, approvalCapability } from '../../labels/workspace'
 import { ApiError } from '../../lib/api'
@@ -15,12 +31,14 @@ import {
   PAYEE_KIND,
   PREPARED_KEY,
   PreparedRow,
+  SWIPE_PX,
   preparedBy,
   preparedWords,
   useKeys,
 } from './AgentBank'
+import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
 import { approvalDeclineTo, approvalSheetTo, expiresText } from './ApprovalSheet'
-import { agentBankApi, useAccount, type Agent, type AgentApproval, type PaymentRequest } from './agentBankApi'
+import { agentBankApi, useAccount, type Agent, type AgentApproval, type PayeeAllowance, type PaymentRequest } from './agentBankApi'
 import { formatDecided } from './format'
 import { signApproval } from './passkeys'
 import { AccountStatement, StatementDownloads, accountOwner, balanceName, statementPeriods } from './AccountStatement'
@@ -31,6 +49,7 @@ import { TaskSays, stoppedSentence } from './PaymentProof'
 import { ListFileDownload } from './ListFile'
 import { AwaitingCryptoSend, useCryptoSendsWaiting } from './AgentCryptoSend'
 import { LIMIT_REQUESTS_KEY, LimitRequestRow, agentLimitRequests } from './LimitRequests'
+import { useDecisionRecord } from './decisionRecord'
 
 // B28.7 — the sidebar is wallet-first: Approvals and Statements are destinations of their own, not
 // regions a person scrolls to inside Agent Wallets. Both read the same cache as Agent Wallets and Home,
@@ -241,32 +260,93 @@ function ApprovalsPage() {
   ]
     .sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     .slice(0, DECIDED_SHOWN)
+  // B28.42 — who decided each one, and the note they kept (Lens B28.317).
+  const record = useDecisionRecord(
+    decided.flatMap((d) => ('a' in d ? [d.a] : [])),
+    nameOf,
+  )
   const decides = !keys.onlyThePhone && !keys.noLiveKey && !keys.hold
+  // B61.153 (B41.33) — ticking several is for a workspace that signs nothing: one passkey over many approvals needs Lens B41.204.
+  const pickable = decides && !keys.signed
 
+  // B61.153 (B41.33) — narrowed by agent and kind; the count above stays everything waiting, as the sidebar's badge counts.
+  const [byAgent, setByAgent] = useState('')
+  const [byKind, setByKind] = useState<'' | 'payment' | 'model'>('')
+  const ofAgent = (id: string | undefined) => byAgent === '' || id === byAgent
+  const shown = waiting.filter((a) => ofAgent(a.agent_id) && (byKind === '' || (byKind === 'payment') === !a.model))
+  const requestsShown = requests.filter((r) => ofAgent(r.agent_id) && byKind !== 'model')
+  const askedShown = asked.filter((m) => ofAgent(m.agent_id) && byKind !== 'model')
+  const limitsShown = limits.filter((r) => ofAgent(r.agent_id) && byKind !== 'model')
+  const sendsShown = sends.waiting.filter(({ a }) => ofAgent(a.id) && byKind !== 'model')
+  const filterAgents = [
+    ...new Set([...waiting.map((a) => a.agent_id), ...requests.map((r) => r.agent_id ?? ''), ...asked.map((m) => m.agent_id), ...limits.map((r) => r.agent_id), ...sends.waiting.map(({ a }) => a.id)]),
+  ].filter(Boolean)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const chosen = shown.filter((a) => picked.has(a.id))
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const next = new Set(p)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const swipeFrom = useRef<{ id: string; x: number; y: number } | null>(null)
+  const [swiping, setSwiping] = useState<{ id: string; dx: number } | null>(null)
+
+  const settled = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
+      qc.invalidateQueries({ queryKey: BOOK_KEY }),
+      qc.invalidateQueries({ queryKey: ['agent-statement'] }),
+    ])
+  const failed = (err: unknown) =>
+    showSnack({
+      title:
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Cancelled. Nothing changed.'
+          : isSessionExpired(err)
+            ? 'Nothing was decided. Sign in again, then try once more.'
+            : 'Nothing was decided. You can try again.',
+    })
   // a approves the focused request, signed as the sheet signs it; the snack says what happens next, as the sheet's does.
+  // B61.153 (B41.4) — Approve and always allow sends the allowance with the approval, and the passkey signs it too (B54.34).
   const approve = useMutation({
-    mutationFn: async (a: AgentApproval) => agentBankApi.decide(a.id, 'approve', keys.signed ? await signApproval(a.id) : undefined),
-    onSuccess: (_, a) =>
+    mutationFn: async ({ a, allow }: { a: AgentApproval; allow?: PayeeAllowance }) =>
+      agentBankApi.decide(a.id, 'approve', keys.signed ? await signApproval(a.id, allow) : undefined, allow),
+    onSuccess: (_, { a, allow }) => {
+      const payee = a.payee ? a.payee.name || a.payee.id : a.model || 'the request'
       showSnack({
-        title: `Approved: ${a.payee ? a.payee.name || a.payee.id : a.model || 'the request'}`,
-        line: `It goes through the next time ${nameOf(a.agent_id)} sends it, once, within 24 hours.`,
-      }),
-    onError: (err) =>
+        title: `Approved: ${payee}`,
+        line: allow
+          ? (
+              <>
+                From now on {nameOf(a.agent_id)} pays {payee} <AllowedUpTo allow={allow} /> without asking you.
+              </>
+            )
+          : `It goes through the next time ${nameOf(a.agent_id)} sends it, once, within 24 hours.`,
+      })
+    },
+    onError: failed,
+    onSettled: settled,
+  })
+  // B61.153 (B41.33) — the ticked requests, decided one after another, unsigned as the workspace signs nothing.
+  const bulk = useMutation({
+    mutationFn: async ({ chosen, decision }: { chosen: AgentApproval[]; decision: 'approve' | 'deny' }) => {
+      for (const a of chosen) await agentBankApi.decide(a.id, decision)
+    },
+    onSuccess: (_, { chosen, decision }) => {
+      const n = chosen.length
       showSnack({
         title:
-          err instanceof DOMException && err.name === 'NotAllowedError'
-            ? 'Cancelled. Nothing changed.'
-            : isSessionExpired(err)
-              ? 'Nothing was decided. Sign in again, then try once more.'
-              : 'Nothing was decided. You can try again.',
-      }),
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
-        qc.invalidateQueries({ queryKey: BOOK_KEY }),
-        qc.invalidateQueries({ queryKey: ['agent-statement'] }),
-      ]),
+          decision === 'approve'
+            ? `Approved ${n}. Each agent’s next identical request goes through, once.`
+            : `Declined ${n}. Those requests are refused, and the same requests are refused without asking you for 24 hours.`,
+      })
+      setPicked(new Set())
+    },
+    onError: failed,
+    onSettled: settled,
   })
+  const busy = approve.isPending || bulk.isPending
 
   // j and k (or the arrows) move between the agents' requests; a approves, d opens the sheet on its Decline form.
   const onKeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -278,7 +358,7 @@ function ApprovalsPage() {
     const at = rows.indexOf(row)
     if (e.key === 'j' || e.key === 'ArrowDown') rows[Math.min(at + 1, rows.length - 1)]?.focus()
     else if (e.key === 'k' || e.key === 'ArrowUp') rows[Math.max(at - 1, 0)]?.focus()
-    else if (a && decides && !approve.isPending && e.key === 'a') approve.mutate(a)
+    else if (a && decides && !busy && e.key === 'a') approve.mutate({ a })
     else if (a && decides && e.key === 'd') navigate(approvalDeclineTo(location, a.id))
     else return
     e.preventDefault()
@@ -326,10 +406,54 @@ function ApprovalsPage() {
             ) : (
               <>
                 {count > 0 ? (
+                  <div className="mt-3 grid gap-2" data-testid="approvals-filters">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select aria-label="Show approvals for" className="w-48" value={byAgent} onChange={(e) => setByAgent(e.target.value)}>
+                        <option value="">Every agent</option>
+                        {filterAgents.map((id) => (
+                          <option key={id} value={id}>
+                            {nameOf(id)}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select aria-label="Show which kind" className="w-60" value={byKind} onChange={(e) => setByKind(e.target.value as typeof byKind)}>
+                        <option value="">Payments and requests</option>
+                        <option value="payment">Payments</option>
+                        <option value="model">Requests to a model</option>
+                      </Select>
+                      {pickable && shown.length > 0 ? (
+                        <label className="inline-flex items-center gap-2 text-body text-ink">
+                          <input
+                            type="checkbox"
+                            className={`h-4 w-4 accent-ink transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${pocketFocusRing}`}
+                            checked={chosen.length === shown.length}
+                            onChange={() => setPicked(chosen.length === shown.length ? new Set() : new Set(shown.map((a) => a.id)))}
+                          />
+                          Select all {shown.length}
+                        </label>
+                      ) : null}
+                    </div>
+                    {pickable && chosen.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        <PocketButton variant="secondary" size="sm" disabled={busy} onClick={() => bulk.mutate({ chosen, decision: 'approve' })}>
+                          Approve {chosen.length}
+                        </PocketButton>
+                        <PocketButton variant="secondary" size="sm" disabled={busy} onClick={() => bulk.mutate({ chosen, decision: 'deny' })}>
+                          Decline {chosen.length}
+                        </PocketButton>
+                      </div>
+                    ) : null}
+                    {decides ? <p className="text-caption text-ink-3 wide:hidden">Swipe a request right to approve it.</p> : null}
+                  </div>
+                ) : null}
+                {count > 0 && shown.length + requestsShown.length + askedShown.length + limitsShown.length + sendsShown.length === 0 ? (
+                  <p className="mt-2 text-body text-ink-3">Nothing waiting matches these filters. Choose Every agent, or Payments and requests, to see the rest.</p>
+                ) : count > 0 ? (
                   <div role="group" aria-label="Waiting for you" className="mt-2" onKeyDown={onKeys}>
-                    {waiting.map((a) => {
+                    {shown.map((a) => {
                       const agent = agentOf(a.agent_id)
                       const name = nameOf(a.agent_id)
+                      const what = whatOf(a)
                       return (
                         <div
                           key={a.id}
@@ -338,39 +462,80 @@ function ApprovalsPage() {
                           // A request waiting for the person is their move: the face's tangerine dot has its reason.
                           data-tangerine="your-move"
                           id={`approval-${a.id}`}
-                          className={`rounded-control border-t border-line first:border-t-0 ${pocketFocusRing}`}
+                          className={cn(
+                            'touch-pan-y rounded-control border-t border-line first:border-t-0',
+                            swiping?.id === a.id ? '' : 'transition-transform duration-200',
+                            pocketFocusRing,
+                          )}
+                          style={swiping?.id === a.id ? { transform: `translateX(${swiping.dx}px)` } : undefined}
+                          // B61.153 (B41.33) — a swipe right approves, signed as a approves, and never declines by accident; not from
+                          // inside the always-allow form.
+                          onTouchStart={(e) => {
+                            if (!decides || (e.target as HTMLElement).closest('form')) return
+                            swipeFrom.current = { id: a.id, x: e.touches[0].clientX, y: e.touches[0].clientY }
+                          }}
+                          onTouchMove={(e) => {
+                            const from = swipeFrom.current
+                            const dx = e.touches[0].clientX - (from?.x ?? 0)
+                            if (from && dx > 0 && dx > Math.abs(e.touches[0].clientY - from.y)) setSwiping({ id: a.id, dx: Math.min(dx, SWIPE_PX * 1.5) })
+                          }}
+                          onTouchEnd={(e) => {
+                            const from = swipeFrom.current
+                            swipeFrom.current = null
+                            setSwiping(null)
+                            const dx = e.changedTouches[0].clientX - (from?.x ?? 0)
+                            if (from?.id === a.id && decides && !busy && dx >= SWIPE_PX && dx > Math.abs(e.changedTouches[0].clientY - from.y)) approve.mutate({ a })
+                          }}
                         >
-                          <Row
-                            wrap
-                            leading={<AgentFace a={a} agent={agent} name={name} waiting />}
-                            title={<Asks a={a} agent={agent} name={name} />}
-                            line={
-                              // Sandbox or live, as the prepared rows and the sheet say it (B56.11).
-                              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <WorkspaceLabel capability={approvalCapability(a, (id) => !!agentOf(id))} />
-                                <span>
-                                  {[whatOf(a), whereOf(a, name, whatOf(a)), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
-                                    .filter(Boolean)
-                                    .join(' · ')}
+                          <div className="flex items-center gap-3">
+                            {pickable ? (
+                              <input
+                                type="checkbox"
+                                className={`h-4 w-4 shrink-0 accent-ink transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${pocketFocusRing}`}
+                                checked={picked.has(a.id)}
+                                onChange={() => toggle(a.id)}
+                                aria-label={`Select ${name}’s ${lower(what)}`}
+                              />
+                            ) : null}
+                            <Row
+                              wrap
+                              className="min-w-0 flex-1"
+                              leading={<AgentFace a={a} agent={agent} name={name} waiting />}
+                              title={<Asks a={a} agent={agent} name={name} />}
+                              line={
+                                // Sandbox or live, as the prepared rows and the sheet say it (B56.11).
+                                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <WorkspaceLabel capability={approvalCapability(a, (id) => !!agentOf(id))} />
+                                  <span>
+                                    {[what, whereOf(a, name, what), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                  {/* B62.3 — the agent's task, in its own words. */}
+                                  <TaskSays inline task={a.task} className="basis-full text-ink-2" />
                                 </span>
-                                {/* B62.3 — the agent's task, in its own words. */}
-                                <TaskSays inline task={a.task} className="basis-full text-ink-2" />
-                              </span>
-                            }
-                            amount={amountOf(a)}
-                            action={
-                              <PocketButton asChild variant="secondary" size="sm" data-tangerine="your-move">
-                                <Link to={approvalSheetTo(location, a.id)}>Review</Link>
-                              </PocketButton>
-                            }
-                          />
+                              }
+                              amount={amountOf(a)}
+                              action={
+                                <PocketButton asChild variant="secondary" size="sm" data-tangerine="your-move">
+                                  <Link to={approvalSheetTo(location, a.id)}>Review</Link>
+                                </PocketButton>
+                              }
+                            />
+                          </div>
+                          {/* B61.153 (B41.4) — approve it and save a rule for its payee, previewed in Lens's simulator first. */}
+                          {decides ? (
+                            <div className="pb-3">
+                              <AlwaysAllow pocket a={a} agentName={name} signed={keys.signed} disabled={busy} onApprove={(allow) => approve.mutate({ a, allow })} />
+                            </div>
+                          ) : null}
                         </div>
                       )
                     })}
-                    {requests.map((r) => (
+                    {requestsShown.map((r) => (
                       <PreparedRow key={r.id} r={r} nameOf={nameOf} labelled />
                     ))}
-                    {asked.map((m) => (
+                    {askedShown.map((m) => (
                       <MandateRequestRow
                         key={m.id}
                         m={m}
@@ -380,7 +545,7 @@ function ApprovalsPage() {
                         onOutcome={(o) => showSnack({ title: o.text })}
                       />
                     ))}
-                    {limits.map((r) => (
+                    {limitsShown.map((r) => (
                       <LimitRequestRow
                         key={r.id}
                         r={r}
@@ -390,7 +555,7 @@ function ApprovalsPage() {
                         onOutcome={(o) => showSnack({ title: o.text })}
                       />
                     ))}
-                    {sends.waiting.map(({ a, s }) => (
+                    {sendsShown.map(({ a, s }) => (
                       <AwaitingCryptoSend key={s.id} agent={a} s={s} />
                     ))}
                   </div>
@@ -429,6 +594,14 @@ function ApprovalsPage() {
                             <>
                               {what} · <span className="font-figure">{formatDecided(decidedAt(a))}</span>
                               {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                              {record.by(a)}
+                              {record.note(a)}
+                              {/* B28.39 — an approval not used yet says when it ends. */}
+                              {a.status === 'approved' && a.expires_at ? (
+                                <span className="block" data-testid="decided-ends">
+                                  Not used yet: it expires <span className="font-figure">{lower(expiresText(a.expires_at))}</span>
+                                </span>
+                              ) : null}
                               {/* B62.10 — a payment it approved that was stopped says why (Lens B62.9). */}
                               {a.stopped ? (
                                 <span className="block text-danger" data-testid="decided-stopped">
