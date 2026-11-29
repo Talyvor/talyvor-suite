@@ -364,6 +364,27 @@ func TestAgentRulesCarryTheMerchantCategories(t *testing.T) {
 	}
 }
 
+// B41.9 — quiet hours reach Lens with the other rules, the save and its challenge alike, and "" and "" clears them; a
+// save that does not name them sends neither, which Lens (B41.109) reads as "keep the quiet hours it holds".
+func TestAgentRulesCarryTheQuietHours(t *testing.T) {
+	a, f := newFakeLensAgentBank(t)
+	doJSON(a, http.MethodPut, "/api/agents/agt_1/rules", `{"quiet_from":"22:00","quiet_until":"07:00","timezone":"Europe/London"}`)
+	doJSON(a, http.MethodPost, "/api/agents/agt_1/rules-challenge", `{"rules":{"quiet_from":"","quiet_until":""}}`)
+	doJSON(a, http.MethodPut, "/api/agents/agt_1/rules", `{"daily_limit_ulxc":5000000}`)
+	if len(f.got) != 3 {
+		t.Fatalf("Lens received %d requests, want 3: %q", len(f.got), f.got)
+	}
+	if !strings.Contains(f.got[0], `"quiet_from":"22:00","quiet_until":"07:00"`) {
+		t.Fatalf("Lens received %q, want the quiet hours", f.got[0])
+	}
+	if !strings.Contains(f.got[1], `"quiet_from":"","quiet_until":""`) {
+		t.Fatalf("Lens received %q, want the challenge to carry the quiet hours cleared", f.got[1])
+	}
+	if strings.Contains(f.got[2], `quiet_`) {
+		t.Fatalf("Lens received %q, want no quiet hours when the save does not name them", f.got[2])
+	}
+}
+
 // B28.28 — the per-payee daily caps reach Lens with the other rules; a save that does not name them sends null, which
 // Lens reads as "keep the caps it holds", never as "no caps".
 func TestAgentRulesCarryThePayeeDailyCaps(t *testing.T) {

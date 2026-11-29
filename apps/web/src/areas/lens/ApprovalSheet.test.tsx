@@ -189,6 +189,13 @@ describe('the approval sheet', () => {
     expect(decisions.map((d) => d.decision)).toEqual(['approve'])
   })
 
+  it('says a payment started in the agent’s quiet hours asks for that, and names no approval amount (B41.9)', async () => {
+    mockBff({ approvals: [acme({ in_quiet_hours: true, rule: 'quiet_hours', asks_above_ulxc: null })] })
+    const sheet = await openSheet('/?approval=apr_A')
+    expect(sheet.querySelector('dl')).toHaveTextContent('Why it’s askingStarted in its quiet hours')
+    expect(sheet.querySelector('dl')).not.toHaveTextContent('It asks you above')
+  })
+
   it('refuses the same person’s second approval over the line in words', async () => {
     mockBff({ approvals: [acme({ over_second_approver_line: true, waiting_for_second_approver: true })] })
     const sheet = await openSheet('/?approval=apr_A')

@@ -227,6 +227,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
 
   const facts: { label: React.ReactNode; value: React.ReactNode }[] = []
   if (a.over_second_approver_line) facts.push({ label: 'Why it’s asking', value: 'Over the second approver line' })
+  else if (a.in_quiet_hours && a.asks_above_ulxc == null) facts.push({ label: 'Why it’s asking', value: 'Started in its quiet hours' })
   else if (a.asks_above_ulxc != null)
     facts.push({
       label: 'Why it’s asking',
