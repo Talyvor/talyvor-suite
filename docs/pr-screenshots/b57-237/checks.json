@@ -1,0 +1,20 @@
+[
+  {
+    "route": "/approvals",
+    "screen": "w-approvals",
+    "answers": {
+      "/api/agents/passkeys": {
+        "passkeys": []
+      },
+      "/api/money/devices": {
+        "devices": []
+      }
+    }
+  },
+  {
+    "route": "/approvals",
+    "steps": [
+      "Approve and always allow this\u2026"
+    ]
+  }
+]
