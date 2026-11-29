@@ -13,6 +13,7 @@ const KEPT = 'Invalid Talyvor name: that name is kept for Talyvor'
 const SHORT = 'Invalid Talyvor name: a Talyvor name is 3 to 20 characters'
 
 let posts: Record<string, unknown>[]
+let reads: number
 let recorded: { name: string; email: string; phone: string; by_name: boolean; by_phone: boolean; by_email: boolean }
 let sub: string
 
@@ -20,6 +21,7 @@ const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { sta
 
 beforeEach(() => {
   posts = []
+  reads = 0
   sub = 'person:per_maya'
   recorded = { name: '', email: '', phone: '+447700900456', by_name: false, by_phone: false, by_email: false }
   window.localStorage.clear()
@@ -35,7 +37,10 @@ beforeEach(() => {
     }
     if (path === '/api/people/finding') {
       if (sub !== 'person:per_maya') return json({ error: 'Confirm your phone number first.', reason: 'phone_needed' }, 409)
-      if (method === 'GET') return json(recorded)
+      if (method === 'GET') {
+        reads++
+        return json(recorded)
+      }
       const change = JSON.parse(String(init?.body)) as Record<string, unknown>
       posts.push(change)
       if (change.name === 'grace.h' || change.name === 'grace_h') return json({ error: TAKEN, reason: null }, 409)
@@ -105,6 +110,22 @@ describe('Settings, Profile', () => {
     fireEvent.click(sw(page, FIND_ME))
     await waitFor(() => expect(sw(page, FIND_ME)).toHaveAttribute('aria-checked', 'false'))
     expect(posts.at(-1)).toEqual({ by_name: false, by_phone: false })
+  })
+
+  it('saving a Talyvor name while Let people find me is on turns on being found by name too, and reads it back', async () => {
+    // B61.150: switched on before a name existed (by phone number only), then a name saved — Oakley Hill was found by
+    // phone, not by oakley_hill, while the switch said "By my name or phone number".
+    recorded = { ...recorded, by_phone: true }
+    const page = await openProfile()
+    expect(sw(page, FIND_ME)).toHaveAttribute('aria-checked', 'true')
+    expect(within(page).getByText('By my phone number, to pay me')).toBeInTheDocument()
+    const before = reads
+    fireEvent.change(within(page).getByLabelText('Your Talyvor name'), { target: { value: 'oakley_hill' } })
+    fireEvent.click(within(page).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts).toEqual([{ name: 'oakley_hill', by_name: true }]))
+    expect(recorded).toMatchObject({ name: 'oakley_hill', by_name: true, by_phone: true })
+    expect(await within(page).findByText('By my name or phone number, to pay me')).toBeInTheDocument()
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
   })
 
   it('before a name is chosen, Let people find me is by phone number only; no email, no email switch', async () => {

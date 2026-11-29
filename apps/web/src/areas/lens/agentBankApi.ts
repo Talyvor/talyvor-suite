@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, getJSON } from '../../lib/api'
+import { ApiError, getJSON, readable } from '../../lib/api'
 import { approvalInSentence, unlessHeld } from '../../lib/held'
 import { isSessionExpired } from '../../lib/productState'
 import { currencyText } from './money'
@@ -1141,6 +1141,9 @@ async function send<T>(method: string, path: string, body: object = {}, headers:
 
 const e = encodeURIComponent
 
+/** B61.149 — asks the BFF to answer an agent with no card {"card": null}, not 404 (apps/bff/agent_bank.go, handleAgentCard). */
+export const NO_CARD_IS_EMPTY = { 'X-Talyvor-No-Card': 'empty' } as const
+
 /** B30.103 — a read whose refusal carries Lens's sentence: a frozen agent's credential is a 409 saying why it has none. */
 async function getSaid<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: 'application/json' } })
@@ -1471,17 +1474,19 @@ export const agentBankApi = {
   approveCards: (id: string) => send<MoneyCardBatch>('POST', `/api/money/cards/${e(id)}/approve`),
   cardExportFile,
   listFile,
-  /** B19.24 — the agent's test-mode card and every purchase on it; null when it has none (Lens answers 404). */
+  /**
+   * B19.24 — the agent's test-mode card and every purchase on it; null when it has none. B61.149: "none" is an answer,
+   * not a 404 — the BFF answers {"card": null} to a read that sends NO_CARD_IS_EMPTY. A 404 still reads as none, from
+   * a BFF older than that.
+   */
   card: async (id: string): Promise<{ card: AgentCard; authorizations: CardAuthorization[] | null } | null> => {
-    try {
-      return await getJSON<{ card: AgentCard; authorizations: CardAuthorization[] | null }>(`/api/agents/${e(id)}/card`, {
-        card: 'object',
-        authorizations: 'list',
-      })
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return null
-      throw err
-    }
+    const path = `/api/agents/${e(id)}/card`
+    const res = await fetch(path, { headers: { Accept: 'application/json', ...NO_CARD_IS_EMPTY } })
+    if (res.status === 404) return null
+    if (!res.ok) throw new ApiError(res.status, path)
+    const body: unknown = await res.json()
+    if (typeof body === 'object' && body !== null && (body as { card?: unknown }).card === null) return null
+    return readable<{ card: AgentCard; authorizations: CardAuthorization[] | null }>(path, body, { card: 'object', authorizations: 'list' })
   },
   issueCard: (id: string, holder: Cardholder) => send<AgentCard>('POST', `/api/agents/${e(id)}/card`, holder),
   /** B57.20 — everything the agent's page shows, read by Lens at one moment (B57.12). */
