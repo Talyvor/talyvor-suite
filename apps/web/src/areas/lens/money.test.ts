@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatMinor } from './agentBankApi'
-import { Lxc, fiatText, lxcText } from './money'
+import { Lxc, fiatText, lxcText, minorIn } from './money'
 
 // B55.38 — one money format on the web: dollars as $450.00 everywhere. B61.14 — an amount Lens keeps in µLXC
 // reads in the person's currency alone, never beside LXC.
@@ -41,6 +41,17 @@ describe('one currency formatter', () => {
     for (const c of ['USD', 'GBP', 'EUR'] as const) expect(formatMinor(45000, c)).toBe(fiatText(450, c))
     expect(formatMinor(2000, 'GBP')).toBe('£20.00')
     expect(formatMinor(2000, 'EUR')).toBe('€20.00')
+  })
+})
+
+describe('a converted figure rounds toward zero (B61.154)', () => {
+  const fx = { rate_date: '2026-11-27', usd_per_eur: 1.5, gbp_per_eur: 1.9 }
+
+  it('never shows a cent more than is held, nor pushes a refund further from zero', () => {
+    expect(minorIn(101, 'EUR', 'USD', fx)).toBe(151) // 151.5
+    expect(minorIn(1, 'EUR', 'GBP', fx)).toBe(1) // 1.9
+    expect(minorIn(-1, 'EUR', 'GBP', fx)).toBe(-1) // -1.9
+    expect(minorIn(115, 'EUR', 'EUR', fx)).toBe(115) // 1.15 × 100 is 114.99999999999999 in floating point
   })
 })
 
