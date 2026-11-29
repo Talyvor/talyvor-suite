@@ -591,3 +591,10 @@ h1, h2, h3, h4 { font-family: var(--display); }
   .pk-done-tick { stroke-dashoffset: 0; }
   [data-card]::after { opacity: 0; }
 }
+
+/* B61.158 — calm: Settings' Calm switch, or the computer asking for reduced motion (lib/calm.ts sets <html data-calm>
+   for either). The washes and the sheen stand at their first frame, no light follows the pointer on a card, and the
+   sidebar's marker moves to the entry at once, with no spring. */
+[data-calm] .pk-bg-tint i, [data-calm] .pk-bg-satin::before { animation: none !important; }
+[data-calm] .pk-card::after { display: none; }
+[data-calm] [data-nav-marker] { transition: none !important; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isCalm, useCalm } from '../lib/calm'
 import { cn } from '../lib/cn'
 import { pocket } from '../tokens'
 import { faceFill, faceOf } from './Face'
@@ -128,7 +129,8 @@ export function drawStreams(g: CanvasRenderingContext2D, w: number, h: number, t
   if (opening) g.restore()
 }
 
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+// B61.158 — the computer's reduced motion, or Settings' Calm.
+const reducedMotion = isCalm
 
 /**
  * The canvas's loop. It draws only while the tab shows and the canvas is on screen, at about 30 frames a second, and with
@@ -219,6 +221,7 @@ function useStreams(ref: React.RefObject<HTMLCanvasElement | null>, hues: Backgr
       wake()
     }
     media?.addEventListener?.('change', onMotion)
+    const calmOff = useCalm.subscribe(onMotion)
     document.addEventListener('visibilitychange', wake)
     const resize =
       typeof ResizeObserver === 'function'
@@ -245,6 +248,7 @@ function useStreams(ref: React.RefObject<HTMLCanvasElement | null>, hues: Backgr
       wakeRef.current = () => {}
       if (raf) cancelAnimationFrame(raf)
       media?.removeEventListener?.('change', onMotion)
+      calmOff()
       document.removeEventListener('visibilitychange', wake)
       resize?.disconnect()
       seen?.disconnect()

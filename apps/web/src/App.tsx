@@ -15,7 +15,7 @@ import {
   useNavigationType,
   type Location,
 } from 'react-router-dom'
-import { Logo, cn, inlineLink } from '@talyvor/ui'
+import { Logo, cn, inlineLink, useCalmMark } from '@talyvor/ui'
 import {
   Button as PocketButton,
   CloseX,
@@ -993,6 +993,12 @@ function ScrollToTopOnPush() {
   return null
 }
 
+/** B61.158 — <html data-calm> while Settings' Calm is on or the computer asks for reduced motion, on every page. */
+function CalmMark() {
+  useCalmMark()
+  return null
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -1003,6 +1009,7 @@ export function App() {
             reset mounted in `AppShell` would be correct on all twelve gated addresses and
             absent from every page a stranger sees. */}
         <ScrollToTopOnPush />
+        <CalmMark />
         {/* B44.2 — the cookie banner and Meta pixel; it renders nothing off the public pages. */}
         <MetaPixel />
         <DesignScope>
