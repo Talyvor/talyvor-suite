@@ -32,7 +32,13 @@ function acme(over: Partial<Approval> = {}): Approval {
   }
 }
 
-function mockBff({ approvals = [acme()], phoneOnly = false, paused = false, proofs = {} }: { approvals?: Approval[]; phoneOnly?: boolean; paused?: boolean; proofs?: Record<string, unknown> } = {}) {
+function mockBff({
+  approvals = [acme()],
+  phoneOnly = false,
+  paused = false,
+  proofs = {},
+  given = [],
+}: { approvals?: Approval[]; phoneOnly?: boolean; paused?: boolean; proofs?: Record<string, unknown>; given?: Array<Record<string, unknown>> } = {}) {
   const decisions: Array<{ id: string; decision: string; body: Record<string, unknown> }> = []
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -55,6 +61,8 @@ function mockBff({ approvals = [acme()], phoneOnly = false, paused = false, proo
         ],
       })
     if (url === '/api/agents/approvals') return json({ approvals })
+    // B28.42 — the roles the owner gave, which name a member who decided by their role.
+    if (url === '/api/workspace/roles') return json({ items: given })
     if (url === '/api/money/payment-requests?status=pending_approval') return json({ requests: [] })
     const challenge = /^\/api\/agents\/approvals\/([^/]+)\/challenge$/.exec(url)
     if (challenge) return json({ challenge: b64u(bytes(`challenge-${challenge[1]}`)), allow_credentials: [b64u(bytes('cred1'))] })
@@ -234,6 +242,38 @@ describe('the approval sheet', () => {
       /^This approval expired: Research did not use it within 24 hours, so nothing was paid\. If Research asks again, it waits for you again\.$/,
     )
     expect(within(sheet).queryByTestId('approval-sheet-ends')).toBeNull()
+  })
+
+  // B28.42 — who approved or declined, and an optional note for the record (Lens B28.317's decided_by and decision_note).
+  it('sends a note for the record with the approval, and a decided one names who decided it and shows the note', async () => {
+    const { decisions } = mockBff()
+    let sheet = await openSheet('/approvals?approval=apr_A')
+    fireEvent.change(within(sheet).getByLabelText('Note for the record (optional, the agent does not see it)'), { target: { value: '  agreed on the call ' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with your passkey' }))
+    await waitFor(() => expect(decisions).toHaveLength(1))
+    expect(decisions[0]).toEqual({ id: 'apr_A', decision: 'approve', body: { assertion: expect.anything(), note: 'agreed on the call' } })
+    cleanup()
+    queryClient.clear()
+    vi.restoreAllMocks()
+
+    mockBff({
+      approvals: [
+        acme({ status: 'approved', decided_at: '2026-11-13T09:20:00Z', decided_by: 'jwt:user:ws_1', decision_note: 'agreed on the call' }),
+        acme({ id: 'apr_B', status: 'denied', decided_at: '2026-11-13T09:21:00Z', decided_by: 'jwt:user:pada:role:approver', decision_note: 'over budget for Q4' }),
+        acme({ id: 'apr_C', status: 'denied', decided_at: '2026-11-13T09:22:00Z', decided_by: 'jwt:user:pbob:role:admin' }),
+      ],
+      given: [{ email: 'ada@northwind.example', role: 'approver', signed_in: true, granted_at: '2026-11-01T09:00:00Z', user_id: 'pada' }],
+    })
+    sheet = await openSheet('/approvals?approval=apr_B')
+    expect(await within(sheet).findByTestId('approval-sheet-record')).toHaveTextContent(/^Declined by ada@northwind\.example\.Note: “over budget for Q4”$/)
+    const rows = await screen.findByTestId('approvals-decided')
+    const mine = rows.querySelector<HTMLElement>('[data-decided="apr_A"]')!
+    expect(mine).toHaveTextContent(' by you')
+    expect(within(mine).getByTestId('decision-note')).toHaveTextContent(/^Note: “agreed on the call”$/)
+    expect(rows.querySelector('[data-decided="apr_B"]')).toHaveTextContent(' by ada@northwind.example')
+    const unnamed = rows.querySelector<HTMLElement>('[data-decided="apr_C"]')!
+    expect(unnamed).toHaveTextContent(' by an Admin')
+    expect(within(unnamed).queryByTestId('decision-note')).toBeNull()
   })
 
   it('sends nothing from a workspace whose only key is the phone’s', async () => {

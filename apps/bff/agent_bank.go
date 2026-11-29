@@ -1016,10 +1016,12 @@ func (a *app) handleAgentDecision(decision string) func(http.ResponseWriter, *ht
 		// this approval's challenge. A decision without one is sent as before — Lens says whether it may.
 		// B41.4: always_allow (Lens B41.104) approves and saves an allowance for the payee; Lens judges it.
 		// B55.19: reason (Lens B55.18) is why the owner declined, shown to the agent; Lens takes it on deny only.
+		// B28.42: note (Lens B28.317) is for the record, with either decision; Lens trims it, caps it and names who decided.
 		var in struct {
 			Assertion   *passkeyAssertion `json:"assertion,omitempty"`
 			AlwaysAllow *payeeAllowance   `json:"always_allow,omitempty"`
 			Reason      *string           `json:"reason,omitempty"`
+			Note        *string           `json:"note,omitempty"`
 		}
 		if r.ContentLength != 0 {
 			if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil && err != io.EOF {
@@ -1031,7 +1033,7 @@ func (a *app) handleAgentDecision(decision string) func(http.ResponseWriter, *ht
 			in.Reason = nil
 		}
 		var body []byte
-		if in.Assertion != nil || in.AlwaysAllow != nil || in.Reason != nil {
+		if in.Assertion != nil || in.AlwaysAllow != nil || in.Reason != nil || in.Note != nil {
 			// UPSTREAM-BINDS-ONLY lensApprovalDecisionBody: none
 			body, _ = json.Marshal(in)
 		}
