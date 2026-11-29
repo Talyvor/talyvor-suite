@@ -141,6 +141,20 @@ export type RulesChange =
   | { template: string }
   | { boost: { rule: string; value: number; until: string } }
 
+/** B28.44 — Lens economy.FiledRules (B28.319): a rules proposal waiting for a person. An agent's own request names the
+ * daily limit it asks for, in its rules' currency's minor units, and why. */
+export interface LimitRequest {
+  id: string
+  status: 'pending'
+  agent_id: string
+  /** agent: the agent asked through MCP; otherwise the owner's connected assistant filed it */
+  filed_by: string
+  daily_limit_minor?: number
+  currency?: string
+  reason?: string
+  created_at: string
+}
+
 /** Lens economy.RulesJudgement (B55.13): whether a change loosens the rules, each rule it changes in words, and the challenge a looser one is signed over. */
 export interface RulesJudgement {
   looser: boolean
@@ -1447,6 +1461,17 @@ export const agentBankApi = {
     send<AgentRuleBoost>('POST', `/api/agents/${e(id)}/rules/boosts`, { ...b, ...(assertion ? { assertion } : {}) }),
   /** B28.32 — end the agent's boost on that limit now, before its time. */
   endBoost: (id: string, rule: string) => send<void>('DELETE', `/api/agents/${e(id)}/rules/boosts/${e(rule)}`),
+  /** B28.44 — the rules proposals waiting for a person; an agent's own request for a higher daily limit is filed_by "agent" (Lens B28.319). */
+  limitRequests: () => getJSON<{ proposals: LimitRequest[] | null }>('/api/agents/limit-requests', { proposals: 'list' }),
+  /** B28.44 — what approving it changes, in words, and the challenge it is signed over when it loosens the rules. */
+  limitRequestChallenge: (agentID: string, id: string) =>
+    send<RulesJudgement>('POST', `/api/agents/${e(agentID)}/limit-requests/${e(id)}/challenge`),
+  /** B28.44 — approve it: Lens raises the daily limit of the rules in force now, and nothing else. */
+  approveLimitRequest: (agentID: string, id: string, assertion?: PasskeyAssertion) =>
+    send<AgentRules>('POST', `/api/agents/${e(agentID)}/limit-requests/${e(id)}/approve`, assertion ? { assertion } : {}),
+  /** B28.44 — decline it: nothing changes, and the agent may ask again. */
+  declineLimitRequest: (agentID: string, id: string) =>
+    send<{ id: string; status: 'declined' }>('POST', `/api/agents/${e(agentID)}/limit-requests/${e(id)}/decline`),
   statement: (id: string) => getJSON<{ lines: StatementLine[] | null }>(`/api/agents/${e(id)}/statement`, { lines: 'list' }),
   statementPage,
   statementByDay,
