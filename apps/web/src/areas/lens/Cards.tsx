@@ -10,6 +10,7 @@ import { Purchases, cardKey } from './AgentCardPanel'
 import { CardDisputesAndRefunds, CardExport } from './CardDisputes'
 import { type Agent, type AgentCard, type AgentRules, agentBankApi, refusalText, useAccount } from './agentBankApi'
 import { fromB64u, passkeysSupported } from './passkeys'
+import { merchantCategoriesText } from './merchantCategories'
 import { OwnerCardFace } from './PhysicalCard'
 import { readFailure } from './WalletMoney'
 
@@ -29,6 +30,10 @@ import { readFailure } from './WalletMoney'
 //
 // B61.144 — the owner's own card comes first, in the tier art Home draws it in, so Home's cards and Cards list the same
 // cards.
+//
+// B28.48 — each card's limits name the merchant categories its rules allow and block (Lens B61.43), in the agent page's
+// words, and link to the agent's rules, where they change: a purchase in a blocked category is refused and nothing leaves
+// the agent's wallet.
 
 export function frozenText(name: string, card: AgentCard): string {
   return card.frozen
@@ -107,6 +112,12 @@ function limitsInWords(r: AgentRules): React.ReactNode[] {
   if (r.allowed_payees?.length) out.push(`Pays only ${r.allowed_payees.length} named payee${r.allowed_payees.length === 1 ? '' : 's'}.`)
   if (r.blocked_payees?.length) out.push(`Never pays ${r.blocked_payees.length} blocked payee${r.blocked_payees.length === 1 ? '' : 's'}.`)
   if (r.active_from && r.active_until) out.push(`Works only from ${r.active_from} to ${r.active_until} (${r.timezone || 'UTC'}).`)
+  const shops = r.allowed_merchant_categories ?? []
+  const neverShops = r.blocked_merchant_categories ?? []
+  if (shops.length > 0 || neverShops.length > 0) {
+    const only = shops.length > 0 ? merchantCategoriesText(shops) : 'Any merchant'
+    out.push(`Merchants and categories: ${only}${neverShops.length > 0 ? `. Never ${merchantCategoriesText(neverShops).toLowerCase()}` : ''}.`)
+  }
   return out.length ? out : ['No limits: it can spend everything it holds.']
 }
 
@@ -237,6 +248,9 @@ function AgentCardEntry({ agent, shown, onShown }: { agent: Agent; shown: boolea
           ))}
         </ul>
       ) : null}
+      <Link className={`text-body text-ink ${inlineLink}`} to={`/agents/${encodeURIComponent(agent.id)}/rules`}>
+        Change merchants and categories
+      </Link>
     </Section>
   )
 
