@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Field, Input, Money, Row, Select, showSnack } from '@talyvor/ui/pocket'
+import { Button, Card, Chip, Eyebrow, Field, Input, Money, Row, Select, showSnack } from '@talyvor/ui/pocket'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { typedMinor } from './AgentFunding'
 import { type CurrencyAccount, type MoneyTaskBudget, agentBankApi, useAccount, newMoveKey, refusalText } from './agentBankApi'
@@ -10,6 +10,8 @@ import { type CurrencyAccount, type MoneyTaskBudget, agentBankApi, useAccount, n
 // account at once (B28.310, POST /api/money/task-budgets) and, at that time or when the owner ends it first, sends what
 // the agent did not spend back in one entry. Drawn as the Monthly allowance card above it: a white card under its own
 // heading, a hairline between the budgets, and End now the danger button named for the task it ends.
+// B57.231: the Give form drawn as the allowance's form, under its eyebrow with From beside Amount, and a return Lens
+// refused said in a danger chip, its reason on the line under the task.
 
 export const TASK_BUDGETS_KEY = ['task-budgets']
 
@@ -43,7 +45,7 @@ function BudgetLine({ b }: { b: MoneyTaskBudget }) {
         <Money minor={b.amount_minor} currency={b.currency} /> until {timeWords(b.expires_at)}
       </span>
     )
-  if (b.status === 'refused') return <span>Not sent back yet{b.detail ? ` (${b.detail})` : ''}</span>
+  if (b.status === 'refused') return b.detail ? <span>{b.detail}</span> : null
   return (
     <span className="font-figure">
       <Money minor={b.spent_minor} currency={b.currency} /> spent, <Money minor={b.returned_minor} currency={b.currency} /> back to the company
@@ -68,9 +70,12 @@ function TaskBudget({ b }: { b: MoneyTaskBudget }) {
         line={<BudgetLine b={b} />}
         action={
           b.status === 'returned' ? null : (
-            <Button type="button" variant="danger" size="sm" aria-label={`End the budget for ${b.task}`} disabled={end.isPending} onClick={() => end.mutate()}>
-              End now
-            </Button>
+            <span className="flex items-center gap-2">
+              {b.status === 'refused' ? <Chip tone="bad">Not sent back yet</Chip> : null}
+              <Button type="button" variant="danger" size="sm" aria-label={`End the budget for ${b.task}`} disabled={end.isPending} onClick={() => end.mutate()}>
+                End now
+              </Button>
+            </span>
           )
         }
       />
@@ -117,21 +122,25 @@ function GiveTaskBudget({ agentId, accounts }: { agentId: string; accounts: Curr
         if (why === undefined && minor !== null) give.mutate(minor)
       }}
     >
+      <Eyebrow>Give a task budget</Eyebrow>
       <Field label="What it is for">
         <Input aria-label="Task" value={task} maxLength={200} onChange={(ev) => setTask(ev.target.value)} />
       </Field>
-      <Field label="From">
-        <Select aria-label="Task budget account" value={currency} onChange={(ev) => setCurrency(ev.target.value)}>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.currency}>
-              {accountWords(a.currency)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label="Amount">
-        <Input aria-label={`Task budget amount, ${currency}`} inputMode="decimal" unit={currency} value={amount} onChange={(ev) => setAmount(ev.target.value)} />
-      </Field>
+      {/* grid-cols-1 on each field: a field's own column is otherwise as wide as its input's natural width, past the card. */}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="From" className="grid-cols-1">
+          <Select aria-label="Task budget account" value={currency} onChange={(ev) => setCurrency(ev.target.value)}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.currency}>
+                {accountWords(a.currency)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Amount" className="grid-cols-1">
+          <Input aria-label={`Task budget amount, ${currency}`} inputMode="decimal" unit={currency} value={amount} onChange={(ev) => setAmount(ev.target.value)} />
+        </Field>
+      </div>
       <Field label="Ends">
         <Input type="datetime-local" aria-label="Task budget ends" className="font-figure" value={ends} onChange={(ev) => setEnds(ev.target.value)} />
       </Field>

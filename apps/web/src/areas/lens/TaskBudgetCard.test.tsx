@@ -12,8 +12,8 @@ import { AppMoney } from './money'
 const GBP: CurrencyAccount = { id: 'acc_gbp', agent_id: 'agt_1', currency: 'GBP', purpose: 'agent', status: 'open', name: 'Pound account', balance_minor: 750, test_minor: 750, live_minor: 0 }
 const USDC: CurrencyAccount = { ...GBP, id: 'acc_usdc', currency: 'USDC', name: 'USDC account' }
 
-function mockBff() {
-  let budgets: Record<string, unknown>[] = []
+function mockBff(start: Record<string, unknown>[] = []) {
+  let budgets = start
   const sent: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
@@ -100,6 +100,21 @@ describe('task budgets on an agent’s page (B28.34)', () => {
     fireEvent.change(within(form).getByLabelText('Task budget ends'), { target: { value: '2020-01-01T09:00' } })
     expect((within(form).getByRole('button', { name: 'Give budget' }) as HTMLButtonElement).disabled).toBe(true)
     expect(sent).toEqual([])
+  })
+
+  it('is drawn in Pocket like the Monthly allowance card: the form under its eyebrow, From beside Amount, and a refused return a danger chip in words', async () => {
+    mockBff([{ id: 'mtb_9', agent_id: 'agt_1', task: 'Book the venue', currency: 'GBP', amount_minor: 2000, funding: 'test', expires_at: '2026-11-28T12:00:00Z', status: 'refused', detail: 'the agent account is closed', spent_minor: 0, returned_minor: 0, created_at: '2026-11-28T10:00:00Z' }])
+    renderCard()
+    const form = await screen.findByTestId('task-budget-form')
+    expect(within(form).getByText('Give a task budget').className).toContain('uppercase')
+    const pair = within(form).getByLabelText('Task budget account').closest('[class~="sm:grid-cols-2"]')
+    expect(pair).not.toBeNull()
+    expect(within(pair as HTMLElement).getByLabelText('Task budget amount, GBP')).toBeTruthy()
+
+    const row = await screen.findByTestId('task-budget-mtb_9')
+    expect(within(row).getByText('Not sent back yet').className).toContain('text-danger')
+    expect(text(row)).toContain('the agent account is closed')
+    expect(within(row).getByRole('button', { name: 'End the budget for Book the venue' })).toBeTruthy()
   })
 
   it('offers no task budget on a USDC account, which Lens does not pay', async () => {
