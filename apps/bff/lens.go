@@ -543,6 +543,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/{id}/keys", a.requireTenant(a.handleAgentKeys))
 	a.mux.HandleFunc("/api/agents/{id}/tasks", a.requireTenant(a.handleAgentTask)) // B28.359: a task from Chat, on the agent's wallet
 	a.mux.HandleFunc("/api/agents/{id}/rules", a.requireTenant(a.handleAgentRules))
+	// B28.44 — an agent's own request for a higher daily limit (Lens B28.319), approved or declined by a person.
+	a.mux.HandleFunc("/api/agents/limit-requests", a.requireTenant(a.handleLimitRequests))
+	a.mux.HandleFunc("/api/agents/{id}/limit-requests/{rid}/challenge", a.requireTenant(a.handleLimitRequestAction("challenge")))
+	a.mux.HandleFunc("/api/agents/{id}/limit-requests/{rid}/approve", a.requireTenant(a.handleLimitRequestAction("approve")))
+	a.mux.HandleFunc("/api/agents/{id}/limit-requests/{rid}/decline", a.requireTenant(a.handleLimitRequestAction("decline")))
 	a.mux.HandleFunc("/api/agents/{id}/rules/simulate", a.requireTenant(a.handleAgentRulesSimulate))     // B28.30
 	a.mux.HandleFunc("/api/agents/{id}/rules/history", a.requireTenant(a.handleAgentRulesHistory))       // B28.31
 	a.mux.HandleFunc("/api/agents/{id}/rules/rollback", a.requireTenant(a.handleAgentRulesRollback))     // B28.31

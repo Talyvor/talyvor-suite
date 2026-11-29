@@ -26,6 +26,7 @@
 //   standing-order-skip-pays — B30.132: a skipped tick of a standing order is paid anyway
 //   cash-out-free       — a cash-out is paid without holding the credits from the agent
 //   cash-out-unsigned   — B28.67: in a workspace with a passkey, a cash-out with no signature is held and paid anyway
+//   limit-request-applied — B28.44: an agent's agent_request_limit raises its daily limit at once, before any person approves it
 //   lockdown-keeps-key  — B28.68: a lost phone's lockdown leaves the phone's key signing
 //   removed-passkey-signs — B28.340: a removed passkey answers removed and still signs approvals
 //   approval-signed-unkept — B57.87: an approval signed by the phone answers approved and stays pending
@@ -607,6 +608,8 @@ export class Bank {
   private readonly moving = new Map<string, number>()
   /** B50.16 — agent_pay's idempotency keys, by agent and key: the body first paid and its answer. */
   private readonly agentPayKeys = new Map<string, { body: string; answer: { status: number; body: { error?: string } } }>()
+  /** B28.44 — Lens B28.319's agent_rules_proposals an agent filed itself: a higher daily limit, in its rules' currency, and why. */
+  private readonly limitRequests: { id: string; ws: string; agent_id: string; daily_limit_minor: number; currency: string; reason: string; status: string; created_at: string }[] = []
   private readonly listings = new Map<string, Listing>()
   private readonly collections = new Map<string, StubCollection>()
   private readonly uses: Use[] = []
@@ -1577,6 +1580,25 @@ export class Bank {
       return (out.ok ? text(out.body) : reply({ content: [{ type: 'text', text: out.error }], isError: true })), true
     }
     if (name === 'agent_balance') return text({ agent: (this.book(who.ws) as { agents: { id: string }[] }).agents.find((x) => x.id === who.agent.id) }), true
+    // B28.44 — Lens B28.319: the agent asks for a higher daily limit with why; it waits for a person and changes nothing.
+    if (name === 'agent_request_limit') {
+      const refuse = (why: string) => (reply({ content: [{ type: 'text', text: `economy: invalid agent rule: ${why}` }], isError: true }), true)
+      const r = who.agent.rules
+      const asked = Number(a.daily_limit_minor ?? 0)
+      const reason = String(a.reason ?? '').trim()
+      if (reason === '') return refuse('say why you need a higher daily limit, for the person approving it')
+      if (!(Number(r.daily_limit_minor ?? 0) > 0) || r.currency === undefined) return refuse('you have no daily limit to raise')
+      if (!(asked > Number(r.daily_limit_minor))) return refuse('ask for more than your daily limit')
+      if (this.limitRequests.some((x) => x.agent_id === who.agent.id && x.status === 'pending')) {
+        return reply({ content: [{ type: 'text', text: 'economy: a request for this agent is already waiting for a person' }], isError: true }), true
+      }
+      const filed = { id: id('rprop_'), ws: who.ws.id, agent_id: who.agent.id, daily_limit_minor: asked, currency: r.currency, reason,
+        status: 'pending', created_at: new Date().toISOString() }
+      this.limitRequests.push(filed)
+      if (this.broken('limit-request-applied')) this.raiseDaily(who.agent, who.ws.id, asked)
+      const { ws: _ws, ...out } = filed
+      return text({ ...out, filed_by: 'agent', changes: [`Daily limit: was ${r.daily_limit_minor}, now ${asked}`] }), true
+    }
     if (name === 'agent_pay') {
       if (this.broken('agent-pay-unposted')) return text({ entry_id: id('ent_'), amount_ulxc: a.amount_ulxc }), true
       const out = { status: 0, text: '' }
@@ -1874,6 +1896,12 @@ export class Bank {
    * B28.31 — records the agent's rules as its next version, as Lens's recordRulesVersion does, unless they are its
    * latest: by the workspace's session (Lens mints it with the workspace as its user), and how.
    */
+  /** B28.44 — an agent's daily limit raised to minor in its rules' currency, and its µLXC twin, recorded as a rules change. */
+  private raiseDaily(a: Agent, ws: string, minor: number): void {
+    a.rules = { ...a.rules, daily_limit_minor: minor, daily_limit_ulxc: ulxcOfMinor(minor, a.rules.currency ?? 'USD') ?? a.rules.daily_limit_ulxc }
+    this.recordRules(a, ws, 'set')
+  }
+
   private recordRules(a: Agent, ws: string, change: string): void {
     const versions = (a.versions ??= [])
     if (versions.length > 0 && JSON.stringify(versions[0].rules) === JSON.stringify(a.rules)) return
@@ -3176,6 +3204,37 @@ export class Bank {
         for (const a of this.agents.values()) if (a.ws === ws.id) this.kya.revoke(a.id, 'frozen')
       } else this.allPaused.delete(ws.id)
       return json(res, 200, { all_paused: rest === '/agents/pause-all' }), true
+    }
+    // B28.44 — Lens B28.319: the requests waiting for a person, and a person's challenge, signed approval or decline of one.
+    // Approving raises only the daily limit of the rules in force; once the workspace has a passkey or device key, only
+    // signed by one of them.
+    if (rest === '/agents/rules-proposals' && method === 'GET') {
+      const only = url.searchParams.get('agent_id') ?? ''
+      return json(res, 200, { proposals: this.limitRequests.filter((x) => x.ws === ws.id && x.status === 'pending' && (only === '' || x.agent_id === only))
+        .map(({ ws: _ws, ...x }) => ({ ...x, filed_by: 'agent', changes: [], rules: {} })).reverse() }), true
+    }
+    if ((m = /^\/agents\/([^/]+)\/rules\/proposals\/([^/]+)\/(challenge|approve|decline)$/.exec(rest)) !== null && method === 'POST') {
+      const agent = this.agents.get(m[1])
+      const asked = this.limitRequests.find((x) => x.id === m?.[2] && x.agent_id === m?.[1] && x.ws === ws.id && x.status === 'pending')
+      if (agent === undefined || agent.ws !== ws.id || asked === undefined) return json(res, 404, { error: 'economy: rules proposal not found' }), true
+      const keys = this.passkeys.get(ws.id) ?? []
+      if (m[3] === 'challenge') {
+        return json(res, 200, { rules: { ...agent.rules, daily_limit_minor: asked.daily_limit_minor }, looser: true,
+          changes: [`Daily limit: was ${agent.rules.daily_limit_minor}, now ${asked.daily_limit_minor}`], challenge: randomBytes(32).toString('base64url'),
+          allow_credentials: keys.map((k) => k.credential_id), user_verification: 'required' }), true
+      }
+      if (m[3] === 'decline') {
+        asked.status = 'declined'
+        return json(res, 200, { id: asked.id, status: 'declined' }), true
+      }
+      const { assertion } = await this.body<{ assertion?: { credential_id?: string; device_id?: string; challenge?: string; signature?: string } }>(req)
+      const signed = assertion?.device_id !== undefined ? this.devices.refused(ws.id, assertion) === undefined : keys.some((k) => k.credential_id === assertion?.credential_id)
+      if ((keys.length > 0 || this.devices.any(ws.id)) && !signed) {
+        return json(res, 403, { error: "economy: loosening the agent's rules needs the owner's passkey" }), true
+      }
+      asked.status = 'applied'
+      this.raiseDaily(agent, ws.id, asked.daily_limit_minor)
+      return json(res, 200, agent.rules), true
     }
     // B28.31 — Lens B28.307's rules history, newest first, and a rollback that writes a version's rules back whole.
     if ((m = /^\/agents\/([^/]+)\/rules\/(history|rollback)$/.exec(rest)) !== null && (method === 'GET') === (m[2] === 'history')) {
