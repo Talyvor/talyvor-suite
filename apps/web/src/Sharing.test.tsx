@@ -21,9 +21,24 @@ import { FIAT_KEY } from './areas/lens/money'
 // half of the product — and a screen that lists only the benefit would be selling. Both must be
 // present, which is a property worth a test even though it is words.
 
-function mockBff(cachePoolable: boolean, needsChoice = false, writes: unknown[] = [], email = 'alice@example.com') {
+function mockBff(
+  cachePoolable: boolean,
+  needsChoice = false,
+  writes: unknown[] = [],
+  email = 'alice@example.com',
+  account?: { account_type: 'personal' | 'business'; money_kind: 'fiat' | 'stablecoin' | 'hybrid' },
+  urls: string[] = [],
+) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
+    urls.push(url)
+    if (url === '/api/workspace/account' && account) {
+      return new Response(JSON.stringify(account), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    // B61.148 — Track's roster answers 503 where the workspace has none, as it did for a new Personal account.
+    if (url === '/api/members' && account?.account_type === 'personal') {
+      return new Response(JSON.stringify({ error: 'track_unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } })
+    }
     if (url === '/auth/me') {
       return new Response(
         JSON.stringify({
@@ -157,6 +172,18 @@ describe('sharing consent', () => {
     expect(await screen.findByText('Signed in as +447700900123.')).toBeInTheDocument()
     expect(screen.queryByText('Signed in as .')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  // B61.148 — walk-through E: Settings, Team and roles and Capability terms asked Track for a Personal account's
+  // members and got 503. A Personal account has no team (B59.10), so none of the three asks.
+  it.each(['/settings', '/settings/team', '/settings/terms'])('a Personal account never asks for members on %s', async (path) => {
+    const urls: string[] = []
+    mockBff(true, false, [], 'alice@example.com', { account_type: 'personal', money_kind: 'fiat' }, urls)
+    window.history.pushState({}, '', path)
+    render(<App />)
+    expect(await screen.findByText('Signed in as alice@example.com.')).toBeInTheDocument()
+    await waitFor(() => expect(urls).toContain('/api/workspace/account'))
+    expect(urls).not.toContain('/api/members')
   })
 
   // B57.228 — as Pocket Live's w-settings draws it: a row among the settings saying what is chosen, which opens its sheet.
