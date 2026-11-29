@@ -121,10 +121,12 @@ export function useSettingsLinks(): SettingsLink[] {
   // B59.10 — Members only for a Business; B59.31 — the company details once the account is known to be one.
   const team = shows?.team !== false
   const business = account?.account_type === 'business'
+  // B61.148 — the roster is Track's, and a Personal account has none: it is asked for once the account is known to
+  // have a team, never while the type is still being read.
   const roster = useQuery({
     queryKey: ['members'],
     queryFn: () => getJSONArray<{ id: string }>('/api/members'),
-    enabled: team,
+    enabled: shows?.team === true,
   })
   const links: PageLink[] = [
     // B57.196 — Profile first, as Pocket Live's settings draws it: your Talyvor name and who can find you (B61.93).
@@ -162,9 +164,12 @@ export function useSettingsLinks(): SettingsLink[] {
 export function SignedIn() {
   const me = useAuthMeReader()
   const qc = useQueryClient()
+  const { shows } = useAccount()
+  // B61.148 — only a Business has a roster to name the person's role from.
   const roster = useQuery({
     queryKey: ['members'],
     queryFn: () => getJSONArray<RosterMember>('/api/members'),
+    enabled: shows?.team === true,
   })
   const workspace = useQuery({
     queryKey: WORKSPACE_NAME_KEY,
