@@ -5,7 +5,7 @@ import { playSound, resetSoundsForTest, useSounds, WEB_SOUND_VOLUME } from '../l
 import { Switch } from '../pocket/Switch'
 
 // B61.128 — the web's sounds (Pocket Live section 15): asked for only after the person's first press, never with Sounds
-// off, at 60% of the phone's level, and a switch flipping plays tick.
+// off, at 60% of the phone's level, and a switch flipping plays tick. B61.157 — off until the person switches them on.
 
 type PlaySpy = MockInstance<HTMLMediaElement['play']>
 
@@ -41,8 +41,26 @@ describe('sounds', () => {
     playSound('approved')
     expect(play).not.toHaveBeenCalled()
     useSounds.getState().setOn(true)
-    expect(window.localStorage.getItem('talyvor-sounds')).toBeNull()
+    expect(window.localStorage.getItem('talyvor-sounds')).toBe('on')
     expect(asked(play)).toEqual(['/sounds/moneyin.wav'])
+  })
+
+  it('B61.157 — a fresh browser with no saved choice has Sounds off and plays nothing on an outcome', () => {
+    window.localStorage.removeItem('talyvor-sounds')
+    resetSoundsForTest()
+    expect(useSounds.getState().on).toBe(false)
+    fireEvent.pointerDown(document.body)
+    playSound('sent')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('B61.157 — a saved "on" still plays', () => {
+    window.localStorage.setItem('talyvor-sounds', 'on')
+    resetSoundsForTest()
+    expect(useSounds.getState().on).toBe(true)
+    fireEvent.pointerDown(document.body)
+    playSound('sent')
+    expect(asked(play)).toEqual(['/sounds/sent.wav'])
   })
 
   it('a switch flipping plays tick, once', () => {

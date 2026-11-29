@@ -181,8 +181,8 @@ function ThemePick({ title, line, on, onPick }: { title: string; line?: string; 
 }
 
 /**
- * B61.128 — "Look and sound" (it was "Appearance", Pocket Live section 15): the theme, and a Sounds switch under it, on
- * by default. B57.228 — drawn as Pocket Live's w-settings draws it: a row among the settings, saying what is chosen, that
+ * B61.128 — "Look and sound" (it was "Appearance", Pocket Live section 15): the theme, and a Sounds switch under it, off
+ * by default (B61.157). B57.228 — drawn as Pocket Live's w-settings draws it: a row among the settings, saying what is chosen, that
  * opens its sheet.
  */
 function LookAndSound() {

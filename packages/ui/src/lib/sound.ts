@@ -52,12 +52,15 @@ function storage(): Storage | undefined {
   return (globalThis as { localStorage?: Storage }).localStorage
 }
 
-/** On by default: only a stored "off" turns them off. */
+/**
+ * B61.157 — off by default on the web (Nick, 29 Nov 2026: a computer in a shared room or on a call has no silent switch;
+ * the phone keeps them on by default). Only a stored "on" turns them on.
+ */
 function initialOn(): boolean {
   try {
-    return storage()?.getItem(STORAGE_KEY) !== 'off'
+    return storage()?.getItem(STORAGE_KEY) === 'on'
   } catch {
-    return true
+    return false
   }
 }
 
@@ -71,8 +74,7 @@ export const useSounds = create<SoundState>((set) => ({
   on: initialOn(),
   setOn: (on) => {
     try {
-      if (on) storage()?.removeItem(STORAGE_KEY)
-      else storage()?.setItem(STORAGE_KEY, 'off')
+      storage()?.setItem(STORAGE_KEY, on ? 'on' : 'off')
     } catch {
       // Refused: the choice holds for this visit, and the next load starts from the default.
     }
@@ -129,10 +131,11 @@ export function playSound(name: SoundName): void {
   }
 }
 
-/** Tests only: forget the first press and every loaded player. */
+/** Tests only: forget the first press and every loaded player, and read the stored choice as a fresh load does. */
 export function resetSoundsForTest(): void {
   pressed = false
   players.clear()
+  useSounds.setState({ on: initialOn() })
   if (typeof window !== 'undefined') {
     for (const kind of PRESS_EVENTS) window.addEventListener(kind, onFirstPress, true)
   }

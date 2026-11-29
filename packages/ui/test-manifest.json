@@ -14,7 +14,7 @@
   "src/__tests__/rowHintWraps.test.tsx": 3,
   "src/__tests__/selection.test.ts": 15,
   "src/__tests__/site-parity.test.ts": 113,
-  "src/__tests__/sound.test.tsx": 3,
+  "src/__tests__/sound.test.tsx": 5,
   "src/__tests__/theme-storage.test.tsx": 8,
   "src/__tests__/tokens.test.ts": 58,
   "src/__tests__/typeface.test.tsx": 29
