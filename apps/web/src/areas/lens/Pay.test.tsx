@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { pressEverything } from '../../test/pressEverything'
@@ -880,6 +880,51 @@ describe('the pages under Pay (B57.32)', () => {
     expect(row.textContent).toContain('£10.00')
     expect(within(row).getByText('Active')).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'Stop' })).toBeTruthy()
+  })
+
+  // B28.77 — a standing order is edited in place, paused and resumed (Lens B28.347), not only set up and stopped.
+  it('edits a standing order’s amount and end, pauses it and resumes it', async () => {
+    const bff = mockBff([], [], [PAYEE('payee_1', 'Acme Ltd')])
+    const order: Record<string, unknown> = { id: 'sch_1', from_agent_id: 'agt_1', to_agent_id: '', to_payee_id: 'payee_1', amount_ulxc: 0, amount_minor: 1000,
+      currency: 'GBP', every: 'month', memo: 'Rent', next_run_at: '2026-12-01T09:00:00Z', active: true, paused: false, created_at: '2026-11-14T09:00:00Z' }
+    const inner = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
+      if (url === '/api/agents/schedules') return json({ schedules: [order] })
+      const action = /^\/api\/agents\/schedules\/sch_1\/(edit|pause|resume)$/.exec(url)?.[1]
+      if (action !== undefined) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        bff.sent.push({ url, headers: init?.headers as Record<string, string>, body })
+        if (action === 'edit') Object.assign(order, body)
+        else order.paused = action === 'pause'
+        return json(order)
+      }
+      return inner(input, init)
+    })
+    window.history.pushState({}, '', '/money/pay/standing-orders')
+    render(<App />)
+    const row = await screen.findByTestId('standing-order-sch_1')
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }))
+    const form = await within(row).findByTestId('standing-order-edit-sch_1')
+    expect((within(form).getByLabelText('Edit standing order amount') as HTMLInputElement).value).toBe('10.00')
+    fireEvent.change(within(form).getByLabelText('Edit standing order amount'), { target: { value: '12.50' } })
+    fireEvent.change(within(form).getByLabelText('Edit standing order until'), { target: { value: '2027-06-01' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(row.textContent).toContain('£12.50'))
+    expect(row.textContent).toContain('until')
+    expect(within(row).queryByTestId('standing-order-edit-sch_1')).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Pause' }))
+    expect(await within(row).findByText('Paused')).toBeTruthy()
+    expect(row.textContent).toContain('From')
+    expect(row.textContent).not.toContain('next ')
+    fireEvent.click(within(row).getByRole('button', { name: 'Resume' }))
+    expect(await within(row).findByText('Active')).toBeTruthy()
+    expect(bff.sent.map((x) => [x.url, x.body])).toEqual([
+      ['/api/agents/schedules/sch_1/edit', { to_payee_id: 'payee_1', amount_minor: 1250, every: 'month', memo: 'Rent', end_at: '2027-06-01T09:00:00Z' }],
+      ['/api/agents/schedules/sch_1/pause', {}],
+      ['/api/agents/schedules/sch_1/resume', {}],
+    ])
   })
 
   it('draws Download CSV in the Standing orders card header as the small secondary button with the download icon (B57.199)', async () => {

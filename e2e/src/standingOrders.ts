@@ -4,7 +4,10 @@
 // was an hour ago. Lens's minute ticker pays that tick as a payment out from the agent's account, under the tick's own key:
 // its run reads paid and names the payment, the payment reads completed from the agent's account, and the account's
 // statement holds that one tick's payment_out_hold. Then the owner skips the next tick: a skipped run a week on, the order
-// next paying a week after that, and nothing moved. Then the owner cancels it. Judged on the account's balance and statement.
+// next paying a week after that, and nothing moved. B28.77: then the owner pauses it and edits it to £15.00, next due in a
+// minute: that tick, due while paused, runs nothing and writes no posting. Resumed, it next pays a week on (the missed tick
+// never paid); the owner moves that payment to a minute away, and it pays £15.00 once. Then the owner cancels it. Judged on
+// the account's balance and statement.
 
 import { randomBytes } from 'node:crypto'
 import { fail } from './bank.ts'
@@ -15,28 +18,31 @@ import { call, said } from './settings.ts'
 const FUND_COMPANY_MINOR = 30_000
 const FUND_AGENT_MINOR = 10_000
 const ORDER_MINOR = 2_000
+const EDIT_MINOR = 1_500
 const APPROVAL_ABOVE_ULXC = 1_000_000_000
 const WEEK_MS = 7 * 86_400_000
 const CAPABILITIES = ['currency_accounts', 'payments_in', 'payments_out']
 const gbp = (minor: number): string => `£${(minor / 100).toFixed(2)}`
 
-interface Schedule { id: string; to_payee_id?: string; amount_minor?: number; currency?: string; every: string; next_run_at: string; active: boolean }
+interface Schedule { id: string; to_payee_id?: string; amount_minor?: number; currency?: string; every: string; next_run_at: string; active: boolean; paused?: boolean }
 interface Run { tick_at: string; outcome: string; payment_id?: string; detail?: string }
 interface Payment { id: string; account_id: string; agent_id?: string; amount_minor: number; currency: string; reference: string; status: string; idempotency_key?: string }
 interface Account { id: string; test_minor: number }
 interface Statement { lines: { kind?: string; amount_minor: number; memo?: string }[] | null }
 
-/** `waitMs` is how long the scenario waits for Lens's minute ticker to run the order's first tick. */
-export function standingOrders({ waitMs = 150_000, pollMs = 5_000 }: { waitMs?: number; pollMs?: number } = {}): Scenario {
+/** `waitMs` is how long the scenario waits for Lens's minute ticker to run a due tick. B28.77: `leadMs` is how far ahead an edit
+ *  puts the next tick, and `settleMs` how long past a tick due while paused it waits before judging that nothing ran. */
+export function standingOrders({ waitMs = 150_000, pollMs = 5_000, leadMs = 60_000, settleMs = 75_000 }: { waitMs?: number; pollMs?: number; leadMs?: number; settleMs?: number } = {}): Scenario {
   return {
     id: 'standing-orders',
     owner: 'talyvor-lens',
     own: true,
     agents: 1,
     feature: 'Agent Wallets',
-    items: ['B30.18', 'B30.132'],
+    items: ['B30.18', 'B30.132', 'B28.347', 'B28.77'],
     title: "standing orders: a weekly £20.00 order from an agent's GBP account to a saved payee pays its due tick once, as a payment " +
-      'out on the ledger; a skipped tick moves nothing and the order next pays a week on; then it is cancelled',
+      'out on the ledger; a skipped tick moves nothing and the order next pays a week on; paused, a due tick writes no posting; ' +
+      'resumed and edited to £15.00, its next tick pays £15.00 once; then it is cancelled',
     run: async (ctx) => {
       const { lens } = ctx.env
       const user = ctx.app.user
@@ -165,18 +171,75 @@ export function standingOrders({ waitMs = 150_000, pollMs = 5_000 }: { waitMs?: 
           return fail(`a skipped tick must move nothing: the account went ${gbp(afterTick)} → ${gbp(afterSkipped)}, with ${linesSkipped.length} payment_out_hold lines`)
         }
 
-        // 8. The owner cancels it.
+        // 8. B28.77 — the owner pauses it and edits it to £15.00, next due in a minute. Due while paused, that tick runs nothing
+        // and writes no posting.
+        const soon = () => {
+          const t = new Date(Date.now() + leadMs)
+          t.setUTCMilliseconds(0)
+          return t
+        }
+        const paused = await step<Schedule>('POST', `/v1/workspaces/{ws}/agents/schedules/${sid}/pause`, {}, 'the owner pauses the order')
+        if (paused.status !== 200 || paused.value?.paused !== true) return fail(`pausing the order must answer 200, reading paused; Lens answered ${said(paused)}`)
+        const duePaused = soon()
+        const edited = await step<Schedule>('PATCH', `/v1/workspaces/{ws}/agents/schedules/${sid}`, { amount_minor: EDIT_MINOR, next_run_at: duePaused.toISOString() },
+          `paused, the owner edits it to ${gbp(EDIT_MINOR)}, next due ${duePaused.toISOString()}`)
+        if (edited.status !== 200 || edited.value?.amount_minor !== EDIT_MINOR || edited.value.paused !== true || Date.parse(edited.value.next_run_at) !== duePaused.getTime()) {
+          return fail(`edited while paused, the order must read ${gbp(EDIT_MINOR)}, still paused, next due ${duePaused.toISOString()}; Lens answered ${said(edited)}`)
+        }
+        await new Promise((r) => setTimeout(r, Math.max(0, duePaused.getTime() + settleMs - Date.now())))
+        const whilePaused = await runsOf(`the order's runs ${Math.round(settleMs / 1000)} s after its tick due while paused`)
+        const afterPaused = await holds(`${agent.name}'s account after the tick due while paused`)
+        const linesPaused = await held(`${agent.name}'s account's statement after the tick due while paused`)
+        if (whilePaused.length !== 2 || afterPaused !== afterTick || linesPaused.length !== 1) {
+          return fail(`a paused order's due tick must run nothing and write no posting: its runs went 2 → ${whilePaused.length}, the account ` +
+            `${gbp(afterTick)} → ${gbp(afterPaused)}, with ${linesPaused.length} payment_out_hold lines`)
+        }
+
+        // 9. Resumed, it runs from its next tick still to come: a week after the missed one, which is never paid. The owner moves
+        // that payment to a minute away, and the ticker pays it once: £15.00 out, one more payment_out_hold.
+        const resumed = await step<Schedule>('POST', `/v1/workspaces/{ws}/agents/schedules/${sid}/resume`, {}, 'the owner resumes the order')
+        if (resumed.status !== 200 || resumed.value === undefined || resumed.value.paused === true || Date.parse(resumed.value.next_run_at) !== duePaused.getTime() + WEEK_MS) {
+          return fail(`resumed, the order must run again from a week after the tick it missed, ${new Date(duePaused.getTime() + WEEK_MS).toISOString()}; Lens answered ${said(resumed)}`)
+        }
+        const dueResumed = soon()
+        const moved = await step<Schedule>('PATCH', `/v1/workspaces/{ws}/agents/schedules/${sid}`, { next_run_at: dueResumed.toISOString() },
+          `the owner moves its next payment to ${dueResumed.toISOString()}`)
+        if (moved.status !== 200 || moved.value?.amount_minor !== EDIT_MINOR || Date.parse(moved.value.next_run_at) !== dueResumed.getTime()) {
+          return fail(`moving the resumed order's next payment must keep ${gbp(EDIT_MINOR)} and read ${dueResumed.toISOString()}; Lens answered ${said(moved)}`)
+        }
+        let resumedRuns: Run[] = []
+        for (let waited = 0; ; waited += pollMs) {
+          resumedRuns = await runsOf(`the resumed order's runs after ${Math.round(waited / 1000)} s`)
+          if (resumedRuns.length > 2 || (Date.now() > dueResumed.getTime() && waited >= waitMs)) break
+          await new Promise((r) => setTimeout(r, pollMs))
+        }
+        const resumedTick = resumedRuns.filter((r) => Date.parse(r.tick_at) === dueResumed.getTime())
+        if (resumedRuns.length !== 3 || resumedTick.length !== 1 || resumedTick[0].outcome !== 'paid' || !resumedTick[0].payment_id) {
+          return fail(`resumed, its tick due ${dueResumed.toISOString()} must run once, paid; the order's runs are ${JSON.stringify(resumedRuns).slice(0, 500)}`)
+        }
+        const resumedPay = await step<Payment>('GET', `/v1/money/payments/${resumedTick[0].payment_id}`, undefined, `the payment the resumed tick names, ${resumedTick[0].payment_id}`)
+        if (resumedPay.status !== 200 || resumedPay.value?.amount_minor !== EDIT_MINOR || resumedPay.value.account_id !== from) {
+          return fail(`the resumed tick's payment must be the edited ${gbp(EDIT_MINOR)} from ${agent.name}'s account; Lens answered ${said(resumedPay)}`)
+        }
+        const afterResumed = await holds(`${agent.name}'s account after the resumed tick`)
+        const linesResumed = await held(`${agent.name}'s account's statement after the resumed tick`)
+        if (linesResumed.length !== 2 || !linesResumed.some((l) => l.amount_minor === -EDIT_MINOR) || afterResumed !== afterTick - EDIT_MINOR) {
+          return fail(`the resumed tick must hold ${gbp(EDIT_MINOR)} out of the account once: ${gbp(afterTick)} → ${gbp(afterResumed)}, its payment_out_hold lines ${JSON.stringify(linesResumed)}`)
+        }
+
+        // 10. The owner cancels it.
         const cancelled = await step('DELETE', `/v1/workspaces/{ws}/agents/schedules/${sid}`, undefined, 'the owner cancels the order')
         if (cancelled.status !== 200) return fail(`cancelling the order answered ${said(cancelled)}`)
         const gone = (await lens.schedules(user)).find((s) => s.id === sid)
         if (gone?.active !== false) return fail(`cancelled, the order must read inactive; Lens lists ${JSON.stringify(gone ?? null)}`)
         const end = await holds(`${agent.name}'s account at the end`)
-        if (end !== start - ORDER_MINOR) return fail(`${agent.name}'s account must end at ${gbp(start - ORDER_MINOR)}, one tick paid; it holds ${gbp(end)}`)
+        if (end !== start - ORDER_MINOR - EDIT_MINOR) return fail(`${agent.name}'s account must end at ${gbp(start - ORDER_MINOR - EDIT_MINOR)}, two ticks paid; it holds ${gbp(end)}`)
         return {
           pass: true,
           detail: `a weekly ${gbp(ORDER_MINOR)} order from ${agent.name}'s GBP account paid its due tick once, as completed payment ${p.id} with one ` +
-            `payment_out_hold on the account; the skipped tick a week on moved nothing and the order next pays ${skipped.value.next_run_at}; ` +
-            `cancelled, it reads inactive and the account holds ${gbp(end)}`,
+            `payment_out_hold on the account; the skipped tick a week on moved nothing and the order next paid ${skipped.value.next_run_at}; ` +
+            `paused, its tick due ${duePaused.toISOString()} wrote no posting; resumed and edited, its tick due ${dueResumed.toISOString()} paid ` +
+            `${gbp(EDIT_MINOR)} once as payment ${resumedPay.value.id}; cancelled, it reads inactive and the account holds ${gbp(end)}`,
         }
       } catch (e) {
         return fail((e as Error).message)
