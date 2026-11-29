@@ -10,7 +10,8 @@ import { ProviderKeysCard } from './ProviderKeys'
 import { CompanyLine } from '../../components/CompanyLine'
 import { SettingsCards, SignedIn, useSettingsLinks } from '../../components/PageLinks'
 import { STORED_KEY, readStored } from './StoredAnswers'
-import { setFiat, useFiat, type Fiat } from './money'
+import { setFiat, type Fiat } from './money'
+import { useShownIn } from './shownIn'
 import { usePersonal } from './agentBankApi'
 import { AccountCards } from './AccountSettings'
 
@@ -230,7 +231,8 @@ function LookAndSound() {
   )
 }
 
-/** B57.42 — which currency leads beside LXC, moved here from the wallet screens (B57.7). */
+/** B57.42 — which currency leads beside LXC, moved here from the wallet screens (B57.7). B61.145 — until the owner picks
+ *  one, the account's own currency (shownIn.ts), so Home and Spending read a Euro account in euros. */
 const SHOW_IN: Record<string, Fiat> = {
   'US dollars': 'USD',
   Pounds: 'GBP',
@@ -238,12 +240,12 @@ const SHOW_IN: Record<string, Fiat> = {
 }
 
 function ShowAmountsCard() {
-  const fiat = useFiat()
+  const { fiat } = useShownIn([])
   const tabs = Object.keys(SHOW_IN)
   return (
     <Card tone="white">
       <h2 className="font-display text-reading font-bold text-ink">Show amounts in</h2>
-      <p className="mt-1 text-body text-ink-2">Dollars are the default; pounds and euros use the day’s rate.</p>
+      <p className="mt-1 text-body text-ink-2">Your account’s own currency is the default; any other uses the day’s rate.</p>
       <Tabs
         label="Show amounts in"
         className="mt-2"

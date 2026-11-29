@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { inlineLink } from '@talyvor/ui'
@@ -7,12 +7,14 @@ import { Note, readFailure } from './WalletMoney'
 import { BUDGETS_KEY, categoryWords } from './Budgets'
 import { SCHEDULES_KEY } from './Pay'
 import { type PlanFinding, type SpendBudget, type SpendPlan, agentBankApi, minorOf, refusalText } from './agentBankApi'
+import { SHOWN_WORD, type ShownIn, useShownIn } from './shownIn'
 
 // MonthPlan.tsx — B53.16: the owner's month plan on the Spending screen, every number from Lens (B53.15): what is safe to
 // spend today and each day until payday, the upcoming payments with their dates and whether each is covered, the payday and
 // income, and each off-plan finding with the Coach's sentence and the adjustments open to the owner — about their own
 // spending only: move money out of a budget, pause a subscription, stop an agent's standing order until payday.
 // B57.89 — in Pocket: what is safe to spend large, the payments due with Covered or Not covered, and the Payday form.
+// B61.145 — in the one currency the rest of Spending uses (shownIn.ts), the income typed in it too, not in Lens's guess.
 
 export const PLAN_KEY = ['money-plan']
 
@@ -33,7 +35,7 @@ const adjust = 'flex flex-col items-start gap-1 text-body text-ink wide:flex-row
 const nth = (d: number) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`
 
 /** What the owner can change about their own spending to bring the plan back: Lens's numbers, never advice on products or debt. */
-function Adjustments({ plan, finding, budgets }: { plan: SpendPlan; finding: PlanFinding; budgets: SpendBudget[] }) {
+function Adjustments({ plan, finding, budgets, money }: { plan: SpendPlan; finding: PlanFinding; budgets: SpendBudget[]; money: (minor: number) => ReactNode }) {
   const qc = useQueryClient()
   const refresh = () => {
     for (const key of [PLAN_KEY, BUDGETS_KEY, SCHEDULES_KEY]) void qc.invalidateQueries({ queryKey: key })
@@ -66,7 +68,7 @@ function Adjustments({ plan, finding, budgets }: { plan: SpendPlan; finding: Pla
     <ul className="flex flex-col gap-2" data-testid={`plan-adjustments-${finding.kind}`}>
       {finding.keep_to_per_day_minor !== undefined && finding.kind === 'plan_pace_short' ? (
         <li className="text-body text-ink" data-testid="plan-adjust-keep-to">
-          Spend at most <Money minor={finding.keep_to_per_day_minor} currency={plan.currency} /> a day until {planDay(due)}.
+          Spend at most {money(finding.keep_to_per_day_minor)} a day until {planDay(due)}.
         </li>
       ) : null}
       {room.map((b) => {
@@ -107,15 +109,20 @@ function Adjustments({ plan, finding, budgets }: { plan: SpendPlan; finding: Pla
   )
 }
 
+/** B61.145 — the income is typed in the shown currency, or in the plan's own until one is known. */
+const incomeCurrency = (plan: SpendPlan, shown: ShownIn) => (shown.known ? shown.fiat : plan.currency)
+
 /** The payday and income: the owner's own, or Lens's proposal to confirm, or a form to set one. */
-function Income({ plan }: { plan: SpendPlan }) {
+function Income({ plan, shown }: { plan: SpendPlan; shown: ShownIn }) {
   const qc = useQueryClient()
   const known = plan.income ?? plan.proposed_income ?? null
+  const currency = incomeCurrency(plan, shown)
+  const knownMinor = known ? shown.figure(known.amount_minor, known.currency) : null
   const [payday, setPayday] = useState(String(known?.payday ?? ''))
-  const [amount, setAmount] = useState(known ? (known.amount_minor / 100).toFixed(2) : '')
+  const [amount, setAmount] = useState(knownMinor?.currency === currency ? (knownMinor.minor / 100).toFixed(2) : '')
   const [payer, setPayer] = useState(known?.payer ?? '')
   const save = useMutation({
-    mutationFn: () => agentBankApi.setIncome({ payday: Number(payday), amount_minor: minorOf(amount) ?? 0, currency: plan.currency, payer: payer.trim() }),
+    mutationFn: () => agentBankApi.setIncome({ payday: Number(payday), amount_minor: minorOf(amount) ?? 0, currency, payer: payer.trim() }),
     onSuccess: (p) => qc.setQueryData(PLAN_KEY, p),
   })
   const day = Number(payday)
@@ -135,13 +142,13 @@ function Income({ plan }: { plan: SpendPlan }) {
         <p className="text-body text-ink-2">
           {plan.income ? (
             <>
-              Payday is the {nth(plan.income.payday)} of each month, about <Money minor={plan.income.amount_minor} currency={plan.income.currency} />
+              Payday is the {nth(plan.income.payday)} of each month, about <Money {...shown.figure(plan.income.amount_minor, plan.income.currency)} />
               {plan.income.payer ? ` from ${plan.income.payer}` : ''}.
             </>
           ) : plan.proposed_income ? (
             <>
               Your money in looks like a payday on the {nth(plan.proposed_income.payday)}, about{' '}
-              <Money minor={plan.proposed_income.amount_minor} currency={plan.proposed_income.currency} />
+              <Money {...shown.figure(plan.proposed_income.amount_minor, plan.proposed_income.currency)} />
               {plan.proposed_income.payer ? ` from ${plan.proposed_income.payer}` : ''}. Confirm it, or change it.
             </>
           ) : (
@@ -152,11 +159,11 @@ function Income({ plan }: { plan: SpendPlan }) {
           <Field label="Payday, day of the month">
             <Input placeholder="Day" inputMode="numeric" value={payday} onChange={(e) => setPayday(e.target.value)} />
           </Field>
-          <Field label={`Income in ${plan.currency}`}>
+          <Field label={`Income in ${currency}`}>
             <Input
-              placeholder={`Income, ${plan.currency}`}
+              placeholder={`Income, ${currency}`}
               inputMode="decimal"
-              unit={plan.currency}
+              unit={currency}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
@@ -179,10 +186,13 @@ function Income({ plan }: { plan: SpendPlan }) {
 export function MonthPlan() {
   const plan = useQuery({ queryKey: PLAN_KEY, queryFn: agentBankApi.plan })
   const budgets = useQuery({ queryKey: BUDGETS_KEY, queryFn: agentBankApi.budgets })
+  const own = plan.data
+  const shown = useShownIn(own ? [own.currency, ...[own.income, own.proposed_income].flatMap((i) => (i ? [i.currency] : []))] : [])
   if (plan.isError) return <p className="text-body text-ink-2">{readFailure(plan.error, 'Your month plan')}</p>
   if (plan.isPending) return <p className="text-body text-ink-3">Reading…</p>
   const p = plan.data
-  const money = (minor: number) => <Money minor={minor} currency={p.currency} />
+  const money = (minor: number) => <Money {...shown.figure(minor, p.currency)} />
+  const known = p.income ?? p.proposed_income ?? null
   const until = p.next_income ? `until payday, ${planDay(p.next_income)}` : `until ${planDay(p.until)}, the month’s end`
 
   return (
@@ -190,8 +200,11 @@ export function MonthPlan() {
       <Card className="grid gap-2" data-testid="plan-card">
         <Eyebrow>Safe to spend</Eyebrow>
         <p className="grid justify-items-start gap-1" data-testid="plan-safe-per-day">
-          <Money size="card" minor={p.safe_per_day_minor} currency={p.currency} /> <span className="text-reading text-ink">a day {until}</span>
+          <Money size="card" {...shown.figure(p.safe_per_day_minor, p.currency)} /> <span className="text-reading text-ink">a day {until}</span>
         </p>
+        {p.currency !== shown.fiat && p.safe_per_day_minor !== 0 && shown.minor(p.safe_per_day_minor, p.currency) !== null ? (
+          <p className="text-body text-ink-3">In {SHOWN_WORD[shown.fiat]}, at the day’s rate.</p>
+        ) : null}
         <p className="text-body text-ink-2">
           {money(p.money_now_minor)} now, less {money(p.upcoming_minor)} of payments due and {money(p.budgets_left_minor)} your budgets still mean to spend,
           over <span className="font-figure">{p.days}</span> {p.days === 1 ? 'day' : 'days'}. You have spent {money(p.pace_per_day_minor)} a day over the last
@@ -215,7 +228,7 @@ export function MonthPlan() {
               <p className="text-body text-ink-2" data-testid="plan-sentence">
                 {f.sentence}
               </p>
-              {f.urgent ? <Adjustments plan={p} finding={f} budgets={budgets.data?.budgets ?? []} /> : null}
+              {f.urgent ? <Adjustments plan={p} finding={f} budgets={budgets.data?.budgets ?? []} money={money} /> : null}
             </div>
           ))}
         </Card>
@@ -246,7 +259,7 @@ export function MonthPlan() {
         )}
       </Card>
 
-      <Income key={`${p.income?.payday ?? p.proposed_income?.payday ?? ''}-${p.currency}`} plan={p} />
+      <Income key={`${known?.payday ?? ''}-${incomeCurrency(p, shown)}-${known ? shown.figure(known.amount_minor, known.currency).currency : ''}`} plan={p} shown={shown} />
     </>
   )
 }
