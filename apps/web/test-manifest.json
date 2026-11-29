@@ -179,7 +179,7 @@
   "src/areas/lens/RuleSimulator.test.tsx": 3,
   "src/areas/lens/RulesPage.test.tsx": 6,
   "src/areas/lens/RuleTemplates.test.tsx": 4,
-  "src/areas/lens/SandboxAgent.test.tsx": 2,
+  "src/areas/lens/SandboxAgent.test.tsx": 3,
   "src/areas/lens/Scan.test.tsx": 3,
   "src/areas/lens/Security.test.tsx": 11,
   "src/areas/lens/Setup.test.tsx": 34,

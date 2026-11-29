@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Dialog, EmptyState, Field, Icon, Input, Money, Pick, PickRow, RoomBadge, Select, pocketFocusRing, burst } from '@talyvor/ui/pocket'
+import { Button, Card, Dialog, EmptyState, Field, Icon, Input, Money, Pick, PickRow, RoomBadge, Tabs, pocketFocusRing, burst } from '@talyvor/ui/pocket'
 import { cn, inlineLink, playSound } from '@talyvor/ui'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { IfArea } from '../../lib/workspaceAreas'
@@ -36,6 +36,8 @@ import { type Agent, type AgentRulesSave, type WalletKind, type WorkspacePlan, A
 // form's Cancel and Create agent stay at the dialog's foot while the rules above them scroll.
 // B28.75 — Sandbox agent: one agent of the person's own, marked Sandbox, holding the amount they type of Sandbox money in
 // GBP, EUR or USD (Lens B28.345), made once under one key; then its page. The live balance never moves.
+// B57.242 — Sandbox agent in Pocket: its button carries an icon as Statements and New agent do; the currency is a row of
+// tabs, as Pocket draws a choice of currency (.seg2); the lead line is the dialog's own.
 
 /** "Research", "Research and Sales", "Research, Sales and Ops". */
 function namesLine(names: string[]): string {
@@ -492,7 +494,6 @@ export function NewAgent({ open, onClose, names }: { open: boolean; onClose: () 
 export function SandboxAgent({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const fieldId = useId()
   const [currency, setCurrency] = useState(FIATS[0])
   const [amount, setAmount] = useState('')
   const [key, setKey] = useState(newMoveKey)
@@ -529,28 +530,29 @@ export function SandboxAgent({ open, onClose }: { open: boolean; onClose: () => 
           <Button type="button" variant="secondary" disabled={make.isPending} onClick={close}>
             Cancel
           </Button>
-          <Button type="button" disabled={minor === null || make.isPending} onClick={() => make.mutate()} data-testid="sandbox-agent-make">
+          <Button
+            type="button"
+            disabled={make.isPending}
+            disabledReason={minor !== null ? undefined : 'Type an amount first'}
+            onClick={() => make.mutate()}
+            data-testid="sandbox-agent-make"
+          >
             {make.isPending ? 'Making…' : 'Make sandbox agent'}
           </Button>
         </>
       }
     >
-      <div className="grid gap-3" data-testid="sandbox-agent">
-        <p className="text-body text-ink-2">An agent of your own, marked Sandbox. {LABEL_LINES.sandbox}</p>
-        <div className="grid gap-3 wide:grid-cols-2">
-          <Field label="Currency">
-            <Select id={`${fieldId}-currency`} aria-label="Currency" value={currency} onChange={(e) => change(() => setCurrency(e.target.value))}>
-              {FIATS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Amount">
-            <Input aria-label="Amount" inputMode="decimal" unit={currency} value={amount} onChange={(e) => change(() => setAmount(e.target.value))} />
-          </Field>
+      <div className="grid gap-3.5" data-testid="sandbox-agent">
+        <p>An agent of your own, marked Sandbox. {LABEL_LINES.sandbox}</p>
+        <div className="grid gap-1.5">
+          <span aria-hidden="true" className="text-body font-semibold text-ink-2">
+            Currency
+          </span>
+          <Tabs label="Currency" tabs={FIATS} value={currency} onChange={(c) => change(() => setCurrency(c))} />
         </div>
+        <Field label="Amount">
+          <Input inputMode="decimal" unit={currency} value={amount} onChange={(e) => change(() => setAmount(e.target.value))} />
+        </Field>
         {make.isError ? (
           <p role="alert" className="text-body text-danger">
             {refusalText(make.error)}
@@ -621,7 +623,7 @@ function AgentsList() {
             </Link>
           </Button>
           {shows?.bankTransfers ? (
-            <Button variant="secondary" onClick={() => setSandbox(true)}>
+            <Button variant="secondary" icon={<Icon name="agents" size={18} />} onClick={() => setSandbox(true)}>
               Sandbox agent
             </Button>
           ) : null}
