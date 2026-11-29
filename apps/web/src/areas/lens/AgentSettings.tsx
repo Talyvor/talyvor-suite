@@ -16,9 +16,10 @@ import {
   faceOf,
   faceShapes,
   pocketFocusRing,
+  showSnack,
 } from '@talyvor/ui/pocket'
 import type { FaceColour, FaceShape } from '@talyvor/ui/pocket'
-import { BOOK_KEY, SCHEDULES_KEY, rulesKey, statementKey } from './AgentBank'
+import { BOOK_KEY, SCHEDULES_KEY, rulesKey, statementKey, useKeys } from './AgentBank'
 import { cardKey } from './AgentCardPanel'
 import { AgentFace } from './AgentFace'
 import { DESIGN_ATTR } from '../../pocketPending'
@@ -53,7 +54,7 @@ const CARD_CURRENCY: Record<string, string> = {
 
 const rowClass = `flex w-full items-center gap-3 border-t border-line py-2.5 text-left text-reading first:border-t-0 rounded-control ${pocketFocusRing}`
 
-function RowBody({ icon, title, line, lineId, chevron = true }: { icon: IconName; title: string; line: React.ReactNode; lineId?: string; chevron?: boolean }) {
+function RowBody({ icon, title, line, lineId, chevron = true }: { icon: IconName; title: React.ReactNode; line: React.ReactNode; lineId?: string; chevron?: boolean }) {
   return (
     <>
       <KindTile on="white" icon={<Icon name={icon} size={18} />} />
@@ -220,13 +221,21 @@ function endDateText(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function EndLeftLine({ left: l }: { left: AgentEndLeft }) {
-  if (l.what === 'crypto_wallet') return <>{`Its crypto wallet${l.network ? ` on ${l.network}` : ''}: ${l.why}`}</>
+/** B57.238 — one balance an ended agent still holds, drawn as one of its Settings rows: what it is, and why it stayed. */
+function EndLeftRow({ left: l }: { left: AgentEndLeft }) {
   const currency = (l.currency ?? '').toUpperCase()
+  const title =
+    l.what === 'crypto_wallet' ? (
+      `Its crypto wallet${l.network ? ` on ${l.network}` : ''}`
+    ) : (
+      <>
+        {l.currency && l.amount_minor !== undefined ? <Money minor={l.amount_minor} currency={currency} /> : null} in its {currency} account
+      </>
+    )
   return (
-    <>
-      {l.currency && l.amount_minor !== undefined ? <Money minor={l.amount_minor} currency={currency} /> : null} in its {currency} account: {l.why}
-    </>
+    <li className="flex w-full items-center gap-3 border-t border-line py-2.5 text-reading first:border-t-0">
+      <RowBody icon={l.what === 'crypto_wallet' ? 'key' : 'coin'} title={title} line={l.why} chevron={false} />
+    </li>
   )
 }
 
@@ -251,9 +260,18 @@ export function EndDateDialog({ agent, open, onClose }: { agent: Agent; open: bo
   const n = agent.name
   const current = agent.ends_at ?? null
   const [when, setWhen] = useState(current ? localInput(new Date(current)) : '')
+  const { thisBrowserSigns } = useKeys()
   const set = useMutation({
     mutationFn: (endsAt: string | null) => setAgentEndDate(agent.id, endsAt, current),
-    onSuccess: onClose,
+    // B57.238 — said once it is saved, as Resume says it (the resume confirmation, w-agent-research).
+    onSuccess: (_, endsAt) => {
+      onClose()
+      showSnack(
+        endsAt
+          ? { title: `${n} ends ${endDateText(endsAt)}`, line: 'Then it is paused and what it holds goes back to the workspace.' }
+          : { title: `${n} has no end date` },
+      )
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
   })
   // A datetime-local value carries no zone, and is read in this browser's.
@@ -261,6 +279,8 @@ export function EndDateDialog({ agent, open, onClose }: { agent: Agent; open: bo
   const valid = when !== '' && !Number.isNaN(at.getTime())
   const past = valid && at.getTime() <= Date.now()
   const same = valid && current !== null && at.getTime() === Date.parse(current)
+  // B57.238 — a later date is signed (setAgentEndDate), so its button says so, as the resume confirmation's does.
+  const signs = thisBrowserSigns && valid && current !== null && at.getTime() > Date.parse(current)
   return (
     <Dialog
       open={open}
@@ -281,7 +301,7 @@ export function EndDateDialog({ agent, open, onClose }: { agent: Agent; open: bo
             disabledReason={!valid ? 'Pick a date first.' : past ? 'Pick a time still to come.' : same ? 'Change the date first.' : undefined}
             onClick={() => set.mutate(at.toISOString())}
           >
-            {set.isPending ? 'Saving…' : 'Save'}
+            {set.isPending ? 'Saving…' : signs ? 'Save with your passkey' : 'Save'}
           </Button>
         </>
       }
@@ -295,12 +315,10 @@ export function EndDateDialog({ agent, open, onClose }: { agent: Agent; open: bo
       </Field>
       {agent.ended_at && (agent.end_left?.length ?? 0) > 0 ? (
         <div className="grid gap-1.5" data-testid="agent-end-left">
-          <span className="text-body font-semibold text-ink-2">Left for you to move</span>
-          <ul className="grid gap-1 text-body text-ink">
+          <h3 className="text-body font-semibold text-ink-2">Left for you to move</h3>
+          <ul>
             {(agent.end_left ?? []).map((l, i) => (
-              <li key={`${l.what}-${l.account_id ?? l.network ?? i}`}>
-                <EndLeftLine left={l} />
-              </li>
+              <EndLeftRow key={`${l.what}-${l.account_id ?? l.network ?? i}`} left={l} />
             ))}
           </ul>
         </div>

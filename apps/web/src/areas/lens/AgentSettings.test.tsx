@@ -8,6 +8,7 @@ import { pressAll } from '../../test/pressEverything'
 import { AgentSettings } from './AgentSettings'
 import type { Agent } from './agentBankApi'
 import { AppMoney } from './money'
+import { SnackHost } from '@talyvor/ui/pocket'
 
 // B57.22 — an agent's Settings, as Pocket's w-agent-research draws it: one row for each thing its owner can set or
 // do, in the reference's order, each opening its form; Name and look and Archive open over the page. B61.14 — Automatic
@@ -37,6 +38,7 @@ function mount(agent: Agent = RESEARCH) {
           </Routes>
         </BrowserRouter>
       </AppMoney>
+      <SnackHost view="agent" />
     </QueryClientProvider>,
   )
 }
@@ -119,7 +121,7 @@ describe('an agent’s Settings (B57.22)', () => {
 // with the passkey over the challenge naming exactly that date; an ended agent says what it could not move back.
 describe('an agent’s end date (B28.35)', () => {
   const bytes = (s: string) => new TextEncoder().encode(s)
-  function lens() {
+  function lens(overrides: Record<string, unknown> = {}) {
     const sent: { method: string; url: string; body: unknown }[] = []
     const { asked } = populatedBff((impl) =>
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -133,6 +135,7 @@ describe('an agent’s end date (B28.35)', () => {
         }
         return impl(input)
       }),
+      overrides,
     )
     return { sent, asked }
   }
@@ -193,7 +196,34 @@ describe('an agent’s end date (B28.35)', () => {
     }
     const dialog = await openEndDate(ended)
     expect(screen.getByTestId('agent-setting-End date')).toHaveTextContent(/Ended 20 Nov 2026.*Research is paused and what it held went back to the workspace\. 2 left for you to move/)
-    expect(within(dialog).getByTestId('agent-end-left')).toHaveTextContent('£12.50 in its GBP account: there is no company account in pounds to go back to')
-    expect(within(dialog).getByTestId('agent-end-left')).toHaveTextContent('Its crypto wallet on base: only your passkey moves it')
+    // B57.238 — each is one of Pocket's rows: what it is, and under it why it stayed.
+    const rows = within(within(dialog).getByTestId('agent-end-left')).getAllByRole('listitem')
+    expect(rows.map((r) => Array.from(r.querySelectorAll('span.block')).map((x) => x.textContent))).toEqual([
+      ['£12.50 in its GBP account', 'there is no company account in pounds to go back to'],
+      ['Its crypto wallet on base', 'only your passkey moves it'],
+    ])
+  })
+
+  // B57.238 — as the resume confirmation says it: a later date's button names the passkey, an earlier one's does not,
+  // and once saved a snack says what was saved.
+  it('names the passkey on a later date’s Save, and says the date once it is saved', async () => {
+    const { sent } = lens({ '/api/agents/passkeys': { passkeys: [{ credential_id: 'Y3JlZDE', name: 'This Mac', created_at: '2026-10-01T09:00:00Z' }] } })
+    get.mockClear()
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    const ends = new Date(Date.now() + 3 * 86_400_000)
+    ends.setSeconds(0, 0)
+    const dialog = await openEndDate({ ...RESEARCH, ends_at: ends.toISOString() })
+    const p = (n: number) => String(n).padStart(2, '0')
+    const local = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+    fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: local(new Date(ends.getTime() - 86_400_000)) } })
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
+    const later = new Date(ends.getTime() + 86_400_000)
+    fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: local(later) } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save with your passkey' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(sent[1].body).toMatchObject({ ends_at: later.toISOString(), assertion: { credential_id: 'Y3JlZDE' } })
+    expect(await screen.findByText(new RegExp(`^Research ends ${later.getDate()} `))).toBeInTheDocument()
+    expect(screen.getByText('Then it is paused and what it holds goes back to the workspace.')).toBeInTheDocument()
   })
 })
