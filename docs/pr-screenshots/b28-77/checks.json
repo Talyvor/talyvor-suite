@@ -1,0 +1,85 @@
+[
+  {
+    "route": "/money/pay/standing-orders",
+    "screen": "w-pay-orders",
+    "answers": {
+      "/api/agents/schedules": {
+        "schedules": [
+          {
+            "id": "sch_rent",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_kite",
+            "amount_ulxc": 0,
+            "amount_minor": 120000,
+            "currency": "USD",
+            "memo": "Office rent",
+            "every": "month",
+            "next_run_at": "2026-12-01T09:00:00Z",
+            "active": true,
+            "paused": false,
+            "created_at": "2026-11-01T09:00:00Z"
+          },
+          {
+            "id": "sch_data",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_northwind",
+            "amount_ulxc": 0,
+            "amount_minor": 4900,
+            "currency": "USD",
+            "memo": "Data licence",
+            "every": "week",
+            "next_run_at": "2026-12-03T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-01T09:00:00Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "/money/pay/standing-orders",
+    "screen": "w-pay-orders",
+    "steps": [
+      "Edit"
+    ],
+    "answers": {
+      "/api/agents/schedules": {
+        "schedules": [
+          {
+            "id": "sch_rent",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_kite",
+            "amount_ulxc": 0,
+            "amount_minor": 120000,
+            "currency": "USD",
+            "memo": "Office rent",
+            "every": "month",
+            "next_run_at": "2026-12-01T09:00:00Z",
+            "active": true,
+            "paused": false,
+            "created_at": "2026-11-01T09:00:00Z"
+          },
+          {
+            "id": "sch_data",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_northwind",
+            "amount_ulxc": 0,
+            "amount_minor": 4900,
+            "currency": "USD",
+            "memo": "Data licence",
+            "every": "week",
+            "next_run_at": "2026-12-03T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-01T09:00:00Z"
+          }
+        ]
+      }
+    }
+  }
+]

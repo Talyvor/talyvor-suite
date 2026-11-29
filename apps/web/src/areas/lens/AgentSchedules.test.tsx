@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { agentSummaryOf } from '../../test/agentSummary'
@@ -40,6 +40,10 @@ function mockBff() {
     if (url === '/api/agents/schedules/sch_1/runs')
       return json({ schedule_id: 'sch_1', runs: [{ tick_at: '2026-09-28T09:00:00Z', outcome: 'paid', entry_id: 'e1', created_at: '2026-09-28T09:00:01Z' }] })
     if (url === '/api/agents/schedules/sch_1/stop') { schedules[0].active = false; return json({ schedule_id: 'sch_1', active: false }) }
+    // B28.77 — Lens B28.347: an edit keeps what it is not sent; pause and resume flip paused.
+    if (url === '/api/agents/schedules/sch_1/edit') { Object.assign(schedules[0], body); return json(schedules[0]) }
+    if (url === '/api/agents/schedules/sch_1/pause') { schedules[0].paused = true; return json(schedules[0]) }
+    if (url === '/api/agents/schedules/sch_1/resume') { schedules[0].paused = false; return json(schedules[0]) }
     if (url === '/api/agents/agt_1/topup') return json({ error: 'the agent has no automatic top-up' }, 404)
     if (url === '/api/agents/forecast') return json({ at: '', month_start: '', month_end: '', spent_ulxc: 0, forecast_ulxc: 0, agents: [] })
     if (url === '/api/agents/alerts') return json({ alerts: [], rule: 'the rule' })
@@ -62,7 +66,7 @@ afterEach(() => {
 
 describe('scheduled payments and automatic top-ups on the Agent Bank', () => {
   // B61.14 — an automatic top-up moves LXC, which is parked: the agent's Settings no longer draw it.
-  it('schedules a weekly payment, shows its runs and stops it; there is no automatic top-up to set', async () => {
+  it('schedules a weekly payment, edits, pauses and resumes it, shows its runs and stops it; there is no automatic top-up to set', async () => {
     const sent = mockBff()
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
@@ -77,6 +81,23 @@ describe('scheduled payments and automatic top-ups on the Agent Bank', () => {
     const row = await screen.findByText(/Pays Writer/)
     expect(row.textContent).toBe('Pays Writer $0.10 every week') // 1 LXC at $0.10, in dollars alone (B61.14)
 
+    // B28.77 — edited in place: another amount, how often and memo; then paused, then resumed.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const form = await screen.findByTestId('schedule-edit-sch_1')
+    expect((within(form).getByLabelText('Amount in dollars') as HTMLInputElement).value).toBe('0.1')
+    fireEvent.change(within(form).getByLabelText('Amount in dollars'), { target: { value: '0.25' } })
+    fireEvent.change(within(form).getByLabelText('How often'), { target: { value: 'month' } })
+    fireEvent.change(within(form).getByLabelText('Memo'), { target: { value: 'edits' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByText(/Pays Writer/).textContent).toBe('Pays Writer $0.25 every month'))
+    expect(screen.queryByTestId('schedule-edit-sch_1')).toBeNull()
+    const scheduled = screen.getByTestId('schedule-sch_1')
+    fireEvent.click(within(scheduled).getByRole('button', { name: 'Pause' }))
+    expect(await screen.findByText(/Paused: nothing is paid until you resume it/)).toBeTruthy()
+    fireEvent.click(await within(scheduled).findByRole('button', { name: 'Resume' }))
+    expect(await within(scheduled).findByRole('button', { name: 'Pause' })).toBeTruthy()
+    expect(screen.queryByText(/Paused: nothing is paid/)).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: 'Runs' }))
     expect(await screen.findByText('Paid')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
@@ -86,6 +107,9 @@ describe('scheduled payments and automatic top-ups on the Agent Bank', () => {
 
     expect(sent).toEqual([
       { method: 'POST', url: '/api/agents/agt_1/schedules', body: { to_agent_id: 'agt_2', to_listing_id: '', amount_ulxc: 1_000_000, memo: 'drafts', every: 'week' } },
+      { method: 'POST', url: '/api/agents/schedules/sch_1/edit', body: { to_agent_id: 'agt_2', amount_ulxc: 2_500_000, every: 'month', memo: 'edits' } },
+      { method: 'POST', url: '/api/agents/schedules/sch_1/pause', body: {} },
+      { method: 'POST', url: '/api/agents/schedules/sch_1/resume', body: {} },
       { method: 'POST', url: '/api/agents/schedules/sch_1/stop', body: {} },
     ])
   })

@@ -24,6 +24,7 @@
 //   schedule-twice      — each run of a recurring transfer pays twice
 //   standing-order-twice — B30.132: a standing order's tick to an outside payee pays twice, the second under another key
 //   standing-order-skip-pays — B30.132: a skipped tick of a standing order is paid anyway
+//   standing-order-paused-pays — B28.77: a paused standing order's due tick is paid anyway
 //   cash-out-free       — a cash-out is paid without holding the credits from the agent
 //   cash-out-unsigned   — B28.67: in a workspace with a passkey, a cash-out with no signature is held and paid anyway
 //   limit-request-applied — B28.44: an agent's agent_request_limit raises its daily limit at once, before any person approves it
@@ -490,6 +491,8 @@ interface Schedule {
   created_at: string; runs: { tick_at: string; outcome: 'paid' | 'refused' | 'skipped'; entry_id?: string; payment_id?: string; detail?: string; created_at: string }[]
   /** B30.96 — a standing order to a saved outside payee (Lens B30.18): amount_minor of currency a tick until end_at. B30.132: tick() pays each tick as a payment out. */
   to_payee_id?: string; amount_minor?: number; currency?: string; end_at?: string
+  /** B28.77 — paused by the owner (Lens B28.347): tick() runs none of its ticks until it is resumed. */
+  paused?: boolean
 }
 interface CashOut {
   id: string; workspace_id: string; agent_id: string; amount_ulxc: number; amount_uusd: number; test_funded_ulxc: number; destination: string
@@ -2026,10 +2029,11 @@ export class Bank {
     }
     for (const sc of this.schedules) {
       if (sc.to_payee_id !== undefined) {
+        if (sc.paused && !this.broken('standing-order-paused-pays')) continue
         while (sc.active && Date.parse(sc.next_run_at) <= now) this.standingOrderTick(sc, now)
         continue
       }
-      while (sc.active && Date.parse(sc.next_run_at) <= now) {
+      while (sc.active && !sc.paused && Date.parse(sc.next_run_at) <= now) {
         const from = this.agents.get(sc.from_agent_id)
         const to = this.agents.get(sc.to_agent_id)
         const at = sc.next_run_at
@@ -2657,7 +2661,7 @@ export class Bank {
       return json(res, 200, e), true
     }
     if (rest === '/cash-outs' && method === 'GET') return json(res, 200, { cash_outs: this.cashOuts.filter((c) => c.workspace_id === ws.id) }), true
-    if ((m = /^\/agents\/schedules\/([^/]+)(\/runs|\/skip)?$/.exec(rest)) !== null) {
+    if ((m = /^\/agents\/schedules\/([^/]+)(\/runs|\/skip|\/pause|\/resume)?$/.exec(rest)) !== null) {
       const sc = this.schedules.find((x) => x.id === m?.[1] && x.ws === ws.id)
       if (sc === undefined) return json(res, 404, { error: 'economy: no such schedule in this workspace' }), true
       if (m[2] === '/runs') return json(res, 200, { runs: sc.runs }), true
@@ -2669,6 +2673,31 @@ export class Bank {
         this.advance(sc)
         const { ws: _w, runs: _r, ...out } = sc
         return json(res, 200, out), true
+      }
+      // B28.77 — Lens B28.347's pause, resume and edit. Resumed, it runs from its next tick still to come, the missed ones
+      // never paid; an edit keeps the fields it is not sent and never moves the next tick into the past.
+      if ((m[2] === '/pause' || m[2] === '/resume') && method === 'POST') {
+        if (!sc.active) return json(res, 404, { error: 'economy: no such payment schedule in this workspace' }), true
+        if (m[2] === '/pause') sc.paused = true
+        else if (sc.paused) {
+          sc.paused = false
+          while (Date.parse(sc.next_run_at) < Date.now()) sc.next_run_at = new Date(Date.parse(sc.next_run_at) + (PERIOD_MS[sc.every] ?? PERIOD_MS.month)).toISOString()
+          if (sc.end_at !== undefined && Date.parse(sc.next_run_at) > Date.parse(sc.end_at)) sc.active = false
+        }
+        const { ws: _w, runs: _r, ...out } = sc
+        return json(res, 200, { paused: false, ...out }), true
+      }
+      if (m[2] === undefined && method === 'PATCH') {
+        if (!sc.active) return json(res, 404, { error: 'economy: no such payment schedule in this workspace' }), true
+        const b = await this.body<Partial<Pick<Schedule, 'amount_ulxc' | 'amount_minor' | 'memo' | 'every' | 'next_run_at' | 'end_at'>>>(req)
+        if (b.next_run_at !== undefined && Date.parse(b.next_run_at) < Date.now()) return json(res, 400, { error: 'economy: agent rule: next_run_at is in the past' }), true
+        if (b.every !== undefined && PERIOD_MS[b.every] === undefined) return json(res, 400, { error: 'economy: agent rule: every must be hour, day, week or month' }), true
+        if (sc.to_payee_id !== undefined ? b.amount_ulxc !== undefined || (b.amount_minor ?? 1) <= 0 : b.amount_minor !== undefined || (b.amount_ulxc ?? 1) <= 0) {
+          return json(res, 400, { error: "economy: agent rule: a standing order's amount is a positive amount_minor, any other schedule's amount_ulxc" }), true
+        }
+        Object.assign(sc, b, b.next_run_at !== undefined ? { next_run_at: new Date(b.next_run_at).toISOString() } : {})
+        const { ws: _w, runs: _r, ...out } = sc
+        return json(res, 200, { paused: false, ...out }), true
       }
       if (method === 'DELETE') {
         sc.active = false

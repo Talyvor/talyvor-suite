@@ -59,6 +59,7 @@ import {
   type StatementLine,
   AgentBankError,
   agentBankApi,
+  dollarsText,
   formatMinor,
   limitText,
   parseDollars,
@@ -152,6 +153,78 @@ function ScheduleRuns({ sid }: { sid: string }) {
 }
 
 /**
+ * B28.77 — the owner changes a schedule in place (Lens B28.347): who it pays (another agent; a listing's payee stays its
+ * listing), the amount, how often and the memo. Lens keeps what is not sent and never moves its next tick into the past.
+ */
+function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others: Agent[]; peg: number; done: () => void }) {
+  const qc = useQueryClient()
+  const toListing = sc.to_listing_id !== undefined && sc.to_listing_id !== ''
+  const [to, setTo] = useState(sc.to_agent_id)
+  const [amount, setAmount] = useState(dollarsText(sc.amount_ulxc, peg))
+  const [every, setEvery] = useState<AgentSchedule['every']>(sc.every)
+  const [memo, setMemo] = useState(sc.memo ?? '')
+  const typed = parseDollars(amount, peg)
+  const micros = toListing && amount.trim() === '' ? 0 : typed !== null && typed > 0 ? typed : null
+  const edit = useMutation({
+    mutationFn: () =>
+      agentBankApi.editSchedule(sc.id, {
+        ...(toListing ? {} : { to_agent_id: to }),
+        amount_ulxc: micros ?? 0,
+        every,
+        memo: memo.trim(),
+      }),
+    onSuccess: done,
+    onSettled: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+  })
+  return (
+    <form
+      className="grid gap-3.5 pb-3.5 pl-4"
+      data-testid={`schedule-edit-${sc.id}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (micros !== null && !edit.isPending) edit.mutate()
+      }}
+    >
+      {toListing ? null : (
+        <Field label="Who it pays">
+          <Select value={to} onChange={(e) => setTo(e.target.value)}>
+            {others.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Field label="Amount in dollars">
+        <PocketInput inputMode="decimal" placeholder={toListing ? 'At most its price' : '0'} unit="USD" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </Field>
+      <Field label="How often">
+        <Select value={every} onChange={(e) => setEvery(e.target.value as AgentSchedule['every'])}>
+          {EVERY.map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Memo">
+        <PocketInput placeholder="Memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
+      </Field>
+      <div className="flex justify-end gap-2">
+        <PocketButton type="button" variant="secondary" onClick={done}>
+          Cancel
+        </PocketButton>
+        <PocketButton type="submit" disabled={edit.isPending} disabledReason={micros === null ? 'Type an amount in dollars first.' : undefined}>
+          Save
+        </PocketButton>
+      </div>
+      {edit.isError ? <Note ok={false}>{refusalText(edit.error)}</Note> : null}
+    </form>
+  )
+}
+
+/**
  * B19.21 — the agent pays another agent, or a marketplace listing, every hour, day, week or month
  * (Lens B19.8, B19.17). Lens runs each tick once, judged by the payer's rules; a refused tick is kept
  * with its reason.
@@ -167,6 +240,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
   const [every, setEvery] = useState<AgentSchedule['every']>('week')
   const [memo, setMemo] = useState('')
   const [shown, setShown] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   const toListing = payee.startsWith('listing:')
   // B61.14 — typed in dollars at Lens's peg, never LXC. To a listing an amount is the most a tick pays, and empty means
   // its price at the time.
@@ -190,6 +264,11 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
     onSettled: invalidate,
   })
   const stop = useMutation({ mutationFn: (sid: string) => agentBankApi.stopSchedule(sid), onSettled: invalidate })
+  // B28.77 — paused, no tick runs and nothing is paid; resumed, it pays again from its next tick still to come.
+  const pause = useMutation({
+    mutationFn: (sc: AgentSchedule) => (sc.paused ? agentBankApi.resumeSchedule(sc.id) : agentBankApi.pauseSchedule(sc.id)),
+    onSettled: invalidate,
+  })
   const mine = (list.data?.schedules ?? []).filter((sc) => sc.from_agent_id === agent.id && sc.active)
   const payeeOf = (sc: AgentSchedule) =>
     sc.to_listing_id ? (listings.find((l) => l.id === sc.to_listing_id)?.title ?? 'a marketplace listing') : nameOf(sc.to_agent_id)
@@ -202,7 +281,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
       ) : mine.length > 0 ? (
         <div>
           {mine.map((sc) => (
-            <div key={sc.id} className="border-t border-line first:border-t-0">
+            <div key={sc.id} className="border-t border-line first:border-t-0" data-testid={`schedule-${sc.id}`}>
               <PocketRow
                 wrap
                 title={
@@ -212,14 +291,27 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
                 }
                 line={
                   <>
-                    Next <span className="font-figure">{formatWhen(sc.next_run_at)}</span>
+                    {sc.paused ? (
+                      'Paused: nothing is paid until you resume it'
+                    ) : (
+                      <>
+                        Next <span className="font-figure">{formatWhen(sc.next_run_at)}</span>
+                      </>
+                    )}
                     {sc.memo ? ` · ${sc.memo}` : ''}
                   </>
                 }
                 action={
                   <>
+                    {sc.paused ? <Chip tone="paused">Paused</Chip> : null}
                     <PocketButton variant="secondary" size="sm" aria-pressed={shown === sc.id} onClick={() => setShown(shown === sc.id ? null : sc.id)}>
                       Runs
+                    </PocketButton>
+                    <PocketButton variant="secondary" size="sm" aria-pressed={editing === sc.id} onClick={() => setEditing(editing === sc.id ? null : sc.id)}>
+                      Edit
+                    </PocketButton>
+                    <PocketButton variant="secondary" size="sm" disabled={pause.isPending} onClick={() => pause.mutate(sc)}>
+                      {sc.paused ? 'Resume' : 'Pause'}
                     </PocketButton>
                     <PocketButton variant="secondary" size="sm" disabled={stop.isPending} onClick={() => stop.mutate(sc.id)}>
                       Stop
@@ -227,6 +319,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
                   </>
                 }
               />
+              {editing === sc.id ? <ScheduleEditForm sc={sc} others={others} peg={peg} done={() => setEditing(null)} /> : null}
               {shown === sc.id ? <ScheduleRuns sid={sc.id} /> : null}
             </div>
           ))}
@@ -287,6 +380,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
         </div>
         {create.isError ? <Note ok={false}>{refusalText(create.error)}</Note> : null}
         {stop.isError ? <Note ok={false}>{refusalText(stop.error)}</Note> : null}
+        {pause.isError ? <Note ok={false}>{refusalText(pause.error)}</Note> : null}
       </form>
     </div>
   )

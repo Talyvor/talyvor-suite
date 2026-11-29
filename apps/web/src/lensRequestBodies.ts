@@ -460,6 +460,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/schedules", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensAgentScheduleBody",
   },
+  // B28.77 — an edit of a schedule (Lens B28.347's ScheduleEdit): only the fields the owner changed.
+  {
+    route: "PATCH /v1/workspaces/{wsID}/agents/schedules/{scheduleID}",
+    file: "apps/bff/agent_bank.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleAgentScheduleEdit(",
+    anchor: "var in struct {",
+    // Lens decodes the body into economy.ScheduleEdit, so its keys are bound there, not in the handler.
+    upstreamFile: "internal/economy/agent_schedules.go",
+    upstreamAnchor: "type ScheduleEdit struct",
+    subject: "lensAgentScheduleEditBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/topup",
     file: "apps/bff/agent_bank.go",

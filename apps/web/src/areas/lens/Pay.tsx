@@ -1277,6 +1277,84 @@ const SCAM_QUESTIONS = [
 ] as const
 type ScamAnswers = Partial<Record<(typeof SCAM_QUESTIONS)[number]['key'], boolean>>
 
+/** B28.77 — a standing order changed in place (Lens B28.347): its payee, amount, how often, end and memo. Lens keeps what
+ *  is not sent, so an empty Until keeps the end it had, and its next payment is never moved into the past. */
+function StandingOrderEdit({ order, payees, done }: { order: AgentSchedule; payees: OutsidePayee[]; done: () => void }) {
+  const qc = useQueryClient()
+  const had = order.amount_minor ?? 0
+  const currency = order.currency ?? 'GBP'
+  const [payeeID, setPayeeID] = useState(order.to_payee_id ?? '')
+  const [amount, setAmount] = useState(`${Math.floor(had / 100)}.${String(had % 100).padStart(2, '0')}`)
+  const [every, setEvery] = useState<AgentSchedule['every']>(order.every)
+  const [end, setEnd] = useState(order.end_at ? order.end_at.slice(0, 10) : '')
+  const [memo, setMemo] = useState(order.memo ?? '')
+  const minor = minorOf(amount)
+  const edit = useMutation({
+    mutationFn: () =>
+      agentBankApi.editSchedule(order.id, {
+        to_payee_id: payeeID,
+        amount_minor: minor ?? 0,
+        every,
+        memo: memo.trim(),
+        ...(end !== '' && end !== order.end_at?.slice(0, 10) ? { end_at: morningOf(end) } : {}),
+      }),
+    onSuccess: done,
+    onSettled: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+  })
+  return (
+    <form
+      className="grid gap-3 pb-3"
+      data-testid={`standing-order-edit-${order.id}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (minor !== null && !edit.isPending) edit.mutate()
+      }}
+    >
+      <div className="grid gap-3 wide:grid-cols-3">
+        <Field className="min-w-0" label="To">
+          <PocketSelect aria-label="Edit standing order to" value={payeeID} onChange={(e) => setPayeeID(e.target.value)}>
+            {payees.map((p) => (
+              <option key={p.id} value={p.id} disabled={p.needs_confirmation}>
+                {p.name}
+                {p.needs_confirmation ? ' (confirm first)' : ''}
+              </option>
+            ))}
+          </PocketSelect>
+        </Field>
+        <Field className="min-w-0" label={`Amount in ${currency}`}>
+          <PocketInput aria-label="Edit standing order amount" inputMode="decimal" unit={currency} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field className="min-w-0" label="Every">
+          <PocketSelect aria-label="Edit standing order every" value={every} onChange={(e) => setEvery(e.target.value as AgentSchedule['every'])}>
+            {EVERY.map((x) => (
+              <option key={x} value={x}>
+                {x.charAt(0).toUpperCase() + x.slice(1)}
+              </option>
+            ))}
+          </PocketSelect>
+        </Field>
+      </div>
+      <div className="grid gap-3 wide:grid-cols-2">
+        <Field className="min-w-0" label="Until (optional)">
+          <PocketInput aria-label="Edit standing order until" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </Field>
+        <Field className="min-w-0" label="Memo (optional)">
+          <PocketInput aria-label="Edit standing order memo" placeholder="What the payee sees" className="font-sans" value={memo} onChange={(e) => setMemo(e.target.value)} />
+        </Field>
+      </div>
+      <div className="flex gap-2">
+        <PocketButton type="submit" variant="primary" disabled={minor === null || edit.isPending} disabledReason={minor === null ? 'Add an amount.' : undefined}>
+          {edit.isPending ? 'Saving…' : 'Save'}
+        </PocketButton>
+        <PocketButton type="button" variant="secondary" onClick={done}>
+          Cancel
+        </PocketButton>
+      </div>
+      {edit.isError ? <Said ok={false}>{refusalText(edit.error)}</Said> : null}
+    </form>
+  )
+}
+
 /** A standing order: an agent's schedule to a saved payee, each tick a payment out judged by its rules when it runs (B30.18).
  *  B57.32 — drawn in Pocket as the reference's w-pay-orders: the standing orders, then Set up a standing order. */
 function StandingOrders({
@@ -1329,6 +1407,12 @@ function StandingOrders({
     },
   })
   const stop = useMutation({ mutationFn: (sid: string) => agentBankApi.stopSchedule(sid), onSuccess: refresh })
+  // B28.77 — paused, no payment goes out; resumed, it pays again from its next date still to come.
+  const pause = useMutation({
+    mutationFn: (s: AgentSchedule) => (s.paused ? agentBankApi.resumeSchedule(s.id) : agentBankApi.pauseSchedule(s.id)),
+    onSuccess: refresh,
+  })
+  const [editing, setEditing] = useState<string | null>(null)
   const orders = (schedules.data?.schedules ?? []).filter((s) => s.to_payee_id)
   const why = payee === undefined ? 'Choose who to pay.' : minor === null ? 'Add an amount.' : first === '' ? 'Choose the day of the first payment.' : undefined
   return (
@@ -1353,7 +1437,7 @@ function StandingOrders({
                   title={`${payeeName(s.to_payee_id)} · every ${s.every}`}
                   line={
                     <>
-                      From {agentName(s.from_agent_id)} · next {formatWhen(s.next_run_at)}
+                      From {agentName(s.from_agent_id)} · {s.active && s.paused ? 'paused' : `next ${formatWhen(s.next_run_at)}`}
                       {s.end_at ? ` · until ${formatWhen(s.end_at)}` : ''}
                       {s.memo ? ` · ${s.memo}` : ''}
                     </>
@@ -1361,24 +1445,33 @@ function StandingOrders({
                   amount={formatMinor(s.amount_minor ?? 0, s.currency ?? 'GBP')}
                   action={
                     <>
-                      <Chip tone={s.active ? 'good' : 'plain'}>{s.active ? 'Active' : 'Stopped'}</Chip>
+                      <Chip tone={!s.active ? 'plain' : s.paused ? 'paused' : 'good'}>{!s.active ? 'Stopped' : s.paused ? 'Paused' : 'Active'}</Chip>
                       {s.active ? (
-                        <PocketButton type="button" size="sm" variant="secondary" disabled={stop.isPending} onClick={() => stop.mutate(s.id)}>
-                          Stop
-                        </PocketButton>
+                        <>
+                          <PocketButton type="button" size="sm" variant="secondary" aria-pressed={editing === s.id} onClick={() => setEditing(editing === s.id ? null : s.id)}>
+                            Edit
+                          </PocketButton>
+                          <PocketButton type="button" size="sm" variant="secondary" disabled={pause.isPending} onClick={() => pause.mutate(s)}>
+                            {s.paused ? 'Resume' : 'Pause'}
+                          </PocketButton>
+                          <PocketButton type="button" size="sm" variant="secondary" disabled={stop.isPending} onClick={() => stop.mutate(s.id)}>
+                            Stop
+                          </PocketButton>
+                        </>
                       ) : null}
                     </>
                   }
                 />
+                {editing === s.id && s.active ? <StandingOrderEdit order={s} payees={payees} done={() => setEditing(null)} /> : null}
               </li>
             ))}
           </ul>
         ) : (
           <p className="mt-2 text-body text-ink-3">{schedules.isPending ? 'Reading…' : 'No standing order yet.'}</p>
         )}
-        {stop.isError ? (
+        {stop.isError || pause.isError ? (
           <div className="mt-3">
-            <Said ok={false}>{refusalText(stop.error)}</Said>
+            <Said ok={false}>{refusalText(stop.error ?? pause.error)}</Said>
           </div>
         ) : null}
       </PocketCard>

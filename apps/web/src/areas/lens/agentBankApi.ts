@@ -194,6 +194,8 @@ export interface AgentSchedule {
   every: 'hour' | 'day' | 'week' | 'month'
   next_run_at: string
   active: boolean
+  /** B28.77 — paused by the owner (Lens B28.347): no tick runs and nothing is paid until it is resumed. */
+  paused?: boolean
   created_at: string
 }
 
@@ -1566,6 +1568,10 @@ export const agentBankApi = {
   schedule: (id: string, body: ScheduleRequest) => send<AgentSchedule>('POST', `/api/agents/${e(id)}/schedules`, body),
   scheduleRuns: (sid: string) => getJSON<{ runs: AgentScheduleRun[] | null }>(`/api/agents/schedules/${e(sid)}/runs`, { runs: 'list' }),
   stopSchedule: (sid: string) => send<{ active: boolean }>('POST', `/api/agents/schedules/${e(sid)}/stop`),
+  // B28.77 — a schedule edited, paused and resumed (Lens B28.347).
+  editSchedule: (sid: string, body: ScheduleEdit) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/edit`, body),
+  pauseSchedule: (sid: string) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/pause`),
+  resumeSchedule: (sid: string) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/resume`),
   // B28.377 — prompts scheduled from Chat, each asked at its time on an agent's wallet.
   promptSchedules: () => getJSON<{ schedules: PromptSchedule[] | null }>('/api/agents/prompt-schedules', { schedules: 'list' }),
   schedulePrompt: (id: string, body: { prompt: string; provider: string; model: string; every: PromptSchedule['every']; first_run_at: string }) =>
@@ -2057,6 +2063,18 @@ export interface ScheduleRequest {
   memo: string
   every: AgentSchedule['every']
   first_run_at?: string
+  end_at?: string
+}
+
+/** B28.77 — what an edit changes on a schedule (Lens B28.347's ScheduleEdit); a field left out is kept. */
+export interface ScheduleEdit {
+  to_agent_id?: string
+  to_payee_id?: string
+  amount_ulxc?: number
+  amount_minor?: number
+  memo?: string
+  every?: AgentSchedule['every']
+  next_run_at?: string
   end_at?: string
 }
 

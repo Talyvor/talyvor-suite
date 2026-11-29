@@ -1412,6 +1412,10 @@ func (a *app) handleResumeChallenge(all bool) func(http.ResponseWriter, *http.Re
 //	POST /api/agents/{id}/schedules                {to_agent_id | to_listing_id, amount_ulxc, memo, every, first_run_at}
 //	GET  /api/agents/schedules/{sid}/runs          each tick: paid, or refused and why
 //	POST /api/agents/schedules/{sid}/stop          stops it (Lens: DELETE …/agents/schedules/{sid})
+//	POST /api/agents/schedules/{sid}/edit          B28.77: {to_agent_id | to_payee_id, amount_ulxc | amount_minor, memo, every,
+//	                                               next_run_at, end_at}, an absent field kept (Lens: PATCH …/agents/schedules/{sid})
+//	POST /api/agents/schedules/{sid}/pause         B28.77: no tick runs and nothing is paid until it is resumed
+//	POST /api/agents/schedules/{sid}/resume        B28.77: from its next tick still to come; the missed ones are not paid
 //	GET, PUT, DELETE /api/agents/{id}/topup        {below_ulxc, to_ulxc}; GET is Lens's 404 when there is none
 
 // handleAgentSchedules — GET /api/agents/schedules.
@@ -1484,6 +1488,49 @@ func (a *app) handleAgentScheduleStop(w http.ResponseWriter, r *http.Request, t 
 	}
 	if suffix, ok := scheduleSuffix(w, r); ok {
 		a.agentBankRelay(w, r, t, http.MethodDelete, suffix, nil)
+	}
+}
+
+// handleAgentScheduleEdit — POST /api/agents/schedules/{sid}/edit: the owner changes a running or paused schedule's
+// payee, amount, memo, cadence, next tick or end (Lens B28.347). Only the fields sent reach Lens; Lens keeps the rest.
+func (a *app) handleAgentScheduleEdit(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := scheduleSuffix(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		ToAgentID   *string `json:"to_agent_id,omitempty"`
+		ToPayeeID   *string `json:"to_payee_id,omitempty"`
+		AmountULXC  *int64  `json:"amount_ulxc,omitempty"`
+		AmountMinor *int64  `json:"amount_minor,omitempty"`
+		Memo        *string `json:"memo,omitempty"`
+		Every       *string `json:"every,omitempty"`
+		NextRunAt   *string `json:"next_run_at,omitempty"`
+		EndAt       *string `json:"end_at,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensAgentScheduleEditBody: none
+	body, _ := json.Marshal(in)
+	a.agentBankRelay(w, r, t, http.MethodPatch, suffix, body)
+}
+
+// handleAgentSchedulePause — POST /api/agents/schedules/{sid}/pause and …/resume (Lens B28.347).
+func (a *app) handleAgentSchedulePause(action string) func(http.ResponseWriter, *http.Request, tenant) {
+	return func(w http.ResponseWriter, r *http.Request, t tenant) {
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w, http.MethodPost)
+			return
+		}
+		if suffix, ok := scheduleSuffix(w, r); ok {
+			a.agentBankRelay(w, r, t, http.MethodPost, suffix+"/"+action, nil)
+		}
 	}
 }
 
