@@ -177,7 +177,8 @@ const ADDRESS_ROUTES: Record<string, string[]> = {
   '/overview': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/bonds', '/api/docs/spaces', '/api/lxc/balance', '/api/lxc/history', '/api/money/mandates', '/api/money/payment-requests', '/api/spend/month', '/api/tokens/balance', '/api/tokens/history', '/api/track/workspaces', '/api/usage', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/ledger': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/lxc/history', '/api/money/mandates', '/api/money/payment-requests', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B61.59 — Settings, Plan reads the plan and the ladders, and no longer the top-up, the balance or the allowance.
-  '/billing': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/pricing', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
+  // B61.145 — /billing and /settings read the accounts: the plan's price and "Show amounts in" default to the account's own currency.
+  '/billing': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/pricing', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/keys': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/connect/assistants', '/api/keys', '/api/money/access', '/api/money/mandates', '/api/money/payment-requests', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/setup': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/context', '/api/keys', '/api/money/mandates', '/api/money/payment-requests', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/spend': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/lxc/history', '/api/money/mandates', '/api/money/payment-requests', '/api/savings/month', '/api/spend/by-feature', '/api/spend/month', '/api/tokens/history', '/api/usage', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
@@ -185,7 +186,7 @@ const ADDRESS_ROUTES: Record<string, string[]> = {
   // B57.42 — Settings' cards read the plan and the members; Shared answers its counts; Documents you attach left for /features.
   // B57.171 — Settings' Plan row says what the page holds, so /settings no longer reads the plan itself.
   // B57.196 — Privacy moved to /settings/profile, so /settings no longer reads /api/people/finding.
-  '/settings': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/features/stored-answers', '/api/members', '/api/money/mandates', '/api/money/payment-requests', '/api/provider-keys', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
+  '/settings': ['/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/features/stored-answers', '/api/members', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/provider-keys', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B8.1 made every gated address ask for /api/docs/spaces, for the sidebar's list of spaces. B10.6
   // replaced that list with the pages this browser pinned or opened, which needs no read — so only
   // Overview (its product status) and /docs itself still ask for it. B18.27 moved the pins to Docs,
@@ -294,7 +295,8 @@ describe('the swept set', () => {
     // 130 → 131 at B61.93: /settings' Privacy reads how the person is found.
     // 133 → 144 at B57.202: and each agent's sends to a new address, which its Approvals badge counts, on every address.
     // 144 → 143 at B57.196: Privacy moved to /settings/profile, so /settings no longer reads how the person is found.
-    expect(pairs).toBe(143) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
+    // 143 → 145 at B61.145: /billing and /settings read the accounts, for the account's own currency.
+    expect(pairs).toBe(145) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
   })
 
   for (const [addr, routes] of Object.entries(ADDRESS_ROUTES)) {

@@ -23,7 +23,8 @@ import {
   useAccount,
 } from './agentBankApi'
 import { approvalSheetTo } from './ApprovalSheet'
-import { type FXRates, FX_KEY, fetchFX, useLensWords, useMoney } from './money'
+import { type Fiat, useLensWords, useMoney } from './money'
+import { type ShownIn, useShownIn } from './shownIn'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { walletKey } from './AgentMoneyWallet'
 import { cardKey } from './AgentCardPanel'
@@ -42,8 +43,8 @@ import { IdentityGate } from './IdentityChecks'
 //      briefing stays one line under it that opens its items (B41.6).
 //   2. Waiting for your yes: the agents' requests and the payments prepared for me, as Approvals lists them, each with
 //      Review (B57.15's sheet over Home, or a prepared payment's own card, B55.10). Not drawn when nothing waits.
-//   3. The total: every currency account and agent wallet the workspace holds, in US dollars first at the ECB's rates
-//      (the BFF's /api/fx), split into Fiat and Stablecoin for a Hybrid account; only the sides the account's kind has
+//   3. The total: every currency account and agent wallet the workspace holds, in the account's own currency unless
+//      Settings' "Show amounts in" says otherwise (B61.145, shownIn.ts), at the ECB's rates (the BFF's /api/fx), split into Fiat and Stablecoin for a Hybrid account; only the sides the account's kind has
 //      (SPEC 3.3). B61.14: the accounts' total alone; LXC, what the agents hold in it and its forecast are parked.
 //   4. The agents: each one's fiat and stablecoin balance and its month against its monthly budget, the plan's
 //      "3 of 3 on Free" (Lens's /v1/workspaces/{ws}/plan through GET /api/plan), and the cards.
@@ -91,29 +92,11 @@ export function planLine(p: WorkspacePlan): string {
   return p.agents < 0 ? `${p.agents_used} on ${plan}` : `${p.agents_used} of ${p.agents} on ${plan}`
 }
 
-// ── The money: every balance in its own currency, and its US dollar value at the ECB's rates ──────────────────────
+// ── The money: every balance in its own currency, and its value in the shown currency at the ECB's rates ──────────
 
 const FIAT_ORDER = ['USD', 'EUR', 'GBP'] as const
 const FIAT_WORD: Record<string, string> = { USD: 'US dollar', EUR: 'Euro', GBP: 'British pound' }
 const isFiat = (ccy: string) => (FIAT_ORDER as readonly string[]).includes(ccy)
-
-/** One currency's US dollars per unit, or null when it needs a rate that is not read. A stablecoin is valued at par. */
-function usdPer(ccy: string, fx: FXRates | undefined): number | null {
-  if (ccy === 'USD' || ccy === 'USDC' || ccy === 'USDT') return 1
-  if (fx === undefined) return null
-  if (ccy === 'EUR' || ccy === 'EURC') return fx.usd_per_eur
-  if (ccy === 'GBP') return fx.usd_per_eur / fx.gbp_per_eur
-  return null
-}
-
-/** Lens keeps USDC to six decimals and every other currency to two (formatMinor). */
-const perUnit = (ccy: string) => (ccy === 'USDC' ? 1e6 : 100)
-
-/** The amount in US cents, or null without the rate. */
-function usdCents(minor: number, ccy: string, fx: FXRates | undefined): number | null {
-  const rate = usdPer(ccy, fx)
-  return rate === null ? null : Math.round((minor / perUnit(ccy)) * rate * 100)
-}
 
 /** A coin's amount without its code, for the row that names it: 1500000 USDC → "1.50". */
 const coinFigure = (minor: number, ccy: string) => formatMinor(minor, ccy).replace(new RegExp(` ${ccy}$`), '')
@@ -136,11 +119,11 @@ export function holdings(accounts: CurrencyAccount[], wallets: { asset: string; 
   return [...by.entries()].map(([currency, minor]) => ({ currency, minor })).sort((a, b) => rank(a.currency) - rank(b.currency) || a.currency.localeCompare(b.currency))
 }
 
-function sumUsd(hs: Holding[], fx: FXRates | undefined): number | null {
+/** The holdings added up in the shown currency, or null without a rate one of them needs. */
+function sumIn(hs: Holding[], shown: ShownIn): number | null {
   let total = 0
   for (const h of hs) {
-    if (h.minor === 0) continue
-    const c = usdCents(h.minor, h.currency, fx)
+    const c = shown.minor(h.minor, h.currency)
     if (c === null) return null
     total += c
   }
@@ -480,7 +463,7 @@ function Actions({ shows }: { shows: Shows }) {
   )
 }
 
-function Side({ word, usd, rows, testid }: { word: string; usd: number | null; rows: React.ReactNode; testid: string }) {
+function Side({ word, sum, fiat, rows, testid }: { word: string; sum: number | null; fiat: Fiat; rows: React.ReactNode; testid: string }) {
   return (
     <div className="grid content-start" data-testid={testid}>
       {word ? (
@@ -489,7 +472,7 @@ function Side({ word, usd, rows, testid }: { word: string; usd: number | null; r
             <span aria-hidden="true" className={cn('h-2.5 w-2.5', testid === 'home-fiat' ? 'bg-ink' : 'bg-control')} />
             {word}
           </span>
-          {usd !== null ? <Money minor={usd} currency="USD" className="text-head" /> : null}
+          {sum !== null ? <Money minor={sum} currency={fiat} className="text-head" /> : null}
         </div>
       ) : null}
       {rows}
@@ -526,12 +509,11 @@ function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
   )
   const fiat = shows.bankTransfers ? all.filter((h) => isFiat(h.currency)) : []
   const coins = shows.onChain ? all.filter((h) => !isFiat(h.currency)) : []
-  const needsRates = [...fiat, ...coins].some((h) => h.minor !== 0 && usdPer(h.currency, undefined) === null)
-  const fx = useQuery({ queryKey: FX_KEY, queryFn: fetchFX, retry: false, staleTime: 60 * 60_000, enabled: needsRates })
-  const fiatUsd = sumUsd(fiat, fx.data)
-  const coinUsd = sumUsd(coins, fx.data)
-  const total = fiatUsd === null || coinUsd === null ? null : fiatUsd + coinUsd
-  const reading = accounts.isPending || wallets.some((w) => w.isPending) || (needsRates && fx.isPending)
+  const shown = useShownIn([...fiat, ...coins].filter((h) => h.minor !== 0).map((h) => h.currency))
+  const fiatSum = sumIn(fiat, shown)
+  const coinSum = sumIn(coins, shown)
+  const total = fiatSum === null || coinSum === null ? null : fiatSum + coinSum
+  const reading = accounts.isPending || wallets.some((w) => w.isPending) || shown.reading
   const companyUsd = open.find((a) => a.purpose === 'company' && a.currency === 'USD')
   const hybrid = shows.bankTransfers && shows.onChain
 
@@ -548,7 +530,7 @@ function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
             <p className="text-body text-ink-2">We couldn’t read today’s exchange rates, so your total is in each currency below.</p>
           ) : (
             <span data-testid="home-total">
-              <Money minor={total} currency="USD" size="card" />
+              <Money minor={total} currency={shown.fiat} size="card" />
             </span>
           )}
           {!reading && total === 0 ? (
@@ -562,17 +544,18 @@ function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
         <Failed what="We couldn’t read your balances. Nothing changed." retry={() => void accounts.refetch()} />
       ) : reading ? null : (
         <>
-          {hybrid && fiatUsd !== null && coinUsd !== null && fiatUsd + coinUsd > 0 ? (
-            <div className="flex h-2.5 gap-0.75" role="img" aria-label={`Fiat ${Math.round((fiatUsd / (fiatUsd + coinUsd)) * 100)}%, Stablecoin ${Math.round((coinUsd / (fiatUsd + coinUsd)) * 100)}%`}>
-              {fiatUsd > 0 ? <span className="h-full rounded-pill bg-ink" style={{ flexGrow: fiatUsd }} /> : null}
-              {coinUsd > 0 ? <span className="h-full rounded-pill bg-control" style={{ flexGrow: coinUsd }} /> : null}
+          {hybrid && fiatSum !== null && coinSum !== null && fiatSum + coinSum > 0 ? (
+            <div className="flex h-2.5 gap-0.75" role="img" aria-label={`Fiat ${Math.round((fiatSum / (fiatSum + coinSum)) * 100)}%, Stablecoin ${Math.round((coinSum / (fiatSum + coinSum)) * 100)}%`}>
+              {fiatSum > 0 ? <span className="h-full rounded-pill bg-ink" style={{ flexGrow: fiatSum }} /> : null}
+              {coinSum > 0 ? <span className="h-full rounded-pill bg-control" style={{ flexGrow: coinSum }} /> : null}
             </div>
           ) : null}
           <div className={cn('grid gap-5', hybrid && 'wide:grid-cols-2')}>
             {shows.bankTransfers ? (
               <Side
                 word={hybrid ? 'Fiat' : ''}
-                usd={fiatUsd}
+                sum={fiatSum}
+                fiat={shown.fiat}
                 testid="home-fiat"
                 rows={
                   fiat.map((h) => (
@@ -589,7 +572,8 @@ function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
             {shows.onChain ? (
               <Side
                 word={hybrid ? 'Stablecoin' : ''}
-                usd={coinUsd}
+                sum={coinSum}
+                fiat={shown.fiat}
                 testid="home-stablecoin"
                 rows={
                   <>

@@ -23,14 +23,17 @@ export const FIAT_KEY = 'talyvor.wallet.currency'
 
 const listeners = new Set<() => void>()
 
-function readFiat(): Fiat {
+/** B61.145 — "Show amounts in" as the owner chose it, or null while they have not (then the account's own currency leads). */
+function readFiatChoice(): Fiat | null {
   try {
     const v = window.localStorage.getItem(FIAT_KEY)
-    return v === 'GBP' || v === 'EUR' ? v : 'USD'
+    return v === 'USD' || v === 'GBP' || v === 'EUR' ? v : null
   } catch {
-    return 'USD'
+    return null
   }
 }
+
+const readFiat = (): Fiat => readFiatChoice() ?? 'USD'
 
 export function setFiat(next: Fiat): void {
   try {
@@ -50,6 +53,11 @@ export function useFiat(): Fiat {
   return useSyncExternalStore(subscribe, readFiat, () => 'USD' as const)
 }
 
+/** B61.145 — the owner's own choice only; shownIn.ts falls back to the account's own currency. */
+export function useFiatChoice(): Fiat | null {
+  return useSyncExternalStore(subscribe, readFiatChoice, () => null)
+}
+
 /** The ECB's euro reference rates, as the BFF serves them (apps/bff/fx.go). */
 export interface FXRates {
   rate_date: string
@@ -63,6 +71,30 @@ export async function fetchFX(): Promise<FXRates> {
   const res = await fetch('/api/fx', { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new ApiError(res.status, '/api/fx')
   return readable<FXRates>('/api/fx', await res.json(), { usd_per_eur: 'number', gbp_per_eur: 'number' })
+}
+
+/** A stablecoin is valued at par with the currency it follows. */
+const PAR: Record<string, string> = { USDC: 'USD', USDT: 'USD', EURC: 'EUR' }
+
+/** Lens keeps USDC to six decimals and every other currency to two (formatMinor). */
+const perUnit = (ccy: string) => (ccy === 'USDC' ? 1e6 : 100)
+
+/** B61.145 — what one unit of a currency is worth in a fiat currency at the ECB's rates, or null when it needs a rate that is not read. */
+export function rateIn(ccy: string, to: Fiat, fx: FXRates | undefined): number | null {
+  const from = PAR[ccy] ?? ccy
+  if (from === to) return 1
+  if (fx === undefined) return null
+  const perEur = (c: string) => (c === 'EUR' ? 1 : c === 'USD' ? fx.usd_per_eur : c === 'GBP' ? fx.gbp_per_eur : null)
+  const a = perEur(from)
+  const b = perEur(to)
+  return a === null || b === null ? null : b / a
+}
+
+/** An amount in its currency's minor units, as minor units of a fiat currency; null without the rate. Nothing is worth nothing anywhere. */
+export function minorIn(minor: number, ccy: string, to: Fiat, fx: FXRates | undefined): number | null {
+  if (minor === 0) return 0
+  const rate = rateIn(ccy, to, fx)
+  return rate === null ? null : Math.round((minor / perUnit(ccy)) * rate * 100)
 }
 
 /**

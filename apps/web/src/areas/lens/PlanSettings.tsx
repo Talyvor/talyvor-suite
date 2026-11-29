@@ -6,7 +6,7 @@ import { WorkspaceLabel, useWorkspaceLabels } from '../../labels/workspace'
 import { isSessionExpired } from '../../lib/productState'
 import { formatBPS, formatLimit, usePricing, type Fees, type LadderPlan, type PlanLadders } from '../marketing/pricingApi'
 import { PLAN_KEY, PlanChangeError, changeWorkspacePlan, readWorkspacePlan, useAccount, type WorkspacePlan } from './agentBankApi'
-import { useFiat } from './money'
+import { useShownIn } from './shownIn'
 
 // B61.59 — Settings, Plan (/billing; /plans opens it), one page: the account's plan by its name with its monthly price
 // in the account's own currency, what it includes, and the ladder of the account's own type with Change plan on the
@@ -31,7 +31,7 @@ const peopleOf = (n: number) => countOf(n, 'person', 'people')
 /** The currency the account's plan is priced in: a stablecoin account's is the one Lens names; otherwise the person's
  *  own, where Lens prices plans in it. */
 function usePlanCurrency(ladders: PlanLadders | undefined): string | undefined {
-  const fiat = useFiat()
+  const { fiat } = useShownIn([])
   const { account } = useAccount()
   if (!ladders) return undefined
   if (account?.money_kind === 'stablecoin') return ladders.stablecoin_priced_in
