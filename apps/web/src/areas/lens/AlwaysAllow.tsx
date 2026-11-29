@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { Button, Input, focusRing, inlineLink } from '@talyvor/ui'
-import { Button as PocketButton, Input as PocketInput, Select as PocketSelect } from '@talyvor/ui/pocket'
+import { Button as PocketButton, Input as PocketInput, Select as PocketSelect, pocketFocusRing } from '@talyvor/ui/pocket'
 
 import { type AgentApproval, type PayeeAllowance, agentBankApi, parseLXC, refusalText } from './agentBankApi'
 import { Lxc } from './money'
@@ -26,6 +26,9 @@ export function AllowedUpTo({ allow }: { allow: PayeeAllowance }) {
     </>
   )
 }
+
+// B57.237 — in Pocket the two text buttons are Pocket's ink link, as Pay's are.
+const pocketLink = `text-ink underline underline-offset-2 ${pocketFocusRing}`
 
 const select = `h-8 rounded-control border border-rule-strong bg-surface px-2 text-body text-ink transition-colors duration-200 hover:border-rule-strong ${focusRing}`
 
@@ -65,7 +68,7 @@ export function AlwaysAllow({
 
   if (!open) {
     return (
-      <button type="button" className={`self-start text-caption ${inlineLink}`} disabled={disabled} onClick={() => setOpen(true)}>
+      <button type="button" className={`self-start text-caption ${pocket ? pocketLink : inlineLink}`} disabled={disabled} onClick={() => setOpen(true)}>
         Approve and always allow this…
       </button>
     )
@@ -99,7 +102,13 @@ export function AlwaysAllow({
               <option value="day">a day</option>
               <option value="month">a month</option>
             </PocketSelect>
-            <PocketButton type="submit" variant="secondary" size="sm" disabled={allow === null || preview.isPending}>
+            <PocketButton
+              type="submit"
+              variant="secondary"
+              size="sm"
+              disabled={preview.isPending}
+              disabledReason={allow === null ? 'Add an amount first.' : undefined}
+            >
               {preview.isPending ? 'Checking…' : 'Preview'}
             </PocketButton>
           </>
@@ -145,7 +154,13 @@ export function AlwaysAllow({
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {pocket ? (
-          <PocketButton type="button" variant="secondary" size="sm" disabled={disabled || !previewed} onClick={() => allow && onApprove(allow)}>
+          <PocketButton
+            type="button"
+            size="sm"
+            disabled={disabled}
+            disabledReason={previewed ? undefined : 'Preview it first.'}
+            onClick={() => allow && onApprove(allow)}
+          >
             {signed ? 'Approve and always allow with Face ID' : 'Approve and always allow'}
           </PocketButton>
         ) : (
@@ -153,7 +168,7 @@ export function AlwaysAllow({
             {signed ? 'Approve and always allow with Face ID' : 'Approve and always allow'}
           </Button>
         )}
-        <button type="button" className={`text-caption ${inlineLink}`} onClick={() => setOpen(false)}>
+        <button type="button" className={`text-caption ${pocket ? pocketLink : inlineLink}`} onClick={() => setOpen(false)}>
           Not now
         </button>
       </div>

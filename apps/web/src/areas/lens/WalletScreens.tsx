@@ -454,81 +454,98 @@ function ApprovalsPage() {
                       const agent = agentOf(a.agent_id)
                       const name = nameOf(a.agent_id)
                       const what = whatOf(a)
+                      const slid = swiping?.id === a.id ? swiping.dx : 0
                       return (
-                        <div
-                          key={a.id}
-                          tabIndex={0}
-                          data-approval={a.id}
-                          // A request waiting for the person is their move: the face's tangerine dot has its reason.
-                          data-tangerine="your-move"
-                          id={`approval-${a.id}`}
-                          className={cn(
-                            'touch-pan-y rounded-control border-t border-line first:border-t-0',
-                            swiping?.id === a.id ? '' : 'transition-transform duration-200',
-                            pocketFocusRing,
-                          )}
-                          style={swiping?.id === a.id ? { transform: `translateX(${swiping.dx}px)` } : undefined}
-                          // B61.153 (B41.33) — a swipe right approves, signed as a approves, and never declines by accident; not from
-                          // inside the always-allow form.
-                          onTouchStart={(e) => {
-                            if (!decides || (e.target as HTMLElement).closest('form')) return
-                            swipeFrom.current = { id: a.id, x: e.touches[0].clientX, y: e.touches[0].clientY }
-                          }}
-                          onTouchMove={(e) => {
-                            const from = swipeFrom.current
-                            const dx = e.touches[0].clientX - (from?.x ?? 0)
-                            if (from && dx > 0 && dx > Math.abs(e.touches[0].clientY - from.y)) setSwiping({ id: a.id, dx: Math.min(dx, SWIPE_PX * 1.5) })
-                          }}
-                          onTouchEnd={(e) => {
-                            const from = swipeFrom.current
-                            swipeFrom.current = null
-                            setSwiping(null)
-                            const dx = e.changedTouches[0].clientX - (from?.x ?? 0)
-                            if (from?.id === a.id && decides && !busy && dx >= SWIPE_PX && dx > Math.abs(e.changedTouches[0].clientY - from.y)) approve.mutate({ a })
-                          }}
-                        >
-                          <div className="flex items-center gap-3">
-                            {pickable ? (
-                              <input
-                                type="checkbox"
-                                className={`h-4 w-4 shrink-0 accent-ink transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${pocketFocusRing}`}
-                                checked={picked.has(a.id)}
-                                onChange={() => toggle(a.id)}
-                                aria-label={`Select ${name}’s ${lower(what)}`}
-                              />
-                            ) : null}
-                            <Row
-                              wrap
-                              className="min-w-0 flex-1"
-                              leading={<AgentFace a={a} agent={agent} name={name} waiting />}
-                              title={<Asks a={a} agent={agent} name={name} />}
-                              line={
-                                // Sandbox or live, as the prepared rows and the sheet say it (B56.11).
-                                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                  <WorkspaceLabel capability={approvalCapability(a, (id) => !!agentOf(id))} />
-                                  <span>
-                                    {[what, whereOf(a, name, what), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
-                                      .filter(Boolean)
-                                      .join(' · ')}
-                                  </span>
-                                  {/* B62.3 — the agent's task, in its own words. */}
-                                  <TaskSays inline task={a.task} className="basis-full text-ink-2" />
-                                </span>
-                              }
-                              amount={amountOf(a)}
-                              action={
-                                <PocketButton asChild variant="secondary" size="sm" data-tangerine="your-move">
-                                  <Link to={approvalSheetTo(location, a.id)}>Review</Link>
-                                </PocketButton>
-                              }
-                            />
-                          </div>
-                          {/* B61.153 (B41.4) — approve it and save a rule for its payee, previewed in Lens's simulator first. */}
-                          {decides ? (
-                            <div className="pb-3">
-                              <AlwaysAllow pocket a={a} agentName={name} signed={keys.signed} disabled={busy} onApprove={(allow) => approve.mutate({ a, allow })} />
+                        // B57.237 — while a row is swiped, what the swipe does shows behind it: Approve, with its tick once far enough.
+                        <div key={a.id} className="relative overflow-hidden border-t border-line first:border-t-0">
+                          {slid > 0 ? (
+                            <div
+                              aria-hidden="true"
+                              data-testid="swipe-approve"
+                              data-ready={slid >= SWIPE_PX ? '' : undefined}
+                              className={cn(
+                                'pk-done absolute inset-0 flex items-center gap-2 rounded-control pl-4 text-body font-medium',
+                                slid >= SWIPE_PX ? 'opacity-100' : 'opacity-60',
+                              )}
+                            >
+                              {slid >= SWIPE_PX ? <Icon name="check" /> : null}
+                              Approve
                             </div>
                           ) : null}
+                          <div
+                            tabIndex={0}
+                            data-approval={a.id}
+                            // A request waiting for the person is their move: the face's tangerine dot has its reason.
+                            data-tangerine="your-move"
+                            id={`approval-${a.id}`}
+                            className={cn(
+                              'relative touch-pan-y rounded-control bg-page',
+                              swiping?.id === a.id ? '' : 'transition-transform duration-200',
+                              pocketFocusRing,
+                            )}
+                            style={swiping?.id === a.id ? { transform: `translateX(${swiping.dx}px)` } : undefined}
+                            // B61.153 (B41.33) — a swipe right approves, signed as a approves, and never declines by accident; not from
+                            // inside the always-allow form.
+                            onTouchStart={(e) => {
+                              if (!decides || (e.target as HTMLElement).closest('form')) return
+                              swipeFrom.current = { id: a.id, x: e.touches[0].clientX, y: e.touches[0].clientY }
+                            }}
+                            onTouchMove={(e) => {
+                              const from = swipeFrom.current
+                              const dx = e.touches[0].clientX - (from?.x ?? 0)
+                              if (from && dx > 0 && dx > Math.abs(e.touches[0].clientY - from.y)) setSwiping({ id: a.id, dx: Math.min(dx, SWIPE_PX * 1.5) })
+                            }}
+                            onTouchEnd={(e) => {
+                              const from = swipeFrom.current
+                              swipeFrom.current = null
+                              setSwiping(null)
+                              const dx = e.changedTouches[0].clientX - (from?.x ?? 0)
+                              if (from?.id === a.id && decides && !busy && dx >= SWIPE_PX && dx > Math.abs(e.changedTouches[0].clientY - from.y)) approve.mutate({ a })
+                            }}
+                          >
+                            <div className="flex items-center gap-3">
+                              {pickable ? (
+                                <input
+                                  type="checkbox"
+                                  className={`h-4 w-4 shrink-0 accent-ink transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${pocketFocusRing}`}
+                                  checked={picked.has(a.id)}
+                                  onChange={() => toggle(a.id)}
+                                  aria-label={`Select ${name}’s ${lower(what)}`}
+                                />
+                              ) : null}
+                              <Row
+                                wrap
+                                className="min-w-0 flex-1"
+                                leading={<AgentFace a={a} agent={agent} name={name} waiting />}
+                                title={<Asks a={a} agent={agent} name={name} />}
+                                line={
+                                  // Sandbox or live, as the prepared rows and the sheet say it (B56.11).
+                                  <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <WorkspaceLabel capability={approvalCapability(a, (id) => !!agentOf(id))} />
+                                    <span>
+                                      {[what, whereOf(a, name, what), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </span>
+                                    {/* B62.3 — the agent's task, in its own words. */}
+                                    <TaskSays inline task={a.task} className="basis-full text-ink-2" />
+                                  </span>
+                                }
+                                amount={amountOf(a)}
+                                action={
+                                  <PocketButton asChild variant="secondary" size="sm" data-tangerine="your-move">
+                                    <Link to={approvalSheetTo(location, a.id)}>Review</Link>
+                                  </PocketButton>
+                                }
+                              />
+                            </div>
+                            {/* B61.153 (B41.4) — approve it and save a rule for its payee, previewed in Lens's simulator first. */}
+                            {decides ? (
+                              <div className="pb-3">
+                                <AlwaysAllow pocket a={a} agentName={name} signed={keys.signed} disabled={busy} onApprove={(allow) => approve.mutate({ a, allow })} />
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
                       )
                     })}
