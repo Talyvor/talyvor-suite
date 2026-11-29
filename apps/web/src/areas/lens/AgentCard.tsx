@@ -52,11 +52,14 @@ export function AgentCard({ agent, book }: { agent: Agent; book: AgentBook }) {
 
   return (
     <Card data-design="pocket" data-tangerine="your-move" className="grid content-start gap-2.5 py-4" data-testid={`agent-card-${agent.id}`}>
-      <div className="flex h-11.5 items-center justify-between">
+      <div className="flex h-11.5 items-center justify-between gap-2" data-testid={`agent-card-top-${agent.id}`}>
         <Link to={`/agents/${agent.id}`} aria-label={`Open ${agent.name}`} className={`block rounded-pill leading-none ${pocketFocusRing}`}>
           <AgentFace agent={agent} size={46} waiting={waiting} />
         </Link>
         <span className="flex items-center gap-1.5">
+          {/* B28.75, B57.242 — an agent Sandbox agent made holds Sandbox money only (Lens B28.345 marks it); its label sits
+              in the top row, as Pocket's card tile draws Sandbox opposite the face. */}
+          {agent.sandbox ? <StatusLabel legend="sandbox" className="mr-1" /> : null}
           <span className="text-caption text-ink-3">{running ? 'Running' : 'Paused'}</span>
           <Switch
             checked={running}
@@ -70,8 +73,6 @@ export function AgentCard({ agent, book }: { agent: Agent; book: AgentBook }) {
         <Link to={`/agents/${agent.id}`} className={`font-display text-body font-semibold text-ink ${pocketFocusRing}`}>
           {agent.name}
         </Link>
-        {/* B28.75 — an agent Sandbox agent made holds Sandbox money only (Lens B28.345 marks it). */}
-        {agent.sandbox ? <StatusLabel legend="sandbox" className="ml-2 align-middle" /> : null}
       </div>
       <div className="grid gap-1.5">
         {pct !== null ? <Bar value={pct / 100} label={`${pct}% of budget used`} /> : null}
