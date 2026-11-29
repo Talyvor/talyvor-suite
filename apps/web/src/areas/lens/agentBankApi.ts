@@ -52,6 +52,8 @@ export interface Agent {
   ended_at?: string | null
   /** B28.35 — what could not move back at its end date, for its owner to move. */
   end_left?: AgentEndLeft[] | null
+  /** B28.75 — made by Sandbox agent (Lens B28.345): it holds Sandbox money only, and its card says so. */
+  sandbox?: boolean
 }
 
 /** Lens economy.AgentEndLeft (B28.311): one balance an ended agent still holds because the sweep could not move it. */
@@ -1926,6 +1928,10 @@ export const agentBankApi = {
   // accountID, in its currency, now, once under its key.
   agentFunding: (accountID: string, direction: 'to_agent' | 'to_company', amount_minor: number, key: string) =>
     send<AgentFundingMove>('POST', `/api/money/accounts/${e(accountID)}/funding`, { direction, amount_minor }, { 'Idempotency-Key': key }),
+  // B28.75 — Sandbox agent (BFF B28.75, Lens B28.345): one agent marked sandbox, owned by the person signed in, holding
+  // amount_minor of Sandbox money in its account in currency, once under its key.
+  sandboxAgent: (currency: string, amount_minor: number, key: string) =>
+    send<{ agent: Agent; account: CurrencyAccount }>('POST', '/api/money/sandbox-agent', { currency, amount_minor }, { 'Idempotency-Key': key }),
   walletWithdrawChallenge: (accountID: string, body: WithdrawalRequest, key: string) =>
     send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/money/accounts/${e(accountID)}/withdraw/challenge`, body, { 'Idempotency-Key': key }),
   walletWithdraw: (accountID: string, body: WithdrawalRequest, key: string, assertion?: PasskeyAssertion) =>

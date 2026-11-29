@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Dialog, EmptyState, Field, Icon, Input, Money, Pick, PickRow, RoomBadge, pocketFocusRing, burst } from '@talyvor/ui/pocket'
+import { Button, Card, Dialog, EmptyState, Field, Icon, Input, Money, Pick, PickRow, RoomBadge, Select, pocketFocusRing, burst } from '@talyvor/ui/pocket'
 import { cn, inlineLink, playSound } from '@talyvor/ui'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { IfArea } from '../../lib/workspaceAreas'
@@ -16,8 +16,11 @@ import { LimitAlertsCard } from './LimitAlertsCard'
 import { AGENT_KINDS, EVERY_PAYMENT_ASKS_MINOR, type AgentKindChoice, type SuggestedRules } from './agentKinds'
 import { CURRENCY_WORDS, parseRuleAmount, useAccountCurrency } from './rulesCurrency'
 import { PAYEES_KEY } from './Pay'
+import { MONEY_ACCOUNTS_KEY } from './Invoices'
+import { amountMinor } from './Wallets'
+import { LABEL_LINES } from '../../labels/StatusLabel'
 import { MERCHANT_CATEGORIES, merchantCategoriesText } from './merchantCategories'
-import { type Agent, type AgentRulesSave, type WalletKind, type WorkspacePlan, AgentBankError, PLAN_KEY, agentBankApi, readWorkspacePlan, refusalText, useAccount } from './agentBankApi'
+import { type Agent, type AgentRulesSave, type WalletKind, type WorkspacePlan, AgentBankError, FIATS, PLAN_KEY, agentBankApi, newMoveKey, readWorkspacePlan, refusalText, useAccount } from './agentBankApi'
 
 // Agents.tsx — B57.19: /agents as Pocket's w-agents. The workspace's total, split between its agents and what is free to
 // fund them; Statements and New agent; one AgentCard (B57.16) per agent, each opening its own page; and a room's wallet,
@@ -31,6 +34,8 @@ import { type Agent, type AgentRulesSave, type WalletKind, type WorkspacePlan, A
 // B57.172 — the two ways in Pocket: every start a row button (the launch pack's: cloud, 16 round, a picture, two lines
 // and a chevron), one under another at every width; the start picked heads the form in the same cloud row, and the
 // form's Cancel and Create agent stay at the dialog's foot while the rules above them scroll.
+// B28.75 — Sandbox agent: one agent of the person's own, marked Sandbox, holding the amount they type of Sandbox money in
+// GBP, EUR or USD (Lens B28.345), made once under one key; then its page. The live balance never moves.
 
 /** "Research", "Research and Sales", "Research, Sales and Ops". */
 function namesLine(names: string[]): string {
@@ -483,6 +488,79 @@ export function NewAgent({ open, onClose, names }: { open: boolean; onClose: () 
   )
 }
 
+/** B28.75 — Sandbox agent: the currency and the amount, then one click. Lens makes it once under the dialog's key. */
+export function SandboxAgent({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const fieldId = useId()
+  const [currency, setCurrency] = useState(FIATS[0])
+  const [amount, setAmount] = useState('')
+  const [key, setKey] = useState(newMoveKey)
+  const minor = amountMinor(amount, currency)
+  const make = useMutation({
+    mutationFn: () => agentBankApi.sandboxAgent(currency, minor ?? 0, key),
+    onSuccess: (made) => {
+      void qc.invalidateQueries({ queryKey: BOOK_KEY })
+      void qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY })
+      setKey(newMoveKey())
+      setAmount('')
+      onClose()
+      navigate(`/agents/${encodeURIComponent(made.agent.id)}`)
+    },
+    onError: () => playSound('refused'),
+  })
+  const close = () => {
+    make.reset()
+    onClose()
+  }
+  // Another currency or amount is another sandbox agent: Lens refuses the same key with either changed.
+  const change = (set: () => void) => {
+    set()
+    setKey(newMoveKey())
+    make.reset()
+  }
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title="Sandbox agent"
+      actions={
+        <>
+          <Button type="button" variant="secondary" disabled={make.isPending} onClick={close}>
+            Cancel
+          </Button>
+          <Button type="button" disabled={minor === null || make.isPending} onClick={() => make.mutate()} data-testid="sandbox-agent-make">
+            {make.isPending ? 'Making…' : 'Make sandbox agent'}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3" data-testid="sandbox-agent">
+        <p className="text-body text-ink-2">An agent of your own, marked Sandbox. {LABEL_LINES.sandbox}</p>
+        <div className="grid gap-3 wide:grid-cols-2">
+          <Field label="Currency">
+            <Select id={`${fieldId}-currency`} aria-label="Currency" value={currency} onChange={(e) => change(() => setCurrency(e.target.value))}>
+              {FIATS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Amount">
+            <Input aria-label="Amount" inputMode="decimal" unit={currency} value={amount} onChange={(e) => change(() => setAmount(e.target.value))} />
+          </Field>
+        </div>
+        {make.isError ? (
+          <p role="alert" className="text-body text-danger">
+            {refusalText(make.error)}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  )
+}
+
 /** A room's wallet: Lens keeps it as an agent account, but it is the room's, and takes none of the plan's places. */
 function RoomWallet({ wallet, plan }: { wallet: Agent; plan: WorkspacePlan | undefined }) {
   const rules = useQuery({ queryKey: rulesKey(wallet.id), queryFn: () => agentBankApi.rules(wallet.id) })
@@ -522,6 +600,8 @@ function AgentsList() {
   const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
   const plan = useQuery({ queryKey: PLAN_KEY, queryFn: readWorkspacePlan, staleTime: 60_000, retry: false })
   const [creating, setCreating] = useState(false)
+  const [sandbox, setSandbox] = useState(false)
+  const { shows } = useAccount()
   const all = book.data?.agents ?? []
   const agents = all.filter((a) => !a.archived_at && a.kind !== 'room')
   const rooms = all.filter((a) => !a.archived_at && a.kind === 'room')
@@ -540,6 +620,11 @@ function AgentsList() {
               Statements
             </Link>
           </Button>
+          {shows?.bankTransfers ? (
+            <Button variant="secondary" onClick={() => setSandbox(true)}>
+              Sandbox agent
+            </Button>
+          ) : null}
           <Button icon={<Icon name="plus" size={18} />} onClick={() => setCreating(true)}>
             New agent
           </Button>
@@ -599,6 +684,7 @@ function AgentsList() {
       ) : null}
 
       <NewAgent open={creating} onClose={() => setCreating(false)} names={agents.map((a) => a.name)} />
+      <SandboxAgent open={sandbox} onClose={() => setSandbox(false)} />
     </div>
   )
 }

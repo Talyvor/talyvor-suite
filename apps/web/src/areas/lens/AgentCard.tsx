@@ -8,6 +8,7 @@ import { APPROVALS_KEY, BOOK_KEY, FORECAST_KEY, OnThePhone, rulesKey, useKeys } 
 import { cardKey } from './AgentCardPanel'
 import { AgentFace } from './AgentFace'
 import { RunsOut } from './RunsOut'
+import { StatusLabel } from '../../labels/StatusLabel'
 import { type Agent, type AgentBook, agentBankApi } from './agentBankApi'
 import { resumeAgent, resumeEveryAgent } from './passkeys'
 
@@ -69,6 +70,8 @@ export function AgentCard({ agent, book }: { agent: Agent; book: AgentBook }) {
         <Link to={`/agents/${agent.id}`} className={`font-display text-body font-semibold text-ink ${pocketFocusRing}`}>
           {agent.name}
         </Link>
+        {/* B28.75 — an agent Sandbox agent made holds Sandbox money only (Lens B28.345 marks it). */}
+        {agent.sandbox ? <StatusLabel legend="sandbox" className="ml-2 align-middle" /> : null}
       </div>
       <div className="grid gap-1.5">
         {pct !== null ? <Bar value={pct / 100} label={`${pct}% of budget used`} /> : null}
