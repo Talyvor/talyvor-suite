@@ -88,8 +88,11 @@ describe('Settings, Profile', () => {
   it('B61.152: says you can’t be found yet while your identity check hasn’t passed, and not once it has', async () => {
     level = 'L1'
     let page = await openProfile()
-    expect((await within(page).findByTestId('profile-not-found-yet')).textContent).toBe('People can’t find you yet: your identity check hasn’t passed. Confirm who you are')
-    expect(within(page).getByRole('link', { name: 'Confirm who you are' }).getAttribute('href')).toBe('/settings/verification')
+    // B57.240 — in Pocket: one row, the whole row its link to Verification, its line the reason.
+    const row = await within(page).findByTestId('profile-not-found-yet')
+    expect(row.tagName).toBe('A')
+    expect(row.getAttribute('href')).toBe('/settings/verification')
+    expect(row.textContent).toBe('Confirm who you arePeople can’t find you yet: your identity check hasn’t passed.')
     cleanup()
     queryClient.clear()
     level = 'L2'

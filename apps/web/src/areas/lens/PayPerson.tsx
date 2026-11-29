@@ -141,6 +141,30 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
   }
   // Lens's words for nobody found, as it said them; the same words if it said none.
   const nobody = find.error instanceof AgentBankError && find.error.status === 404 ? find.error.sentence || NOBODY_FOUND : null
+  // B57.240 — in Pocket: the field's one line under the pill, as a field's hint is drawn (Profile's name), and the field
+  // is described by it: the country code it asks for, the one it added, or, before a search, who can be found.
+  const lineId = useId()
+  let fieldLine: React.ReactNode = null
+  if (askCode) {
+    fieldLine = (
+      <p id={lineId} role="alert" className="-mt-1.5 flex items-start gap-1.5 text-caption text-ink" data-testid="pay-a-person-code">
+        <Icon name="x" size={14} />
+        <span>{FIND_WORDS.addCode}</span>
+      </p>
+    )
+  } else if (completed) {
+    fieldLine = (
+      <p id={lineId} className="-mt-1.5 text-caption text-ink-3" data-testid="pay-a-person-completed">
+        {FIND_WORDS.withCode(completed)}
+      </p>
+    )
+  } else if (found === null && !find.isError) {
+    fieldLine = (
+      <p id={lineId} className="-mt-1.5 text-caption text-ink-3" data-testid="pay-a-person-switched-on">
+        {FIND_WORDS.switchedOn}
+      </p>
+    )
+  }
   return (
     <Card tone="white" data-testid="pay-a-person">
       <form
@@ -158,6 +182,8 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
           </span>
           <Input
             aria-label={FIND_WORDS.field}
+            aria-describedby={fieldLine ? lineId : undefined}
+            aria-invalid={askCode || undefined}
             placeholder={FIND_WORDS.field}
             className="rounded-pill pl-10 font-sans font-semibold"
             autoComplete="off"
@@ -171,6 +197,7 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
             }}
           />
         </span>
+        {fieldLine}
         {found === null ? (
           <div>
             <Button type="submit" variant="primary" disabled={find.isPending} disabledReason={typed.trim() === '' ? FIND_WORDS.first : undefined}>
@@ -194,22 +221,6 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
             <Chevron />
           </button>
         )}
-        {completed ? (
-          <p className="text-body text-ink-3" data-testid="pay-a-person-completed">
-            {FIND_WORDS.withCode(completed)}
-          </p>
-        ) : null}
-        {askCode ? (
-          <p role="alert" className="flex items-start gap-1.5 text-body text-ink" data-testid="pay-a-person-code">
-            <Icon name="x" size={16} />
-            <span>{FIND_WORDS.addCode}</span>
-          </p>
-        ) : null}
-        {found === null && !find.isError && !askCode ? (
-          <p className="text-body text-ink-3" data-testid="pay-a-person-switched-on">
-            {FIND_WORDS.switchedOn}
-          </p>
-        ) : null}
         {find.isError ? (
           <p role="alert" className="flex items-start gap-1.5 text-body text-ink" data-testid="pay-a-person-nobody">
             <Icon name="x" size={16} />
