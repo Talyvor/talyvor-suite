@@ -44,8 +44,11 @@ export const onApprovals: ApproveLimit = async (ctx, _agentID, id, asker, unsign
       return `Approvals does not list the agent's limit request in words; its row reads "${words.slice(0, 200)}"`
     }
     await row.getByRole('button', { name: 'Review' }).click()
-    const approve = row.getByRole('button', { name: 'Approve' })
-    if (!(await approve.isVisible().catch(() => false))) return `Review on Approvals shows no Approve for the limit request; its row reads "${(await row.innerText().catch(() => '')).slice(0, 200)}"`
+    // B57.236 — Review opens the request in Pocket's approval sheet, and Approve is there, signed with the passkey.
+    const sheet = page.getByRole('dialog', { name: `${asker} asks for a daily limit` })
+    const approve = sheet.getByRole('button', { name: 'Approve with your passkey' })
+    await approve.waitFor({ timeout: 10_000 }).catch(() => undefined)
+    if (!(await approve.isVisible().catch(() => false))) return `Review on Approvals shows no Approve for the limit request; its sheet reads "${(await sheet.innerText().catch(() => '')).slice(0, 200)}"`
     await approve.click()
     await page.getByText(/^Approved\. .* daily limit is now /).waitFor({ timeout: 30_000 }).catch(() => undefined)
     ctx.evidence.push({ note: `Approvals after Approve: ${(await page.locator('main').innerText().catch(() => '')).trim().slice(0, 300)}` })
