@@ -947,6 +947,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/rules/rollback", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensAgentRulesRollbackBody",
   },
+  // B28.44 — a person approves an agent's request for a higher daily limit (Lens B28.319), signed as any raise is.
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/rules/proposals/{proposalID}/approve",
+    file: "apps/bff/limit_requests.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleLimitRequestAction(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/agent_accounts_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/rules/proposals/{proposalID}/approve", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensRulesProposalApproveBody",
+  },
   // B28.32 — raise one of an agent's limits until a time.
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/rules/boosts",
