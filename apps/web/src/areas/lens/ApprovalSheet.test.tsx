@@ -196,6 +196,13 @@ describe('the approval sheet', () => {
     expect(sheet.querySelector('dl')).not.toHaveTextContent('It asks you above')
   })
 
+  it('says a payment held for its payee’s country or currency asks for that, and names no approval amount (B41.10)', async () => {
+    mockBff({ approvals: [acme({ payee_country_asked: true, rule: 'payee_country', asks_above_ulxc: null })] })
+    const sheet = await openSheet('/?approval=apr_A')
+    expect(sheet.querySelector('dl')).toHaveTextContent('Why it’s askingIts payee’s country')
+    expect(sheet.querySelector('dl')).not.toHaveTextContent('It asks you above')
+  })
+
   it('refuses the same person’s second approval over the line in words', async () => {
     mockBff({ approvals: [acme({ over_second_approver_line: true, waiting_for_second_approver: true })] })
     const sheet = await openSheet('/?approval=apr_A')

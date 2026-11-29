@@ -344,6 +344,10 @@ func agentRulesFields(w http.ResponseWriter, raw []byte) ([]byte, bool) {
 		// approval. Absent keeps what Lens holds; "" and "" clears them.
 		QuietFrom  *string `json:"quiet_from,omitempty"`
 		QuietUntil *string `json:"quiet_until,omitempty"`
+		// B41.10 — country and currency rules (Lens B41.110): the payee's country (ISO code, "EU" or "*") or its account's
+		// currency to allow, ask or block. Absent (null) keeps what Lens holds; {} clears one.
+		PayeeCountries  map[string]string `json:"payee_countries"`
+		PayeeCurrencies map[string]string `json:"payee_currencies"`
 		// B19.6 — Lens replaces every other rule on a save, so this is carried back as it was read.
 		PauseOnUnusualSpend bool `json:"pause_on_unusual_spend"`
 		// B59.19 — "Can use Instant transfer" (Lens B59.15), off by default. Absent (null) keeps what Lens holds, so a
@@ -367,7 +371,7 @@ func agentRulesFields(w http.ResponseWriter, raw []byte) ([]byte, bool) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return nil, false
 	}
-	// UPSTREAM-BINDS-ONLY lensAgentRulesBody: allowed_currencies, allowed_licences, fx_daily_limit_minor, fx_daily_limit_ulxc, max_commitment_ulxc, may_subscribe, payee_countries, payee_currencies, payee_daily_limits_minor, payee_monthly_limits_minor
+	// UPSTREAM-BINDS-ONLY lensAgentRulesBody: allowed_currencies, allowed_licences, fx_daily_limit_minor, fx_daily_limit_ulxc, max_commitment_ulxc, may_subscribe, payee_daily_limits_minor, payee_monthly_limits_minor
 	body, _ := json.Marshal(in)
 	return body, true
 }
