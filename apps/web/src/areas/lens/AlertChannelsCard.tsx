@@ -5,7 +5,7 @@ import { KIND_NAME, URL_HINT, useAlertChannels } from './AlertChannels'
 import { type AlertChannel, type AlertDelivery, refusalText } from './agentBankApi'
 
 // AlertChannelsCard.tsx — B57.115: Where alerts go on /agents, below Limit alerts, in Pocket's components as B57.90 draws
-// Limit alerts. The same card as AlertChannels.tsx (B28.66, Lens B28.338), which the agent's own page still draws: each
+// Limit alerts. The same card AlertChannels.tsx (B28.66, Lens B28.338) drew on the old agent view, gone at B61.143: each
 // channel with Remove, the picker and Add channel, a webhook's signing secret shown once, and Sent alerts with each
 // delivery's Queued, Sent or Failed and Lens's reason. Email needs an email integration, so it is not offered.
 
