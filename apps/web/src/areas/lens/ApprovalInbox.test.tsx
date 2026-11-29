@@ -172,6 +172,25 @@ describe('the approvals inbox on Approvals (B41.33, B61.153)', () => {
     await waitFor(() => expect(bff.decisions).toEqual([{ id: 'apr_3', decision: 'approve' }]))
     expect(bff.challenges).toEqual([])
   })
+
+  // B57.237 — what a swipe does shows behind the row while it slides: Approve, with its tick once far enough to approve.
+  it('shows Approve behind a row while it is swiped, ready once far enough, and nothing after', async () => {
+    const bff = mockBff()
+    const list = await inbox()
+    const row = list.getByText(/Bolt Cloud/).closest<HTMLElement>('[data-approval]')!
+    const behind = () => row.parentElement!.querySelector<HTMLElement>('[data-testid="swipe-approve"]')
+    expect(behind()).toBeNull()
+    fireEvent.touchStart(row, { touches: [{ clientX: 20, clientY: 10 }] })
+    fireEvent.touchMove(row, { touches: [{ clientX: 60, clientY: 10 }] })
+    expect(behind()).toHaveTextContent('Approve')
+    expect(behind()).not.toHaveAttribute('data-ready')
+    fireEvent.touchMove(row, { touches: [{ clientX: 140, clientY: 10 }] })
+    expect(behind()).toHaveAttribute('data-ready')
+    expect(behind()!.querySelector('svg')).not.toBeNull()
+    fireEvent.touchEnd(row, { changedTouches: [{ clientX: 40, clientY: 10 }] })
+    expect(behind()).toBeNull()
+    expect(bff.decisions).toEqual([])
+  })
 })
 
 describe('an agent’s mandate request waiting on Approvals (B55.40)', () => {

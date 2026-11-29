@@ -74,8 +74,10 @@ describe('Approve and always allow this (B41.4)', () => {
 
     fireEvent.click(list.getByRole('button', { name: 'Approve and always allow this…' }))
     fireEvent.change(list.getByLabelText('Always allow Researcher to pay Acme Hosting up to, in LXC'), { target: { value: '50' } })
-    const approve = list.getByRole('button', { name: 'Approve and always allow' })
-    expect(approve).toBeDisabled()
+    const approve = () => list.getByRole('button', { name: 'Approve and always allow' })
+    // B57.237 — disabled until previewed, and it says so.
+    expect(approve()).toBeDisabled()
+    expect(approve()).toHaveAccessibleDescription('Preview it first.')
     fireEvent.click(list.getByRole('button', { name: 'Preview' }))
     expect(await list.findByTestId('always-allow-preview')).toHaveTextContent('With this rule, Researcher could pay Acme Hosting $0.30 like this without asking you.')
     expect(sent.find((s) => s.url.endsWith('/rules/simulate'))?.body).toEqual({
@@ -86,7 +88,7 @@ describe('Approve and always allow this (B41.4)', () => {
     const approvals = () => sent.filter((s) => s.url === '/api/agents/approvals/apr_1/approve')
     expect(approvals()).toEqual([])
 
-    fireEvent.click(approve)
+    fireEvent.click(approve())
     expect(await screen.findByText(/From now on Researcher pays Acme Hosting up to/)).toHaveTextContent('From now on Researcher pays Acme Hosting up to $5.00 a month without asking you.')
     expect(approvals().map((s) => s.body)).toEqual([{ always_allow: { amount_ulxc: 50 * M, per: 'month' } }])
   })
