@@ -49,7 +49,7 @@ export function termsName(name: string, kind: MoneyKind | undefined): string {
   return name
 }
 
-const termsStep = (t: Pick<WorkspaceTerms, 'capability' | 'name'>, kind: MoneyKind | undefined): MoneyStep => ({
+export const termsStep = (t: Pick<WorkspaceTerms, 'capability' | 'name'>, kind: MoneyKind | undefined): MoneyStep => ({
   key: `terms-${t.capability}`,
   text: `Accept the terms for ${termsName(t.name, kind)}`,
   to: `/settings/terms?capability=${encodeURIComponent(t.capability)}`,

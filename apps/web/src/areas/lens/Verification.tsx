@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, Chip, Crumb, type ChipTone } from '@talyvor/ui/pocket'
 import { formatWhen } from './format'
 import { CAPABILITIES_KEY, readFailure } from './WalletMoney'
-import { type VerificationCheck, agentBankApi } from './agentBankApi'
+import { agentBankApi } from './agentBankApi'
 import { IDENTITY_WORDS, SIGNUP_STEPS } from '../auth/signupWords'
-import { IdentityChecks, LEVELS, failedText, rank, useVerification } from './IdentityChecks'
+import { IdentityChecks, LEVELS, checkStatus, failedText, rank, useVerification } from './IdentityChecks'
+import { useFinding } from './FindMe'
 
 // Verification.tsx — B30.116: the owner's verification (Lens B30.4). B61.20 redraws it with sign-up's step 4, the same
 // parts and words (IdentityChecks): the checks for the account and the fields the next one needs, then every check on
@@ -24,14 +25,6 @@ const MEANING: Record<string, string> = {
 }
 
 const SUBJECT: Record<string, string> = { contact: IDENTITY_WORDS.contact, person: IDENTITY_WORDS.person, company: IDENTITY_WORDS.company }
-
-/** A check's status in words: a pass in Sandbox says so. */
-function statusOf(c: VerificationCheck): { text: string; tone: ChipTone } {
-  if (c.status === 'completed') return { text: c.test ? IDENTITY_WORDS.passedSandbox : IDENTITY_WORDS.passed, tone: 'good' }
-  if (c.status === 'pending') return { text: IDENTITY_WORDS.waiting, tone: 'wait' }
-  if (c.status === 'returned') return { text: 'Withdrawn', tone: 'bad' }
-  return { text: IDENTITY_WORDS.notPassed, tone: 'bad' }
-}
 
 /** A card's title, as Pocket draws it (pocket.css .h3). */
 function Title({ children }: { children: React.ReactNode }) {
@@ -68,6 +61,9 @@ export function VerificationScreen() {
 
 function CheckList() {
   const v = useVerification()
+  // B61.140 — with no email on the record (Settings, Profile), a contact check confirmed the phone only
+  const finding = useFinding()
+  const noEmail = finding.isSuccess && !finding.data.email
   if (v.isError) return <p className="text-body text-ink-2">{readFailure(v.error, 'Your checks')}</p>
   const checks = v.data?.checks ?? []
   if (checks.length === 0) return null
@@ -76,12 +72,13 @@ function CheckList() {
       <Title>Every check on your record</Title>
       <ul className="mt-2">
         {checks.map((c) => {
-          const s = statusOf(c)
+          // B61.140 — in the same words as the check's row in The checks
+          const s = checkStatus(c)
           return (
             <li key={`${c.evidence_ref}-${c.started_at}`} className="grid gap-1 border-t border-line py-2.5 first:border-t-0" data-testid="verification-check">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-ink">
-                  {SUBJECT[c.subject] ?? 'A check'}
+                  {c.subject === 'contact' && noEmail ? IDENTITY_WORDS.phone : (SUBJECT[c.subject] ?? 'A check')}
                   {c.verified_name ? ` · ${c.verified_name}` : ''}
                 </span>
                 <Chip tone={s.tone}>{s.text}</Chip>

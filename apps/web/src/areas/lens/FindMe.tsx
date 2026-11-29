@@ -18,7 +18,7 @@ function refusalWords(err: unknown): string {
   return err instanceof AgentBankError && err.sentence ? err.sentence : 'That did not save, so nothing changed. You can try again.'
 }
 
-function useFinding(enabled = true) {
+export function useFinding(enabled = true) {
   return useQuery({ queryKey: FINDING_KEY, queryFn: agentBankApi.personFinding, retry: false, enabled })
 }
 

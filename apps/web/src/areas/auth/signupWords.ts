@@ -110,6 +110,10 @@ export const IDENTITY_WORDS = {
   verify: 'Verify your ID',
   again: 'Start again',
   done: 'You’re confirmed. Your account is open.',
+  // B61.140 — once the check passes while something else still keeps money from moving: never "open" until nothing does.
+  confirmed: 'You’re confirmed.',
+  // B61.140 — the email line when Talyvor has no email for the person (Settings, Profile reads the same record).
+  noEmail: 'No email yet',
   open: 'Open the app',
   // B61.118 — the way into the app while a check waits, or after one did not pass; never says the check passed.
   openWaiting: 'You can look around now. Once your identity check passes, you can move money.',
