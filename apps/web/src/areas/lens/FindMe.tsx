@@ -28,6 +28,8 @@ function useChangeFinding(onDone?: () => void) {
     mutationFn: (change: PersonFindingChange) => agentBankApi.changePersonFinding(change),
     onSuccess: (now) => {
       qc.setQueryData<PersonFinding>(FINDING_KEY, now)
+      // B61.150: then read what Lens holds, so the panel never draws a write's answer alone.
+      void qc.invalidateQueries({ queryKey: FINDING_KEY })
       onDone?.()
     },
   })
@@ -88,6 +90,18 @@ function findMe(on: boolean, name: string): PersonFindingChange {
   return name ? { by_name: true, by_phone: true } : { by_phone: true }
 }
 
+/** B61.150: a name saved while "Let people find me" is on is found by too; a name cleared is not. */
+function nameChange(name: string, f: PersonFinding): PersonFindingChange {
+  return f.by_name || f.by_phone ? { name, by_name: name !== '' } : { name }
+}
+
+/** What "Let people find me" finds you by, as Lens holds it. */
+function findMeBy(f: PersonFinding): string {
+  if (f.by_phone && !f.by_name) return 'By my phone number, to pay me'
+  if (f.by_name && !f.by_phone) return 'By my name, to pay me'
+  return 'By my name or phone number, to pay me'
+}
+
 /**
  * /settings/profile — B57.196, Pocket Live's sub:profile: what Talyvor has for you, your Talyvor name, and "Let people
  * find me" (by name or phone number), with being found by email beside it.
@@ -117,13 +131,13 @@ export function ProfileScreen() {
       <>
         {facts.length ? <Facts facts={facts} /> : null}
         <Card>
-          <NameForm key={recorded.name} saved={recorded.name} saving={save.isPending} onSave={(name) => save.mutate({ name })} />
+          <NameForm key={recorded.name} saved={recorded.name} saving={save.isPending} onSave={(name) => save.mutate(nameChange(name, recorded))} />
         </Card>
         <Card>
           <FindBy
             id="find-me"
             label="Let people find me"
-            by="By my name or phone number, to pay me"
+            by={findMeBy(recorded)}
             checked={recorded.by_name || recorded.by_phone}
             reason={recorded.phone || recorded.name ? undefined : 'Talyvor has no phone number for you yet.'}
             busy={save.isPending}
