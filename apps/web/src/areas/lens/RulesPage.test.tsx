@@ -138,6 +138,46 @@ describe('an agent’s rules page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Research’s rules are saved as version 2')
   })
 
+  // B41.9 — quiet hours (Lens B41.109): every payment the agent starts in them waits for approval. Set, they are saved as
+  // quiet_from and quiet_until; turned off, as "" and ""; a save that leaves them as they were does not name them.
+  it('saves quiet hours, clears them when turned off, and leaves them out of a save that does not change them', async () => {
+    const sent = mockBff()
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+
+    await screen.findByRole('switch', { name: 'Quiet hours' })
+    turnOn('Quiet hours')
+    field('Research’s quiet hours from', '22:00')
+    field('Research’s quiet hours until', '07:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(sent.some((s) => s.method === 'PUT')).toBe(true))
+    expect(sent.find((s) => s.method === 'PUT')?.body).toMatchObject({ quiet_from: '22:00', quiet_until: '07:00' })
+    cleanup()
+    queryClient.clear()
+
+    const held = mockBff({ quiet_from: '22:00', quiet_until: '07:00' })
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+    expect(await screen.findByLabelText('Research’s quiet hours from')).toHaveValue('22:00')
+    expect(screen.getByRole('switch', { name: 'Quiet hours' })).toBeChecked()
+    turnOn('At most a day')
+    field('At most a day for Research, in dollars', '5')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(held.some((s) => s.method === 'PUT')).toBe(true))
+    expect(held.find((s) => s.method === 'PUT')?.body).not.toHaveProperty('quiet_from')
+    cleanup()
+    queryClient.clear()
+
+    const off = mockBff({ quiet_from: '22:00', quiet_until: '07:00' })
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+    await screen.findByRole('switch', { name: 'Quiet hours' })
+    turnOn('Quiet hours')
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
+    await waitFor(() => expect(off.some((s) => s.method === 'PUT')).toBe(true))
+    expect(off.find((s) => s.method === 'PUT')?.body).toMatchObject({ quiet_from: '', quiet_until: '' })
+  })
+
   it('says Nothing changed and sends nothing when no rule changed, and a rule turned off is saved as none', async () => {
     const sent = mockBff()
     window.history.pushState({}, '', '/agents/agt_1/rules')
