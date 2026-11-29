@@ -7,6 +7,7 @@ import { useAuthMeReader } from '../lib/authMe'
 import { useWorkspaceAreas } from '../lib/workspaceAreas'
 import { WORKSPACE_NAME_KEY, agentBankApi, useAccount } from '../areas/lens/agentBankApi'
 import type { RosterMember } from '../areas/lens/Members'
+import { useFinding } from '../areas/lens/FindMe'
 import { teamTitle } from '../areas/lens/rolesApi'
 
 /**
@@ -171,19 +172,25 @@ export function SignedIn() {
     staleTime: 60_000,
     retry: false,
   })
+  const email = me.data?.user?.email ?? ''
+  // B61.146 — a person who signed in by phone has no email: their Talyvor name or phone number is read instead.
+  const finding = useFinding(Boolean(me.data?.authenticated && me.data.user && !email))
   if (!me.data?.authenticated || !me.data.user) return null
-  const email = me.data.user.email
-  const self = roster.data?.find((m) => m.email === email)
+  const self = email ? roster.data?.find((m) => m.email === email) : undefined
   // B55.39 — Lens names a new workspace by its id; it is never shown.
   const named = workspace.data?.name && workspace.data.name !== workspace.data.id ? workspace.data.name : null
   const where = named ?? 'your workspace'
-  const who = self?.name || email
-  const line = self ? `Signed in as ${who}, ${self.role === 'owner' ? 'the owner' : 'a member'} of ${where}.` : `Signed in as ${who}.`
+  const known = email ? null : finding.data
+  const who = self?.name || email || (known?.name ? `@${known.name}` : '') || known?.phone || ''
+  // With nothing to name the person by, the line is left out rather than read "Signed in as ."
+  const line = !who ? null : self ? `Signed in as ${who}, ${self.role === 'owner' ? 'the owner' : 'a member'} of ${where}.` : `Signed in as ${who}.`
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="min-w-0 truncate text-reading pk-on-bg" title={email} data-testid="settings-signed-in">
-        {line}
-      </p>
+      {line && (
+        <p className="min-w-0 truncate text-reading pk-on-bg" title={email || who} data-testid="settings-signed-in">
+          {line}
+        </p>
+      )}
       <Button
         variant="secondary"
         onClick={() => {
