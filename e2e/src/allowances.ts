@@ -35,7 +35,7 @@ export function allowances({ waitMs = 150_000, pollMs = 5_000, now = () => new D
     own: true,
     agents: 1,
     feature: 'Agent Wallets',
-    items: ['B30.27', 'B30.138'],
+    items: ['B30.27', 'B30.138', 'B28.309'],
     title: "monthly allowances: an agent's £20.00 a month with sweep-back, set on today's day, is paid once by Lens's minute tick — " +
       "the agent's own £7.50 swept back to the company first, then £20.00 in from the company's account, on both statements — " +
       'and set again after it was stopped, the month pays nothing twice',

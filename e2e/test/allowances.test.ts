@@ -61,6 +61,10 @@ describe('agent-allowances (B30.138)', () => {
     expect(v.detail).toMatch(/^the month's allowance is wrong on the ledger: the company's statement must hold one allowance of −£20\.00 .*it holds allowance none.*the balances must be £20\.00 for Allowances \d+ and £480\.00 for the company; they are £20\.00 and £500\.00$/)
   }, 40_000)
 
+  it("names B28.309, Lens's side of B28.33, so the B28 report counts it as tested", () => {
+    expect(allowances().items).toContain('B28.309')
+  })
+
   it('SKIPs on the 29th to the 31st, when no allowance is due', async () => {
     await expect(allowances({ now: () => new Date('2026-12-30T12:00:00Z') }).run({ evidence: [] } as unknown as ScenarioCtx)).rejects.toBeInstanceOf(CannotTest)
   })
