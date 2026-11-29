@@ -22,7 +22,7 @@ function Where() {
   return <span data-testid="where">{useLocation().search}</span>
 }
 
-function open(asked: Record<string, unknown> | null) {
+function open(asked: Record<string, unknown> | null, holds = 10_000 * M) {
   const calls: { method: string; url: string }[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
@@ -34,7 +34,7 @@ function open(asked: Record<string, unknown> | null) {
     if (url === '/api/keys') return json([{ id: 'key_sdk', workspace_id: 'ws_1', key_prefix: 'tlv_', name: 'Owner SDK', scopes: ['admin'], created_at: '2026-11-01T09:00:00Z' }])
     if (url === '/api/agents')
       return json({
-        workspace_balance_ulxc: 10_000 * M, allocated_ulxc: 0, unallocated_ulxc: 10_000 * M, spent_ulxc: 0,
+        workspace_balance_ulxc: holds, allocated_ulxc: 0, unallocated_ulxc: holds, spent_ulxc: 0,
         agents: [{ id: 'agt_1', name: 'Research', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:00:00Z', owner_user_id: 'ws_1' }],
       })
     if (url === '/api/fund-requests/afr_1' && method === 'GET') return asked ? json(asked) : json({ error: 'economy: no such fund request' }, 404)
@@ -78,6 +78,20 @@ describe('a fund request opened from its approval link', () => {
     fireEvent.click(approve)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(''))
     expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/approve'])
+  })
+
+  // B57.232 — in Pocket, as the reference's fund sheet: the account it comes from and what that holds, and in words when
+  // the request is for more than is there.
+  it('names the account it comes from and what it holds', async () => {
+    open(request())
+    await waitFor(() => expect(screen.getByTestId('fund-request-from').textContent).toBe('From your company’s account. It holds $1,000.00.'))
+    expect(screen.queryByTestId('fund-request-short')).toBeNull()
+  })
+
+  it('a request for more than the account holds says so before Approve is pressed', async () => {
+    open(request(), 200 * M)
+    await waitFor(() => expect(screen.getByTestId('fund-request-from').textContent).toBe('From your company’s account. It holds $20.00.'))
+    expect(screen.getByTestId('fund-request-short').textContent).toBe('That is more than it holds, so approving it would be refused. Add money to the account first.')
   })
 
   it('Decline declines it and never approves', async () => {

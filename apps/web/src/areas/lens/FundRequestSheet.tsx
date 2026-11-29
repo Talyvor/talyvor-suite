@@ -7,7 +7,7 @@ import { ApiError } from '../../lib/api'
 import { useAuthMeReader } from '../../lib/authMe'
 import { isSessionExpired } from '../../lib/productState'
 import { BOOK_KEY } from './AgentBank'
-import { type AgentFundRequest, AgentBankError, agentBankApi } from './agentBankApi'
+import { type AgentFundRequest, AgentBankError, agentBankApi, useAccount } from './agentBankApi'
 import { keysApi } from './keysApi'
 import { useMoney } from './money'
 
@@ -15,6 +15,8 @@ import { useMoney } from './money'
 // https://app.talyvor.com/agents/<agent id>?fund_request=<id>, opens over the agent's page a sheet in the approval
 // sheet's frame: the amount, the agent and who asked, with Approve and Decline. Nothing moves until the person signed in
 // approves it; then Lens funds the agent once, its posting's ref the request's key. A decided one says how it was decided.
+// B57.232 — in Pocket, as the reference's fund sheet: the account it comes from and what that holds, and in words when
+// the request is for more than is there. Approve stays: Lens is the one that refuses.
 
 export const fundRequestKey = (id: string) => ['fund-request', id]
 
@@ -103,6 +105,9 @@ function Sheet({ r, onClose }: { r: AgentFundRequest; onClose: () => void }) {
   const agent = (book.data?.agents ?? []).find((x) => x.id === r.agent_id)
   const name = agent?.name ?? 'Your agent'
   const amountOnce = money(r.amount_ulxc) ?? <Money ulxc={r.amount_ulxc} />
+  // The reference's words for a person's own account; this sheet's own for a company's.
+  const ours = useAccount().shows?.owner === 'Your account' ? 'your account' : 'your company’s account'
+  const holds = book.data?.unallocated_ulxc
 
   // One press decides once: a second press before the first answer sends nothing.
   const sent = useRef(false)
@@ -157,7 +162,10 @@ function Sheet({ r, onClose }: { r: AgentFundRequest; onClose: () => void }) {
               <div id={titleId} className="font-semibold text-ink">
                 Add money to {name}
               </div>
-              <div className="text-caption text-ink-3">From your company’s account</div>
+              <div className="text-caption text-ink-3" data-testid="fund-request-from">
+                From {ours}
+                {holds === undefined ? null : <>. It holds {money(holds) ?? <Money ulxc={holds} />}.</>}
+              </div>
             </div>
           </>
         }
@@ -167,6 +175,11 @@ function Sheet({ r, onClose }: { r: AgentFundRequest; onClose: () => void }) {
         actions={
           pending ? (
             <>
+              {holds !== undefined && r.amount_ulxc > holds && !decide.isError ? (
+                <p className="text-body text-ink" data-testid="fund-request-short">
+                  That is more than it holds, so approving it would be refused. Add money to the account first.
+                </p>
+              ) : null}
               {decide.isError ? (
                 <p role="alert" className="text-body text-ink">
                   {refusal(decide.error)}
