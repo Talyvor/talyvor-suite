@@ -29,7 +29,7 @@ import { AgentCardPanel } from './AgentCardPanel'
 import { AgentSettings, ArchivedSettings, ClaimAgent } from './AgentSettings'
 import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
 import { DeclineForm, declinedText } from './Decline'
-import { approvalSheetTo } from './ApprovalSheet'
+import { approvalSheetTo, expiresText } from './ApprovalSheet'
 import { AgentCredentialCard } from './AgentCredential'
 import { Lxc, pegQuery, useLensWords, useLxcText } from './money'
 import { heldIn, parseRuleAmount } from './rulesCurrency'
@@ -2195,6 +2195,12 @@ export function Approvals({
                       </>
                     ) : null}
                     {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                    {/* B28.39 — an approval not used yet says when it ends. */}
+                    {a.status === 'approved' && a.expires_at ? (
+                      <>
+                        . Not used yet: it expires <span className="font-figure">{expiresText(a.expires_at).replace(/^T/, 't')}</span>
+                      </>
+                    ) : null}
                   </>
                 }
               >
