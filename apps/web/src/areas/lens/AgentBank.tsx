@@ -524,7 +524,7 @@ function RulesForm({ agent, agents, rules }: { agent: Agent; agents: Agent[]; ru
         <RulesLoosen agent={agent.name} judged={judged} />
         {badAmount ? <Note ok={false}>A limit is an amount of LXC with at most six decimals, or empty.</Note> : null}
         {badRate ? <Note ok={false}>Requests per minute is a whole number, or empty.</Note> : null}
-        {save.isSuccess && save.data !== null ? <Note ok>Saved. Lens applies these rules to the next request or payment.</Note> : null}
+        {save.isSuccess && save.data !== null ? <Note ok>Saved. These rules apply to the next request or payment.</Note> : null}
         {save.isError ? <Note ok={false}>{refusalText(save.error)}</Note> : null}
       </div>
     </form>
@@ -553,7 +553,7 @@ function ListingsPicker({ agent, chosen, onChange }: { agent: Agent; chosen: str
           catalog.isError
             ? 'The marketplace could not be read just now; the listings already chosen are kept.'
             : chosen.length > 0
-              ? 'Only the listings marked Allowed. Lens refuses any other.'
+              ? 'Only the listings marked Allowed. Any other is refused.'
               : 'Any listing. Mark some Allowed to allow only those.'
         }
       />
@@ -636,7 +636,7 @@ function PayeesPicker({ agent, agents, payees, onChange }: { agent: Agent; agent
         label="Who it may pay"
         hint={`${
           payees.allowed.length > 0
-            ? 'Only the payees marked Allowed. Lens refuses a payment to any other.'
+            ? 'Only the payees marked Allowed. A payment to any other is refused.'
             : payees.blocked.length > 0
               ? 'Anyone but the payees marked Blocked.'
               : 'Anyone. Mark a payee Blocked to refuse it, or Allowed to allow only those.'

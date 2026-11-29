@@ -22,7 +22,7 @@ import { cardKey } from './AgentCardPanel'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { PictureGallery } from '../../cards/HelperPicker'
 import { AGENT_PICTURES, lookFor, pictureOf } from '../../cards/agentPictures'
-import { type Agent, type AgentArchive, agentBankApi, refusalText } from './agentBankApi'
+import { type Agent, type AgentArchive, agentBankApi, refusalText, useAccount } from './agentBankApi'
 
 // AgentSettings.tsx — B57.22: the Settings section of an agent's page, as Pocket's w-agent-research draws it. One row
 // for each thing the agent's owner can set or do; a row opens it over the page. Name and look and Archive are drawn
@@ -302,11 +302,13 @@ function PromptSchedules({ agent }: { agent: Agent }) {
   )
 }
 
-function ownershipLine(agent: Agent): string {
+/** B61.147 — in the account's own words: a Personal account's owner is the person, a Business's is the company. */
+function ownershipLine(agent: Agent, business: boolean): string {
   if (agent.owner_user_id === undefined) return `${agent.name}’s owner could not be read just now`
   if (agent.owner_user_id === '') return `Nobody owns ${agent.name} yet. Claim it above`
-  if (agent.verified) return 'Its owner is verified: this workspace has paid by card, or Talyvor vouches for it'
-  return 'Its owner is not verified yet: paying by card verifies this workspace'
+  if (agent.verified)
+    return business ? 'Its owner is verified: the company has paid by card, or Talyvor vouches for it' : 'Its owner is verified: you have paid by card, or Talyvor vouches for you'
+  return `Its owner is not verified yet: paying by card verifies ${business ? 'the company' : 'you'}`
 }
 
 /**
@@ -328,8 +330,8 @@ export function ClaimAgent({ agent }: { agent: Agent }) {
   return (
     <Card tone="white" className="grid gap-3" data-testid="agent-page-claim">
       <p className="text-body text-ink" data-testid="agent-ownerless">
-        {agent.name} has no owner, so it cannot be funded: Lens gives an agent money or a payment only once a person of this
-        workspace owns it. Claim it to become its owner.
+        {agent.name} has no owner, so it cannot be funded: an agent is given money or a payment only once someone on this
+        account owns it. Claim it to become its owner.
       </p>
       <div>
         <Button disabled={claim.isPending} onClick={() => claim.mutate()}>
@@ -385,6 +387,7 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
   const paying = (schedules.data?.schedules ?? []).filter((s) => s.from_agent_id === agent.id && s.active).length
   const asking = (prompts.data?.schedules ?? []).filter((s) => s.agent_id === agent.id && s.active).length
   const unusual = rules.data?.pause_on_unusual_spend ?? false
+  const business = useAccount().shows?.team === true
   const cardCurrency = card.data?.card?.currency
   const panels: [Exclude<Open, null>, string, React.ReactNode][] = [
     ['key', 'Its key', forms.keyForm],
@@ -449,7 +452,7 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
             onOpen={() => setOpen('credential')}
           />
           <div className="flex w-full items-center gap-3 border-t border-line py-2.5 text-reading" data-testid="agent-setting-Ownership">
-            <RowBody icon="agents" title="Ownership" line={ownershipLine(agent)} chevron={false} />
+            <RowBody icon="agents" title="Ownership" line={ownershipLine(agent, business)} chevron={false} />
           </div>
           <SettingRow
             icon="download"

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Chip, Eyebrow, Field, Input, Money, Row, Select, Switch, showSnack } from '@talyvor/ui/pocket'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { typedMinor } from './AgentFunding'
-import { type CurrencyAccount, type MoneyAllowance, agentBankApi, refusalText } from './agentBankApi'
+import { type CurrencyAccount, type MoneyAllowance, agentBankApi, useAccount, refusalText } from './agentBankApi'
 
 // AllowanceCard.tsx — B28.33: an agent's monthly allowance, on its page under the low-balance alert. For each of the agent's
 // pound, euro and dollar accounts the owner sets an amount paid in from the company's account on a day of the month, and
@@ -68,6 +68,7 @@ function AllowanceMonths({ allowance }: { allowance: MoneyAllowance }) {
 /** One account: its allowance, or the form to set one. */
 function AccountAllowance({ agentId, account, allowance }: { agentId: string; account: CurrencyAccount; allowance?: MoneyAllowance }) {
   const qc = useQueryClient()
+  const ownAccount = useAccount().shows?.ownAccount ?? 'your account'
   const [editing, setEditing] = useState(false)
   const [amount, setAmount] = useState('')
   const [day, setDay] = useState(allowance?.day_of_month ?? 1)
@@ -160,7 +161,7 @@ function AccountAllowance({ agentId, account, allowance }: { agentId: string; ac
         </Field>
       </div>
       <label className="flex items-center justify-between gap-3 text-body text-ink-2">
-        <span>Send what it did not spend back to the company’s account first</span>
+        <span>Send what it did not spend back to {ownAccount} first</span>
         <Switch aria-label={`Sweep back, ${account.currency}`} checked={sweepBack} onCheckedChange={setSweepBack} />
       </label>
       <span className="flex gap-2">
@@ -190,12 +191,13 @@ function AccountAllowance({ agentId, account, allowance }: { agentId: string; ac
 
 export function AllowanceCard({ agent, accounts }: { agent: { id: string; name: string }; accounts: CurrencyAccount[] }) {
   const list = useQuery({ queryKey: [...ALLOWANCES_KEY, agent.id], queryFn: () => agentBankApi.allowances(agent.id) })
+  const ownAccount = useAccount().shows?.ownAccount ?? 'your account'
   const payable = accounts.filter((a) => ALLOWANCE_CURRENCIES.includes(a.currency))
   const live = (list.data?.allowances ?? []).filter((a) => a.agent_id === agent.id && !a.stopped_at)
   return (
     <Card tone="white" className="grid gap-2" data-testid="agent-page-allowance">
       <h2 className="font-display text-reading font-bold text-ink">Monthly allowance</h2>
-      <p className="text-body text-ink-3">Pay {agent.name} a set amount from the company’s account once a month.</p>
+      <p className="text-body text-ink-3">Pay {agent.name} a set amount from {ownAccount} once a month.</p>
       {list.isError ? (
         <div role="alert" className="grid justify-items-start gap-3">
           <InlineFailure error={list.error} failed="Couldn’t load the allowances" />

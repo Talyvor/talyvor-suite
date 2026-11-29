@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, CONSOLE_ROUTES, queryClient } from './App'
-import { populatedBff } from './populatedBff'
+import { bodyFor, populatedBff } from './populatedBff'
 import { CLAUDE_CONNECTOR_PATH, DOCUMENTATION_PATH } from './areas/documentation/content'
 
 // B44.4: what every public page says, read from the rendered page a signed-out visitor gets. Positioning v2
@@ -131,6 +131,58 @@ describe('no signed-in address carries a disclaimer label', () => {
       const text = container.textContent ?? ''
       for (const [word, re] of SIGNED_IN_FORBIDDEN) if (re.test(text)) said.push(`${address} says "${word}"`)
       for (const word of labelsOutsideStatusLabel(container)) said.push(`${address} draws ${word} outside StatusLabel`)
+      vi.restoreAllMocks()
+      cleanup()
+      queryClient.clear()
+    }
+    expect(said).toEqual([])
+  }, 20_000)
+})
+
+// B61.147 (walk-through D): a Personal, Fiat only account is spoken to in its own words. No plan id ("Personal_solo"),
+// no rule's field name ("pause_on_unusual_spend"), no Lens or LXC, no workspace id, and no company's account where the
+// account is the person's own; and its payout details offer no USDC.
+const PERSONAL_FIAT = {
+  '/api/workspace/account': { account_type: 'personal', money_kind: 'fiat' },
+  '/api/plan': { plan: 'personal_solo', name: 'Solo', account_type: 'personal', on_contract: false, price_minor: { GBP: 0, EUR: 0, USD: 0 }, agents: 3, agents_used: 1, seats: 1 },
+  // Researcher has an owner who is not verified yet, so its Ownership row says what verifies them.
+  '/api/agents/agt_research/summary': (() => {
+    const s = bodyFor('/api/agents/agt_research/summary') as { agent: object }
+    return { ...s, agent: { ...s.agent, owner_user_id: 'usr_1', verified: false } }
+  })(),
+}
+const PERSONAL_ADDRESSES = ['/', '/agents/agt_research', '/agents/agt_research/rules', '/money/pay', '/money/pay/mandates', '/settings', '/settings/payout-details']
+const PERSONAL_FORBIDDEN: [string, RegExp][] = [
+  ['a plan id', /\b(personal|business)_[a-z]+\b/i],
+  ['a field name', /\b[a-z]+(_[a-z]+){2,}\b/],
+  ['Lens', /\bLens\b/],
+  ['LXC', /\bLXC\b/],
+  ['a workspace id', /workspace id/i],
+  ['verifies this workspace', /verifies this workspace/i],
+  ['the company’s account', /company[’']s account/i],
+  ['No company', /no company/i],
+  ['Team or Business plans', /on Team|in Business/],
+]
+
+describe('a Personal, Fiat only account hears its own words', () => {
+  it('its screens', async () => {
+    const said: string[] = []
+    for (const address of PERSONAL_ADDRESSES) {
+      populatedBff((impl) => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(impl as never)
+      }, PERSONAL_FIAT)
+      window.history.pushState({}, '', address)
+      const { container } = render(<App />)
+      await screen.findByRole('navigation', { name: /sections/i })
+      await new Promise((done) => setTimeout(done, 120))
+      // The company line under every page names Talyvor's own registration, not the account.
+      const text = [...container.querySelectorAll('main')].map((m) => m.textContent ?? '').join(' ')
+      for (const [word, re] of PERSONAL_FORBIDDEN) {
+        const m = re.exec(text)
+        if (m) said.push(`${address} says ${word}: "${text.slice(Math.max(0, m.index - 40), m.index + m[0].length + 20)}"`)
+      }
+      if (address === '/settings/payout-details')
+        for (const o of container.querySelectorAll('option')) if (o.textContent === 'USDC') said.push(`${address} offers USDC`)
       vi.restoreAllMocks()
       cleanup()
       queryClient.clear()

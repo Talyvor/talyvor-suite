@@ -536,7 +536,7 @@ function PayForm({
         </Field>
         <p className="text-body text-ink-3" data-testid="pay-approval">
           {account?.purpose === 'agent'
-            ? `From ${agentName(account.agent_id)}’s account, its rules judge it at its LXC value, and above its approval amount it waits for you.`
+            ? `From ${agentName(account.agent_id)}’s account, it counts against its rules, and above its approval amount it waits for you.`
             : `From ${business ? 'the company’s' : 'your'} account, a payment needs no approval.`}
         </p>
         {first && preparedFor === undefined ? (
@@ -1659,7 +1659,7 @@ function Mandates({
                 {received.map((m) => row(m, false))}
               </ul>
             ) : (
-              <p className="mt-1 text-body text-ink-3">{mandates.isPending ? 'Reading…' : 'No company lets you pull from it.'}</p>
+              <p className="mt-1 text-body text-ink-3">{mandates.isPending ? 'Reading…' : 'Nobody has given you a mandate yet.'}</p>
             )}
           </>
         )}
@@ -1692,14 +1692,14 @@ function Mandates({
             <Field className="min-w-0" label="Payee">
               <PocketSelect aria-label="Mandate payee kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
                 <option value="business">An outside business, paid to a saved payee</option>
-                <option value="company">A Talyvor company, by its workspace id</option>
+                <option value="company">Another Talyvor account, by its account id</option>
               </PocketSelect>
             </Field>
           </div>
           <div className="grid gap-3 wide:grid-cols-2">
             {kind === 'company' ? (
-              <Field className="min-w-0" label="Their workspace id">
-                <PocketInput aria-label="Payee’s workspace id" placeholder="Their workspace id" value={form.workspace} onChange={(e) => set({ workspace: e.target.value })} />
+              <Field className="min-w-0" label="Their account id">
+                <PocketInput aria-label="Payee’s account id" placeholder="Their account id" value={form.workspace} onChange={(e) => set({ workspace: e.target.value })} />
               </Field>
             ) : (
               <>
