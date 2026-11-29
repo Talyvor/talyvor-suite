@@ -66,3 +66,47 @@ func TestB28471FundRequestRoutesRelayToLens(t *testing.T) {
 		t.Errorf("an id with .. = %d, want 400", rec.Code)
 	}
 }
+
+// B28.478 — once the workspace holds a key, Lens approves a fund request only with an assertion over its challenge
+// (Lens B50.67). The BFF relays the challenge with no body, and approve forwards the assertion alone: an amount or an
+// agent the browser adds never reaches Lens. Decline still sends nothing.
+func TestB28478FundRequestApproveForwardsOnlyTheAssertion(t *testing.T) {
+	var mu sync.Mutex
+	got := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == provisionPath {
+			serveFakeProvision(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got[r.Method+" "+r.URL.Path[strings.Index(r.URL.Path, "/agents/"):]] = string(raw)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"afr_1","challenge":"Y2g","allow_credentials":["Y3JlZDE"]}`))
+	}))
+	t.Cleanup(srv.Close)
+	a := newApp(config{addr: "127.0.0.1:0", lensBaseURL: srv.URL, provisionSecret: testProvisionSecret, webDist: t.TempDir(), authMode: authModeDisabled}, nil)
+
+	if rec := doJSON(a, http.MethodPost, "/api/fund-requests/afr_1/challenge", `{"amount_ulxc":9}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"challenge":"Y2g"`) {
+		t.Fatalf("challenge = %d %s, want Lens's challenge back", rec.Code, rec.Body.String())
+	}
+	signed := `{"assertion":{"credential_id":"Y3JlZDE","client_data_json":"Y2Q","authenticator_data":"YWQ","signature":"c2ln","extra":"x"},"amount_ulxc":9,"agent_id":"agt_2"}`
+	if rec := doJSON(a, http.MethodPost, "/api/fund-requests/afr_1/approve", signed); rec.Code != http.StatusOK {
+		t.Fatalf("approve = %d %s", rec.Code, rec.Body.String())
+	}
+	doJSON(a, http.MethodPost, "/api/fund-requests/afr_1/decline", signed)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if b, ok := got["POST /agents/fund-requests/afr_1/challenge"]; !ok || b != "" {
+		t.Errorf("challenge reached Lens %v with body %q, want once with no body", ok, b)
+	}
+	want := `{"assertion":{"credential_id":"Y3JlZDE","client_data_json":"Y2Q","authenticator_data":"YWQ","signature":"c2ln"}}`
+	if b := got["POST /agents/fund-requests/afr_1/approve"]; b != want {
+		t.Errorf("approve sent Lens %q, want only the assertion %q", b, want)
+	}
+	if b := got["POST /agents/fund-requests/afr_1/decline"]; b != "" {
+		t.Errorf("decline sent Lens %q, want no body", b)
+	}
+}

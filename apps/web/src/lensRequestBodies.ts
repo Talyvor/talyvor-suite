@@ -1505,6 +1505,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/wallet-moves/{moveID}/confirm", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensWalletMoveConfirmBody",
   },
+  // B28.478 — a fund request's approval carries only the passkey's assertion over its challenge (Lens B50.67).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/fund-requests/{requestID}/approve",
+    file: "apps/bff/fund_requests.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleFundRequestDecision(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/agent_fund_requests_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/fund-requests/{requestID}/approve", signedInOrRole(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensFundRequestApproveBody",
+  },
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/crypto-requests",
     file: "apps/bff/agent_wallet_moves.go",

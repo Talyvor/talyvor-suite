@@ -8,6 +8,7 @@
 import { playSound } from '@talyvor/ui'
 import {
   type Agent,
+  type AgentFundRequest,
   agentBankApi,
   type EnrolmentWaiting,
   type Mandate,
@@ -175,6 +176,15 @@ export async function grantMandateSigned(grant: MandateGrant): Promise<Mandate> 
 export async function approveMandateSigned(mandateID: string): Promise<Mandate> {
   const c = await agentBankApi.mandateChallenge({ mandate_id: mandateID })
   return agentBankApi.approveMandate(mandateID, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B28.478 — a fund request is approved signed as a payout is (Lens B50.67): once the workspace has a passkey, Face ID asks
+ * here over a fresh challenge naming that request, and nothing moves without it. With none, it is approved as before.
+ */
+export async function approveFundRequestSigned(id: string): Promise<AgentFundRequest> {
+  const c = await agentBankApi.fundRequestChallenge(id)
+  return agentBankApi.decideFundRequest(id, 'approve', (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
 }
 
 /**
