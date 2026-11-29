@@ -51,7 +51,7 @@ export function ChoicePicker({
   const all = groups.flatMap((g) => g.options)
   const name = (v: string) => all.find((o) => o.value === v)?.label ?? v
   return (
-    <Row label={label} hint={hint ?? (chosen.length > 0 ? `Only these. Lens refuses any other` : anyText)}>
+    <Row label={label} hint={hint ?? (chosen.length > 0 ? 'Only these. Any other is refused' : anyText)}>
       <div className="flex max-w-md flex-wrap items-center justify-end gap-2">
         {chosen.map((v) => (
           <Button key={v} type="button" aria-label={`Remove ${name(v)} from ${label.toLowerCase()} for ${agentName}`} onClick={() => onChange(chosen.filter((x) => x !== v))}>
@@ -118,7 +118,7 @@ export function ModelLimitsPicker({
     <>
       <Row
         label="Daily limit per model"
-        hint={limits.length > 0 ? 'Lens refuses a request to a model once its day’s spend would pass its cap' : 'No model has its own cap'}
+        hint={limits.length > 0 ? 'A request to a model is refused once its day’s spend would pass its cap' : 'No model has its own cap'}
       >
         <select
           aria-label={`Cap a model a day for ${agentName}`}

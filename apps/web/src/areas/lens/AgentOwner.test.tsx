@@ -61,7 +61,8 @@ describe("an agent's owner and verified badge on the Agent Bank", () => {
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    expect(await screen.findByTestId('agent-setting-Ownership')).toHaveTextContent('Its owner is verified: this workspace has paid by card, or Talyvor vouches for it')
+    // B61.147 — in a Business's words once the account's type is read.
+    expect(await screen.findByText('Its owner is verified: the company has paid by card, or Talyvor vouches for it')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Move LXC' })).toBeNull()
   })
 })

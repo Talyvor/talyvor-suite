@@ -3181,6 +3181,8 @@ export interface Shows {
   total: string
   /** The owner's own account, where a payment names it: "Your account", or "The company". */
   owner: string
+  /** B61.147 — the same account inside a sentence: "your account", or "the company’s account". */
+  ownAccount: string
 }
 
 export function shows({ account_type, money_kind }: WorkspaceAccount): Shows {
@@ -3196,6 +3198,7 @@ export function shows({ account_type, money_kind }: WorkspaceAccount): Shows {
     agents: business ? 'Your team’s agents' : 'Your agents',
     total: business ? 'Your company’s total' : 'Your total',
     owner: business ? 'The company' : 'Your account',
+    ownAccount: business ? 'the company’s account' : 'your account',
   }
 }
 
