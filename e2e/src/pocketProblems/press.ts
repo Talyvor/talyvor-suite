@@ -96,34 +96,37 @@ export async function faceID(ctx: ScenarioCtx, page: Page): Promise<void> {
 }
 
 /**
- * Turns on approving with Face ID on Approvals, as the person does, and goes back to where `page` was; the refusal's words
- * when it does not end signed. The authenticator stays with the page.
+ * Turns on approving with Face ID on Approvals and devices (/settings/devices, where B57.43 moved it from Approvals), as the
+ * person does, and goes back to where `page` was; the refusal's words when it does not end signed. The authenticator stays
+ * with the page.
  */
 export async function turnOnPasskey(ctx: ScenarioCtx, page: Page): Promise<string | undefined> {
   const back = page.url()
   await faceID(ctx, page)
-  await page.goto(new URL('/approvals', back).toString())
+  await page.goto(new URL('/settings/devices', back).toString())
   try {
-    return await pressFaceID(page)
+    return await addThisDevice(page)
   } finally {
-    if (new URL(back).pathname !== '/approvals') await page.goto(back)
+    await page.goto(back)
   }
 }
 
-async function pressFaceID(page: Page): Promise<string | undefined> {
-  const device = card(page, 'Face ID and notifications')
-  const button = device.getByRole('button', { name: /^(Approve with Face ID from now on|Add this device)$/ })
+async function addThisDevice(page: Page): Promise<string | undefined> {
+  const device = card(page, 'Approvals are signed')
+  const button = page.getByRole('button', { name: 'Add this device', exact: true })
   try {
     await button.waitFor({ timeout: ACTION_TIMEOUT_MS })
   } catch {
-    return `Agent Wallets offers no way to approve with Face ID; the card reads "${(await device.innerText().catch(() => '')).slice(0, 200)}"`
+    return `Approvals and devices offers no way to approve with Face ID; it reads "${(await device.innerText().catch(() => '')).slice(0, 200)}"`
   }
   await button.click()
-  const done = device.getByRole('status').filter({ hasText: /^This device now signs approvals/ })
-  const refused = device.getByRole('alert')
+  const sheet = page.getByRole('dialog', { name: 'Add this device' })
+  await sheet.getByRole('button', { name: 'Make a passkey', exact: true }).click({ timeout: ACTION_TIMEOUT_MS })
+  const done = page.getByRole('status').filter({ hasText: /^This browser now signs approvals/ })
+  const refused = sheet.getByRole('alert')
   await done.or(refused).first().waitFor({ timeout: ACTION_TIMEOUT_MS }).catch(() => undefined)
   if (await done.first().isVisible()) return undefined
-  return `turning on Face ID did not end with "This device now signs approvals": ${(await refused.first().innerText().catch(() => 'nothing was said')).trim()}`
+  return `turning on Face ID did not end with "This browser now signs approvals": ${(await refused.first().innerText().catch(() => 'nothing was said')).trim()}`
 }
 
 export interface Filed {
