@@ -90,11 +90,18 @@ export function rateIn(ccy: string, to: Fiat, fx: FXRates | undefined): number |
   return a === null || b === null ? null : b / a
 }
 
-/** An amount in its currency's minor units, as minor units of a fiat currency; null without the rate. Nothing is worth nothing anywhere. */
+/**
+ * An amount in its currency's minor units, as minor units of a fiat currency; null without the rate. Nothing is worth nothing anywhere.
+ * B61.154 — it rounds toward zero, so a converted balance never reads a cent more than is held and a refund is not pushed further
+ * from zero. A figure within a millionth of a whole minor unit is that unit: 1.15 × 100 is 114.99999999999999 in floating point.
+ */
 export function minorIn(minor: number, ccy: string, to: Fiat, fx: FXRates | undefined): number | null {
   if (minor === 0) return 0
   const rate = rateIn(ccy, to, fx)
-  return rate === null ? null : Math.round((minor / perUnit(ccy)) * rate * 100)
+  if (rate === null) return null
+  const exact = (minor * 100 * rate) / perUnit(ccy)
+  const whole = Math.round(exact)
+  return Math.abs(exact - whole) < 1e-6 ? whole : Math.trunc(exact) + 0 // + 0 turns -0 into 0
 }
 
 /**
