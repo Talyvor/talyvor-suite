@@ -9,7 +9,7 @@ import { isSessionExpired } from '../../lib/productState'
 import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { fetchModels } from '../chat/chatApi'
 import { AgentAnalytics } from './AgentAnalytics'
-import { AgentPageSettings, BOOK_KEY, rulesKey } from './AgentBank'
+import { APPROVALS_KEY, AgentPageSettings, BOOK_KEY, DECIDED, rulesKey } from './AgentBank'
 import { ResumeAgent, StartEveryAgent } from './AgentCard'
 import { IssueCard, cardKey } from './AgentCardPanel'
 import { AgentFace } from './AgentFace'
@@ -25,6 +25,8 @@ import { FundRequestSheetHost } from './FundRequestSheet'
 import { PAYEES_KEY } from './Pay'
 import { type AgentApproval, type AgentRules, type AgentSummary, agentBankApi } from './agentBankApi'
 import { useMoney } from './money'
+import { useDecisionRecord } from './decisionRecord'
+import { formatDecided } from './format'
 import { merchantCategoriesText } from './merchantCategories'
 
 // AgentPage.tsx — B57.20: an agent's page, as Pocket's w-agent-research, w-agent-sales and w-agent-ops draw it. Every
@@ -148,6 +150,61 @@ function WaitingRow({ a, agentName }: { a: AgentApproval; agentName: string }) {
     </Card>
   )
 }
+
+// B57.241 — the newest five of its decided requests, as Approvals' Decided lists them: who approved or declined each one,
+// and the note they kept (Lens B28.317). Its summary carries only what waits, so these come from the approvals list.
+const DECIDED_HERE = 5
+
+function DecidedCard({ agentId, agentName }: { agentId: string; agentName: string }) {
+  const here = useLocation()
+  const list = useQuery({ queryKey: APPROVALS_KEY, queryFn: agentBankApi.approvals })
+  const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
+  const nameOf = (id: string) => (book.data?.agents ?? []).find((x) => x.id === id)?.name ?? 'an agent'
+  const at = (a: AgentApproval) => a.decided_at ?? (a.status === 'expired' ? a.expires_at : undefined) ?? a.created_at
+  const decided = (list.data?.approvals ?? [])
+    .filter((a) => a.agent_id === agentId && a.status !== 'pending')
+    .sort((x, y) => Date.parse(at(y)) - Date.parse(at(x)))
+    .slice(0, DECIDED_HERE)
+  const record = useDecisionRecord(decided, nameOf)
+  if (list.isError)
+    return (
+      <Card className="grid gap-1" data-testid="agent-page-decided">
+        <Eyebrow>Decided</Eyebrow>
+        <p className="text-body text-ink-2">What was decided for {agentName} could not be read just now.</p>
+      </Card>
+    )
+  if (decided.length === 0) return null
+  return (
+    <Card className="grid gap-1" data-testid="agent-page-decided">
+      <Eyebrow>Decided</Eyebrow>
+      <div>
+        {decided.map((a) => {
+          const label = DECIDED[a.status]?.label ?? 'Closed'
+          const amount = a.paid_from && a.paid_from.kind !== 'lxc' ? <Money minor={a.paid_from.amount_minor} currency={a.paid_from.currency} /> : <Money ulxc={a.amount_ulxc} />
+          return (
+            <div key={a.id} data-decided={a.id} className="border-t border-line py-2.5 first:border-t-0">
+              <Link
+                to={approvalSheetTo(here, a.id)}
+                aria-label={`Open ${agentName}’s ${lowerFirst(label)} request`}
+                className={`font-semibold ${inlineLink}`}
+              >
+                {a.payee?.name || a.model || 'A payment'}, {amount}
+              </Link>
+              <p className="text-caption text-ink-3">
+                {label} · <span className="font-figure">{formatDecided(at(a))}</span>
+                {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                {record.by(a)}
+                {record.note(a)}
+              </p>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 // B61.14 — an agent's money is its currency accounts and cards: its LXC credit balance and safe to spend in credits are
 // the parked gateway's and are not drawn. What it spent this month stays, against its monthly limit.
@@ -501,6 +558,7 @@ export function AgentSummaryView({ id }: { id: string }) {
                 .map((a) => (
                   <WaitingRow key={a.id} a={a} agentName={s.agent.name} />
                 ))}
+              <DecidedCard agentId={s.agent.id} agentName={s.agent.name} />
               <StatementCard s={s} lines={(s.statement ?? []).length === 0 ? null : (s.statement ?? [])} />
             </div>
             <div className="grid gap-4 wide:col-span-7">
