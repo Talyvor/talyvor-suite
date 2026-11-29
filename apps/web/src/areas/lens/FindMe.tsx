@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button, Card, Crumb, Facts, Field, Input, Switch } from '@talyvor/ui/pocket'
-import { inlineLink } from '@talyvor/ui'
+import { Button, Card, Crumb, Facts, Field, Icon, Input, RoomBadge, Row, Switch, pocketFocusRing } from '@talyvor/ui/pocket'
+import { cn } from '@talyvor/ui'
 import { Choice } from '../auth/Choice'
 import { useAuthMeReader } from '../../lib/authMe'
 import { rank, useVerification } from './IdentityChecks'
@@ -161,12 +161,18 @@ export function ProfileScreen() {
             onChange={(on) => save.mutate({ by_email: on })}
           />
           {notFoundYet ? (
-            <p className="border-t border-line pt-3 text-body text-ink-2" data-testid="profile-not-found-yet">
-              {NOT_FOUND_YET}{' '}
-              <Link className={`font-semibold text-ink ${inlineLink}`} to="/settings/verification">
-                Confirm who you are
+            // B57.240 — in Pocket: one of pocket.css's .li rows, the whole row its link, as Pay's steps are drawn.
+            <div className="border-t border-line">
+              <Link to="/settings/verification" className={cn('block rounded-control', pocketFocusRing)} data-testid="profile-not-found-yet">
+                <Row
+                  className="border-t-0"
+                  leading={<RoomBadge icon={<Icon name="user" />} />}
+                  title="Confirm who you are"
+                  line={NOT_FOUND_YET}
+                  action={<Icon name="chev" size={16} className="text-ink-3" />}
+                />
               </Link>
-            </p>
+            </div>
           ) : null}
         </Card>
         <p className="text-body text-ink-2">Someone who finds you sees only your first name and the first letter of your last name.</p>

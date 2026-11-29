@@ -161,6 +161,27 @@ describe('Pay, to a person (B61.33)', () => {
     expect(posts).toEqual([])
   })
 
+  it('B57.240: the field’s one line sits under the pill, before Find, and the field is described by it', async () => {
+    const card = await openPay()
+    await waitFor(() => expect(queryClient.getQueryData(['people-finding'])).toBeTruthy())
+    const field = within(card).getByLabelText('Talyvor name, phone number or email')
+    const line = () => document.getElementById(field.getAttribute('aria-describedby') ?? '')
+    const beforeFind = (el: Element | null) =>
+      !!el && !!(el.compareDocumentPosition(within(card).getByRole('button', { name: 'Find' })) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(text(line())).toBe('You can find someone only once they have turned on being found in Settings.')
+    expect(beforeFind(line())).toBe(true)
+    await find(card, '07700 900123')
+    await waitFor(() => expect(text(line())).toBe('Looked for +447700900123, with your country code.'))
+    cleanup()
+    queryClient.clear()
+    ownPhone = ''
+    const again = await openPay()
+    await find(again, '07700 900123')
+    const asked = within(again).getByLabelText('Talyvor name, phone number or email')
+    await waitFor(() => expect(asked.getAttribute('aria-invalid')).toBe('true'))
+    expect(text(document.getElementById(asked.getAttribute('aria-describedby') ?? ''))).toBe('Add their country code, like +447700900123.')
+  })
+
   it('says Lens’s words when nobody is found, and at the limit of lookups', async () => {
     const card = await openPay()
     await find(card, 'grace')

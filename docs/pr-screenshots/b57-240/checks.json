@@ -1,0 +1,7 @@
+[
+  { "route": "/money/pay" },
+  {
+    "route": "/settings/profile",
+    "answers": { "/api/verification": { "level": "L1", "live_level": "L1", "checks": [] } }
+  }
+]
