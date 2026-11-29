@@ -265,7 +265,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
       ),
     })
   }
-  if (a.expires_at) facts.push({ label: 'Expires', value: expiresText(a.expires_at) })
+  // B57.239 — once Lens reads it expired, its end is past: the fact says it expired, not when it expires.
+  if (a.expires_at) facts.push({ label: a.status === 'expired' ? 'Expired' : 'Expires', value: expiresText(a.expires_at) })
 
   const pending = a.status === 'pending'
   const decides = pending && !keys.onlyThePhone && !keys.noLiveKey
@@ -311,7 +312,18 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
           ) : null
         }
         facts={facts}
-        only={decides ? `This approves this payment only.${keys.signed ? ' Approving or declining asks for your passkey.' : ''}` : undefined}
+        only={
+          decides ? (
+            `This approves this payment only.${keys.signed ? ' Approving or declining asks for your passkey.' : ''}`
+          ) : a.status === 'approved' && a.expires_at ? (
+            // B57.239 — an approval not used yet says until when, on the sheet's line under its facts (w-home+sheet-A's
+            // "You approved this payment"), in #1411's words.
+            <span data-testid="approval-sheet-ends">
+              Not used yet: it goes through the next time {name} sends it, once, until {lower(expiresText(a.expires_at))}. After that it expires
+              and {name} asks you again.
+            </span>
+          ) : undefined
+        }
         actions={
           !pending ? (
             <>
@@ -327,12 +339,6 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
                 <p className="text-body text-ink-2" data-testid="approval-sheet-record">
                   {record.by(a) ? `${a.status === 'denied' ? 'Declined' : 'Approved'}${record.by(a)}.` : null}
                   {record.note(a)}
-                </p>
-              ) : null}
-              {a.status === 'approved' && a.expires_at ? (
-                <p className="text-body text-ink-2" data-testid="approval-sheet-ends">
-                  Not used yet: it goes through the next time {name} sends it, once, until {lower(expiresText(a.expires_at))}. After that it expires
-                  and {name} asks you again.
                 </p>
               ) : null}
               {/* B62.10 — a payment it approved that was stopped says why (Lens B62.9), and a used one opens its proof. */}
