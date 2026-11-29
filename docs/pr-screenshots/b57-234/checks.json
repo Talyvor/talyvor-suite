@@ -1,0 +1,57 @@
+[
+  {
+    "route": "/money/wallets",
+    "steps": ["Add money to Research"],
+    "answers": {
+      "/api/workspace/account": {
+        "account_type": "personal",
+        "money_kind": "fiat"
+      },
+      "/api/money/accounts": {
+        "accounts": [
+          {
+            "id": "macc_agent_eur",
+            "agent_id": "agt_research",
+            "currency": "EUR",
+            "purpose": "agent",
+            "status": "open",
+            "name": "EUR account",
+            "balance_minor": 0,
+            "test_minor": 0,
+            "live_minor": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "/money/wallets",
+    "steps": ["Take back from Research"],
+    "answers": {
+      "/api/workspace/account": {
+        "account_type": "business",
+        "money_kind": "fiat"
+      },
+      "/api/money/accounts": {
+        "accounts": [
+          {
+            "id": "macc_agent_eur",
+            "agent_id": "agt_research",
+            "currency": "EUR",
+            "purpose": "agent",
+            "status": "open",
+            "name": "EUR account",
+            "balance_minor": 0,
+            "test_minor": 0,
+            "live_minor": 0
+          }
+        ]
+      },
+      "/api/verification": {
+        "level": "L3",
+        "live_level": "L3",
+        "checks": []
+      }
+    }
+  }
+]
