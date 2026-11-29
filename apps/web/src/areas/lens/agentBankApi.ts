@@ -866,6 +866,10 @@ export interface AgentApproval {
    *  first of its two approvals until a second person approves. */
   over_second_approver_line?: boolean
   waiting_for_second_approver?: boolean
+  /** B28.42 — who approved or declined it (Lens B28.317): "jwt:user:<id>", with ":role:<role>" for a member deciding by
+   *  their role, or "agent:<id>"; and the note they kept with it. Neither reaches an agent's own key. */
+  decided_by?: string
+  decision_note?: string
 }
 
 /** Lens economy.PaidFrom: the agent's LXC, one of its accounts, the monthly marketplace bill or its card. */
@@ -1632,10 +1636,11 @@ export const agentBankApi = {
   /** B19.10: once the workspace has a passkey, a decision carries an assertion over the approval's challenge. */
   /** B41.4 — approving with always_allow also saves that allowance for the approval's payee. */
   /** B55.19 — declining can say why (Lens B55.18); the agent sees it. */
-  decide: (approvalID: string, decision: 'approve' | 'deny', assertion?: PasskeyAssertion, alwaysAllow?: PayeeAllowance, reason?: string) =>
+  /** B28.42 — either decision can keep a note for the record (Lens B28.317); the agent is never told it. */
+  decide: (approvalID: string, decision: 'approve' | 'deny', assertion?: PasskeyAssertion, alwaysAllow?: PayeeAllowance, reason?: string, note?: string) =>
     decision === 'approve'
-      ? send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/approve`, { ...(assertion ? { assertion } : {}), ...(alwaysAllow ? { always_allow: alwaysAllow } : {}) })
-      : send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/deny`, { ...(assertion ? { assertion } : {}), ...(reason ? { reason } : {}) }),
+      ? send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/approve`, { ...(assertion ? { assertion } : {}), ...(alwaysAllow ? { always_allow: alwaysAllow } : {}), ...(note ? { note } : {}) })
+      : send<AgentApproval>('POST', `/api/agents/approvals/${e(approvalID)}/deny`, { ...(assertion ? { assertion } : {}), ...(reason ? { reason } : {}), ...(note ? { note } : {}) }),
   // B19.10 — passkeys and push, kept by Lens (B19.16).
   passkeys: () => getJSON<{ passkeys: Passkey[] | null }>('/api/agents/passkeys', { passkeys: 'list' }),
   // B55.2 — the phone keys Lens holds for the workspace (revoked ones included): the phone signs approvals too.

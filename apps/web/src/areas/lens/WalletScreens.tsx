@@ -48,6 +48,7 @@ import { CardExport } from './CardDisputes'
 import { TaskSays, stoppedSentence } from './PaymentProof'
 import { ListFileDownload } from './ListFile'
 import { AwaitingCryptoSend, useCryptoSendsWaiting } from './AgentCryptoSend'
+import { useDecisionRecord } from './decisionRecord'
 
 // B28.7 — the sidebar is wallet-first: Approvals and Statements are destinations of their own, not
 // regions a person scrolls to inside Agent Wallets. Both read the same cache as Agent Wallets and Home,
@@ -252,6 +253,11 @@ function ApprovalsPage() {
   ]
     .sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
     .slice(0, DECIDED_SHOWN)
+  // B28.42 — who decided each one, and the note they kept (Lens B28.317).
+  const record = useDecisionRecord(
+    decided.flatMap((d) => ('a' in d ? [d.a] : [])),
+    nameOf,
+  )
   const decides = !keys.onlyThePhone && !keys.noLiveKey && !keys.hold
   // B61.153 (B41.33) — ticking several is for a workspace that signs nothing: one passkey over many approvals needs Lens B41.204.
   const pickable = decides && !keys.signed
@@ -569,6 +575,8 @@ function ApprovalsPage() {
                             <>
                               {what} · <span className="font-figure">{formatDecided(decidedAt(a))}</span>
                               {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                              {record.by(a)}
+                              {record.note(a)}
                               {/* B28.39 — an approval not used yet says when it ends. */}
                               {a.status === 'approved' && a.expires_at ? (
                                 <span className="block" data-testid="decided-ends">

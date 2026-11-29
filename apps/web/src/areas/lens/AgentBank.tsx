@@ -29,6 +29,7 @@ import { AgentCardPanel } from './AgentCardPanel'
 import { AgentSettings, ArchivedSettings, ClaimAgent } from './AgentSettings'
 import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
 import { DeclineForm, declinedText } from './Decline'
+import { useDecisionRecord } from './decisionRecord'
 import { approvalSheetTo, expiresText } from './ApprovalSheet'
 import { AgentCredentialCard } from './AgentCredential'
 import { Lxc, pegQuery, useLensWords, useLxcText } from './money'
@@ -1874,10 +1875,10 @@ export function Approvals({
   const [swiping, setSwiping] = useState<{ id: string; dx: number } | null>(null)
   // B55.19 — the waiting row whose Decline form is open.
   const [declining, setDeclining] = useState<string | null>(null)
-  const decideOne = async (a: AgentApproval, decision: 'approve' | 'deny', allow?: PayeeAllowance, reason?: string): Promise<React.ReactNode> => {
+  const decideOne = async (a: AgentApproval, decision: 'approve' | 'deny', allow?: PayeeAllowance, reason?: string, note?: string): Promise<React.ReactNode> => {
     // B19.10: once the workspace has a passkey, Lens takes a decision only signed with one — Face ID
     // (or Touch ID, or the device's PIN) asks here, over a challenge naming this approval alone.
-    await agentBankApi.decide(a.id, decision, signed ? await signApproval(a.id, allow) : undefined, allow, reason)
+    await agentBankApi.decide(a.id, decision, signed ? await signApproval(a.id, allow) : undefined, allow, reason, note)
     const p = held[a.id]
     if (decision === 'deny') return declinedText(nameOf(a.agent_id), a)
     // B41.4 — the rule saved with the approval.
@@ -1904,9 +1905,9 @@ export function Approvals({
       qc.invalidateQueries({ queryKey: ['agent-statement'] }),
     ])
   const decide = useMutation({
-    mutationFn: async ({ a, decision, allow, reason }: { a: AgentApproval; decision: 'approve' | 'deny'; allow?: PayeeAllowance; reason?: string }) => ({
+    mutationFn: async ({ a, decision, allow, reason, note }: { a: AgentApproval; decision: 'approve' | 'deny'; allow?: PayeeAllowance; reason?: string; note?: string }) => ({
       ok: true,
-      text: await decideOne(a, decision, allow, reason),
+      text: await decideOne(a, decision, allow, reason, note),
     }),
     onSuccess: (o, { decision }) => {
       playSound(decision === 'approve' ? 'approved' : 'declined')
@@ -1978,6 +1979,8 @@ export function Approvals({
     e.preventDefault()
   }
   const decided = all.filter((a) => a.status !== 'pending').slice(0, 5)
+  // B28.42 — who decided each one, and the note they kept (Lens B28.317).
+  const record = useDecisionRecord(decided, nameOf)
   const what = (a: AgentApproval) =>
     a.reason ? a.reason : a.model ? `a request to ${a.model}` : a.payee ? `a payment to ${PAYEE_KIND[a.payee.kind] ?? 'an account'}` : 'a payment'
   // B23.10: a payment names who it pays and why (Lens B23.5), so the person approving sees the payee. The
@@ -2152,7 +2155,7 @@ export function Approvals({
                   {onlyThePhone ? (
                     <OnThePhone>Approve this on your phone: it is waiting in Talyvor there.</OnThePhone>
                   ) : hold ? null : declining === a.id ? (
-                    <DeclineForm disabled={busy} onDecline={(reason) => decide.mutate({ a, decision: 'deny', reason })} onCancel={() => setDeclining(null)} />
+                    <DeclineForm disabled={busy} onDecline={(reason, note) => decide.mutate({ a, decision: 'deny', reason, note })} onCancel={() => setDeclining(null)} />
                   ) : (
                   <div className="flex w-full flex-col gap-2 wide:w-auto wide:flex-row wide:items-center">
                     {/* B57.15 — Review opens the approval sheet over this page, with what pays it and the budget left after. */}
@@ -2195,12 +2198,14 @@ export function Approvals({
                       </>
                     ) : null}
                     {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                    {record.by(a)}
                     {/* B28.39 — an approval not used yet says when it ends. */}
                     {a.status === 'approved' && a.expires_at ? (
                       <>
                         . Not used yet: it expires <span className="font-figure">{expiresText(a.expires_at).replace(/^T/, 't')}</span>
                       </>
                     ) : null}
+                    {record.note(a)}
                   </>
                 }
               >
