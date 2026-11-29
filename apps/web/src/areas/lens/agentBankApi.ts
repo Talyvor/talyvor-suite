@@ -1096,6 +1096,23 @@ export interface PersonFinding {
 /** A change to PersonFinding: what is left out stays as it is. */
 export type PersonFindingChange = Partial<Pick<PersonFinding, 'name' | 'by_name' | 'by_phone' | 'by_email'>>
 
+/** Lens economy.AgentFundRequest (B28.73): a key asked to fund an agent; nothing moves until a person approves it. */
+export interface AgentFundRequest {
+  id: string
+  agent_id: string
+  amount_ulxc: number
+  idempotency_key: string
+  status: 'pending' | 'approved' | 'declined'
+  /** who filed it, in Lens's words: "workspace_key:key:<key id>", "jwt:user:<user>" (":role:<role>" for a role) */
+  requested_by: string
+  created_at: string
+  decided_at?: string
+  decided_by?: string
+  approval_url: string
+  /** the agent's balance once the approval funded it; null otherwise */
+  balance_ulxc: number | null
+}
+
 /** A refusal, with the sentence Lens gave for it. */
 export class AgentBankError extends ApiError {
   constructor(
@@ -1632,6 +1649,13 @@ export const agentBankApi = {
     send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/keys/enrolments/${e(id)}/challenge`),
   approveEnrolment: (id: string, assertion: PasskeyAssertion) => send<KeyEnrolment>('POST', `/api/agents/keys/enrolments/${e(id)}/approve`, { assertion }),
   declineEnrolment: (id: string) => send<KeyEnrolment>('POST', `/api/agents/keys/enrolments/${e(id)}/decline`),
+  // B28.471 — a fund request the owner's SDK or an assistant filed (Lens B28.73), opened from its approval link and decided
+  // by the person signed in: approving funds the agent once, declining moves nothing.
+  fundRequest: (id: string) => getJSON<AgentFundRequest>(`/api/fund-requests/${e(id)}`, { id: 'string', agent_id: 'string', amount_ulxc: 'number', status: 'string' }),
+  decideFundRequest: (id: string, decision: 'approve' | 'decline') =>
+    decision === 'approve'
+      ? send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/approve`)
+      : send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/decline`),
   // B55.54 — a recovery code, and a key back when every key of the workspace was removed (Lens B55.48).
   recoveryCodeChallenge: () => send<{ challenge: string; allow_credentials: string[] | null }>('POST', '/api/agents/keys/recovery-code/challenge'),
   newRecoveryCode: (assertion: PasskeyAssertion) => send<{ recovery_code: string }>('POST', '/api/agents/keys/recovery-code', { assertion }),
