@@ -208,6 +208,34 @@ describe('the approval sheet', () => {
     expect(within(sheet).queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
   })
 
+  // B28.39 — an approval the agent has not used yet ends 24 hours from the tap (Lens B50.18, proven over these routes by
+  // B28.314): the sheet and the Decided row say until when, and once Lens reads it expired, that nothing was paid.
+  it('says until when an unused approval lasts, and that one past its end expired unused with nothing paid', async () => {
+    mockBff({
+      approvals: [
+        acme({ status: 'approved', decided_at: '2026-11-13T09:20:00Z' }),
+        acme({ id: 'apr_B', status: 'expired', decided_at: '2026-11-13T09:20:00Z', expires_at: '2026-11-14T09:20:00Z' }),
+      ],
+    })
+    let sheet = await openSheet('/approvals?approval=apr_A')
+    expect(within(sheet).getByTestId('approval-sheet-ends')).toHaveTextContent(
+      /^Not used yet: it goes through the next time Research sends it, once, until tomorrow at 09:17\. After that it expires and Research asks you again\.$/,
+    )
+    const rows = await screen.findByTestId('approvals-decided')
+    const unused = rows.querySelector<HTMLElement>('[data-decided="apr_A"]')!
+    expect(within(unused).getByTestId('decided-ends')).toHaveTextContent(/^Not used yet: it expires tomorrow at 09:17$/)
+    const lapsed = rows.querySelector<HTMLElement>('[data-decided="apr_B"]')!
+    expect(lapsed).toHaveTextContent('Approved, but not used within 24 hours')
+    expect(within(lapsed).getByText('Expired')).toBeInTheDocument()
+    expect(within(lapsed).queryByTestId('decided-ends')).toBeNull()
+    cleanup()
+    sheet = await openSheet('/approvals?approval=apr_B')
+    expect(within(sheet).getByTestId('approval-sheet-state')).toHaveTextContent(
+      /^This approval expired: Research did not use it within 24 hours, so nothing was paid\. If Research asks again, it waits for you again\.$/,
+    )
+    expect(within(sheet).queryByTestId('approval-sheet-ends')).toBeNull()
+  })
+
   it('sends nothing from a workspace whose only key is the phone’s', async () => {
     const { decisions } = mockBff({ phoneOnly: true })
     const sheet = await openSheet('/?approval=apr_A')

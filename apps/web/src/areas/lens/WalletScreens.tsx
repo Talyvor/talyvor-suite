@@ -569,6 +569,12 @@ function ApprovalsPage() {
                             <>
                               {what} · <span className="font-figure">{formatDecided(decidedAt(a))}</span>
                               {a.approved_by_agent_id ? ` by ${nameOf(a.approved_by_agent_id)}` : null}
+                              {/* B28.39 — an approval not used yet says when it ends. */}
+                              {a.status === 'approved' && a.expires_at ? (
+                                <span className="block" data-testid="decided-ends">
+                                  Not used yet: it expires <span className="font-figure">{lower(expiresText(a.expires_at))}</span>
+                                </span>
+                              ) : null}
                               {/* B62.10 — a payment it approved that was stopped says why (Lens B62.9). */}
                               {a.stopped ? (
                                 <span className="block text-danger" data-testid="decided-stopped">

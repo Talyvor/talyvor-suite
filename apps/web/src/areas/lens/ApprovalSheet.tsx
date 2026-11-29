@@ -58,6 +58,8 @@ export function ApprovalSheetHost() {
   return <ApprovalSheet key={id} id={id} onClose={close} />
 }
 
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
 /** "Tomorrow at 09:17", "Today at 18:02" or "16 Nov at 09:17", on this device's clock. */
 export function expiresText(iso: string, now = new Date()): string {
   const d = new Date(iso)
@@ -304,8 +306,18 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
           !pending ? (
             <>
               <p className="text-body text-ink" data-testid="approval-sheet-state">
-                {a.status === 'expired' ? `This request expired. If ${name} asks again, it waits for you again.` : `Already decided: ${DECIDED[a.status] ?? 'closed'}.`}
+                {a.status !== 'expired'
+                  ? `Already decided: ${DECIDED[a.status] ?? 'closed'}.`
+                  : a.decided_at
+                  ? `This approval expired: ${name} did not use it within 24 hours, so nothing was paid. If ${name} asks again, it waits for you again.`
+                  : `This request expired. If ${name} asks again, it waits for you again.`}
               </p>
+              {a.status === 'approved' && a.expires_at ? (
+                <p className="text-body text-ink-2" data-testid="approval-sheet-ends">
+                  Not used yet: it goes through the next time {name} sends it, once, until {lower(expiresText(a.expires_at))}. After that it expires
+                  and {name} asks you again.
+                </p>
+              ) : null}
               {/* B62.10 — a payment it approved that was stopped says why (Lens B62.9), and a used one opens its proof. */}
               {a.stopped ? (
                 <p className="text-body text-danger" data-testid="approval-stopped">

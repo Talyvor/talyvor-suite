@@ -104,7 +104,7 @@
   "src/areas/lens/AllowanceCard.test.tsx": 5,
   "src/areas/lens/AlwaysAllow.test.tsx": 4,
   "src/areas/lens/ApprovalInbox.test.tsx": 17,
-  "src/areas/lens/ApprovalSheet.test.tsx": 18,
+  "src/areas/lens/ApprovalSheet.test.tsx": 19,
   "src/areas/lens/Approve.test.tsx": 27,
   "src/areas/lens/BillingReturn.test.tsx": 19,
   "src/areas/lens/billingTimingContract.test.ts": 3,
