@@ -6,10 +6,11 @@ import { Button, Face, Layer, Money, SheetFrame, moneyMoved, showSnack } from '@
 import { ApiError } from '../../lib/api'
 import { useAuthMeReader } from '../../lib/authMe'
 import { isSessionExpired } from '../../lib/productState'
-import { BOOK_KEY } from './AgentBank'
+import { BOOK_KEY, OnThePhone, useKeys } from './AgentBank'
 import { type AgentFundRequest, AgentBankError, agentBankApi, useAccount } from './agentBankApi'
 import { keysApi } from './keysApi'
 import { useMoney } from './money'
+import { approveFundRequestSigned } from './passkeys'
 
 // FundRequestSheet.tsx — B28.471: the approval link the owner's SDK and the owner_fund_agent tool answer (Lens B28.73),
 // https://app.talyvor.com/agents/<agent id>?fund_request=<id>, opens over the agent's page a sheet in the approval
@@ -17,6 +18,9 @@ import { useMoney } from './money'
 // approves it; then Lens funds the agent once, its posting's ref the request's key. A decided one says how it was decided.
 // B57.232 — in Pocket, as the reference's fund sheet: the account it comes from and what that holds, and in words when
 // the request is for more than is there. Approve stays: Lens is the one that refuses.
+// B28.478 — once the workspace holds a key, Approve is signed (Lens B50.67): each press reads a fresh challenge and the
+// passkey signs it here, as an approval card's does. When only the phone holds a key it is approved there, as Approvals
+// says (B61.153); Decline is never signed.
 
 export const fundRequestKey = (id: string) => ['fund-request', id]
 
@@ -51,6 +55,7 @@ function useWho() {
 
 /** What went wrong, in words: never Lens's sentence or a µLXC count. */
 function refusal(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'NotAllowedError') return 'Cancelled. Nothing moved.'
   if (isSessionExpired(err)) return 'Nothing was decided. Sign in again, then try once more.'
   if (err instanceof AgentBankError && err.status === 403) return 'Only the owner, an admin or Finance can decide this, signed in. Nothing moved.'
   if (err instanceof AgentBankError && err.status === 409) return 'This can’t be approved: the company’s account may not hold enough. Nothing moved.'
@@ -108,11 +113,14 @@ function Sheet({ r, onClose }: { r: AgentFundRequest; onClose: () => void }) {
   // The reference's words for a person's own account; this sheet's own for a company's.
   const ours = useAccount().shows?.owner === 'Your account' ? 'your account' : 'your company’s account'
   const holds = book.data?.unallocated_ulxc
+  const keys = useKeys()
+  const onThePhone = keys.onlyThePhone || keys.noLiveKey
 
   // One press decides once: a second press before the first answer sends nothing.
   const sent = useRef(false)
   const decide = useMutation({
-    mutationFn: (decision: 'approve' | 'decline') => agentBankApi.decideFundRequest(r.id, decision),
+    mutationFn: (decision: 'approve' | 'decline') =>
+      decision === 'approve' ? approveFundRequestSigned(r.id) : agentBankApi.decideFundRequest(r.id, decision),
     onSuccess: (got, decision) => {
       qc.setQueryData(fundRequestKey(r.id), got)
       playSound(decision === 'approve' ? 'approved' : 'declined')
@@ -185,9 +193,13 @@ function Sheet({ r, onClose }: { r: AgentFundRequest; onClose: () => void }) {
                   {refusal(decide.error)}
                 </p>
               ) : null}
-              <Button size="lg" className="w-full" disabled={decide.isPending} onClick={() => press('approve')}>
-                Approve
-              </Button>
+              {onThePhone ? (
+                <OnThePhone>Approve this on your phone: it is waiting in Talyvor there.</OnThePhone>
+              ) : (
+                <Button size="lg" className="w-full" disabled={decide.isPending} onClick={() => press('approve')}>
+                  Approve
+                </Button>
+              )}
               <Button variant="secondary" size="lg" className="w-full" disabled={decide.isPending} onClick={() => press('decline')}>
                 Decline
               </Button>

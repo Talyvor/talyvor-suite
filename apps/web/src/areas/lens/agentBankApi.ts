@@ -1693,9 +1693,12 @@ export const agentBankApi = {
   // B28.471 — a fund request the owner's SDK or an assistant filed (Lens B28.73), opened from its approval link and decided
   // by the person signed in: approving funds the agent once, declining moves nothing.
   fundRequest: (id: string) => getJSON<AgentFundRequest>(`/api/fund-requests/${e(id)}`, { id: 'string', agent_id: 'string', amount_ulxc: 'number', status: 'string' }),
-  decideFundRequest: (id: string, decision: 'approve' | 'decline') =>
+  // B28.478 — once the workspace holds a key, approving is signed over this challenge (Lens B50.67); decline never is.
+  fundRequestChallenge: (id: string) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/fund-requests/${e(id)}/challenge`),
+  decideFundRequest: (id: string, decision: 'approve' | 'decline', assertion?: PasskeyAssertion) =>
     decision === 'approve'
-      ? send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/approve`)
+      ? send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/approve`, assertion ? { assertion } : {})
       : send<AgentFundRequest>('POST', `/api/fund-requests/${e(id)}/decline`),
   // B55.54 — a recovery code, and a key back when every key of the workspace was removed (Lens B55.48).
   recoveryCodeChallenge: () => send<{ challenge: string; allow_credentials: string[] | null }>('POST', '/api/agents/keys/recovery-code/challenge'),

@@ -468,6 +468,7 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/agents/keys/enrolments/x1/challenge", body: `{}`},
 		{method: http.MethodPost, path: "/api/agents/keys/enrolments/x1/approve", body: `{"assertion":{"credential_id":"c","client_data_json":"j","authenticator_data":"a","signature":"s"}}`},
 		{method: http.MethodPost, path: "/api/agents/keys/enrolments/x1/decline", body: `{}`},
+		{method: http.MethodPost, path: "/api/fund-requests/x1/challenge", body: `{}`},
 		{method: http.MethodPost, path: "/api/fund-requests/x1/approve", body: `{}`},
 		{method: http.MethodPost, path: "/api/fund-requests/x1/decline", body: `{}`},
 		// B55.54 — a new recovery code, and a key back when every key was removed.

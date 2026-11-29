@@ -4,12 +4,15 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FundRequestSheetHost } from './FundRequestSheet'
 import { AppMoney } from './money'
+import { b64u } from './passkeys'
 
 // B28.471 — https://app.talyvor.com/agents/<agent id>?fund_request=<id>, the approval link the owner's SDK and the
 // owner_fund_agent tool answer (Lens B28.73), opens over the agent's page the request read by its id: the amount, the
 // agent and who asked. Approve posts to …/approve once (Lens funds the agent: one posting, its ref the request's key);
 // Decline posts to …/decline and never to approve. A decided request says how it was decided. The BFF is mocked at the
 // wire with what those routes answer.
+// B28.478 — once the workspace holds a key, Lens approves only with an assertion over the request's challenge (Lens
+// B50.67) and answers 403 without one, as the mocked Lens here does. The authenticator is stubbed (jsdom has none).
 
 const M = 1_000_000
 const request = (over: object = {}) => ({
@@ -22,12 +25,18 @@ function Where() {
   return <span data-testid="where">{useLocation().search}</span>
 }
 
-function open(asked: Record<string, unknown> | null, holds = 10_000 * M) {
-  const calls: { method: string; url: string }[] = []
+const bytes = (s: string) => new TextEncoder().encode(s)
+
+/** Which keys the workspace holds: none, a passkey this browser signs with, or only the phone's key. */
+type Keys = 'none' | 'passkey' | 'phone'
+
+function open(asked: Record<string, unknown> | null, holds = 10_000 * M, keys: Keys = 'none', cancel = false) {
+  const calls: { method: string; url: string; body?: string }[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
-    calls.push({ method, url })
+    const body = init?.body == null ? undefined : String(init.body)
+    calls.push({ method, url, body })
     const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
     if (url === '/auth/me') return json({ mode: 'oidc', authenticated: true, user: { sub: 'user-owner', email: 'o@example.com' } })
     if (url === '/api/lxc/topup-options') return json({ allowed_usd_cents: [1000], billing_enabled: true, usd_per_lxc: 0.1 })
@@ -38,12 +47,27 @@ function open(asked: Record<string, unknown> | null, holds = 10_000 * M) {
         agents: [{ id: 'agt_1', name: 'Research', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:00:00Z', owner_user_id: 'ws_1' }],
       })
     if (url === '/api/fund-requests/afr_1' && method === 'GET') return asked ? json(asked) : json({ error: 'economy: no such fund request' }, 404)
+    if (url === '/api/agents/passkeys') return json({ passkeys: keys === 'passkey' ? [{ credential_id: b64u(bytes('cred1')), name: 'This Mac', created_at: '2026-11-01T09:00:00Z' }] : [] })
+    if (url === '/api/money/devices') return json({ devices: keys === 'phone' ? [{ id: 'dev_1', name: 'iPhone', created_at: '2026-11-01T09:00:00Z' }] : [] })
+    if (url === '/api/fund-requests/afr_1/challenge' && method === 'POST')
+      return json({ challenge: b64u(bytes('challenge-afr_1')), allow_credentials: keys === 'passkey' ? [b64u(bytes('cred1'))] : [], user_verification: 'required', fund_request: asked })
+    if (url === '/api/fund-requests/afr_1/approve' && method === 'POST' && keys !== 'none' && !(body && JSON.parse(body).assertion))
+      return json({ error: 'economy: this workspace approves with its passkey or the phone’s key' }, 403)
     if (url === '/api/fund-requests/afr_1/approve' && method === 'POST')
       return json({ ...asked, status: 'approved', decided_by: 'jwt:user:user-owner', decided_at: '2026-11-28T09:20:00Z', balance_ulxc: 5_000 * M })
     if (url === '/api/fund-requests/afr_1/decline' && method === 'POST')
       return json({ ...asked, status: 'declined', decided_by: 'jwt:user:user-owner', decided_at: '2026-11-28T09:20:00Z' })
     return json({ error: 'not here' }, 404)
   })
+  const get = vi.fn(async (opts: CredentialRequestOptions) => {
+    if (cancel) throw new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError')
+    const c = new TextDecoder().decode(opts.publicKey!.challenge as Uint8Array)
+    return {
+      rawId: bytes('cred1').buffer,
+      response: { clientDataJSON: bytes(`cd-${c}`).buffer, authenticatorData: bytes('authdata').buffer, signature: bytes(`sig-over-${c}`).buffer },
+    }
+  })
+  Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AppMoney>
@@ -77,7 +101,38 @@ describe('a fund request opened from its approval link', () => {
     fireEvent.click(approve)
     fireEvent.click(approve)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(''))
-    expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/approve'])
+    expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/challenge', '/api/fund-requests/afr_1/approve'])
+    // A workspace with no key approves with no assertion, as before (the BFF sends Lens no body).
+    expect(JSON.parse(calls.find((c) => c.url === '/api/fund-requests/afr_1/approve')!.body!)).toEqual({})
+  })
+
+  it('in a workspace with a passkey, Approve signs the request’s challenge and sends only the assertion', async () => {
+    const calls = open(request(), 10_000 * M, 'passkey')
+    await screen.findByRole('dialog', { name: 'Add money to Research' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(''))
+    expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/challenge', '/api/fund-requests/afr_1/approve'])
+    const sent = JSON.parse(calls.find((c) => c.url === '/api/fund-requests/afr_1/approve')!.body!)
+    expect(sent).toEqual({
+      assertion: { credential_id: b64u(bytes('cred1')), client_data_json: b64u(bytes('cd-challenge-afr_1')), authenticator_data: b64u(bytes('authdata')), signature: b64u(bytes('sig-over-challenge-afr_1')) },
+    })
+  })
+
+  it('a cancelled passkey approves nothing and leaves the request waiting, in one sentence', async () => {
+    const calls = open(request(), 10_000 * M, 'passkey', true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Cancelled. Nothing moved.')
+    expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/challenge'])
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  })
+
+  it('when only the phone holds a key, the sheet says to approve on the phone and offers no Approve', async () => {
+    const calls = open(request(), 10_000 * M, 'phone')
+    expect((await screen.findByTestId('on-the-phone')).textContent).toContain('Approve this on your phone: it is waiting in Talyvor there.')
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(''))
+    expect(posts(calls)).toEqual(['/api/fund-requests/afr_1/decline'])
   })
 
   // B57.232 — in Pocket, as the reference's fund sheet: the account it comes from and what that holds, and in words when

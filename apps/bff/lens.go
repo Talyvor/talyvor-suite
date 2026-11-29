@@ -575,6 +575,7 @@ func newApp(cfg config, auth *authenticator) *app {
 	// B28.471 — a fund request the owner's SDK filed, opened from its link and decided by the person signed in (Lens
 	// B28.73). See fund_requests.go.
 	a.mux.HandleFunc("/api/fund-requests/{id}", a.requireTenant(a.handleFundRequest))
+	a.mux.HandleFunc("/api/fund-requests/{id}/challenge", a.requireTenant(a.handleFundRequestChallenge))
 	a.mux.HandleFunc("/api/fund-requests/{id}/approve", a.requireTenant(a.handleFundRequestDecision("approve")))
 	a.mux.HandleFunc("/api/fund-requests/{id}/decline", a.requireTenant(a.handleFundRequestDecision("decline")))
 	a.mux.HandleFunc("/api/agents/{id}/wallet-moves", a.requireTenant(a.handleWalletMoves))
