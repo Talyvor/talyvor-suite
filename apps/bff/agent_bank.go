@@ -340,6 +340,10 @@ func agentRulesFields(w http.ResponseWriter, raw []byte) ([]byte, bool) {
 		ActiveFrom      string                    `json:"active_from"`
 		ActiveUntil     string                    `json:"active_until"`
 		Timezone        string                    `json:"timezone"`
+		// B41.9 — quiet hours (Lens B41.109), "HH:MM" in Timezone: every payment the agent starts in them waits for
+		// approval. Absent keeps what Lens holds; "" and "" clears them.
+		QuietFrom  *string `json:"quiet_from,omitempty"`
+		QuietUntil *string `json:"quiet_until,omitempty"`
 		// B19.6 — Lens replaces every other rule on a save, so this is carried back as it was read.
 		PauseOnUnusualSpend bool `json:"pause_on_unusual_spend"`
 		// B59.19 — "Can use Instant transfer" (Lens B59.15), off by default. Absent (null) keeps what Lens holds, so a

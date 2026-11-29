@@ -59,7 +59,7 @@ const MORE_LIMITS = [
   ['weekly_limit_minor', 'At most a week'],
 ] as const
 type LimitField = MinorLimit
-type Switched = LimitField | 'hours' | 'payees' | 'allow' | 'models' | 'listings' | 'rate' | 'merchants'
+type Switched = LimitField | 'hours' | 'quiet' | 'payees' | 'allow' | 'models' | 'listings' | 'rate' | 'merchants'
 
 /** Each limit's µLXC form, which a Lens older than B61.12 names alone: dollars at the peg. */
 const ULXC_OF: Record<LimitField, keyof AgentRules> = {
@@ -89,6 +89,9 @@ interface Draft {
   rate: string
   from: string
   until: string
+  /** B41.9 — quiet hours, as typed: every payment started in them waits for approval */
+  quietFrom: string
+  quietUntil: string
   timezone: string
   models: string[]
   providers: string[]
@@ -124,6 +127,7 @@ function draftOf(r: AgentRules, peg: number, currency: string, fx: FXRates | und
     on: {
       ...(Object.fromEntries(LIMIT_FIELDS.map((f) => [f, held[f] > 0])) as Record<LimitField, boolean>),
       hours: !!(r.active_from || r.active_until),
+      quiet: !!(r.quiet_from || r.quiet_until),
       payees: (r.allowed_payees ?? []).length > 0,
       allow: allowances.length > 0,
       models: (r.allowed_models ?? []).length > 0,
@@ -134,6 +138,8 @@ function draftOf(r: AgentRules, peg: number, currency: string, fx: FXRates | und
     rate: (r.requests_per_minute ?? 0) > 0 ? String(r.requests_per_minute) : '',
     from: r.active_from,
     until: r.active_until,
+    quietFrom: r.quiet_from ?? '',
+    quietUntil: r.quiet_until ?? '',
     timezone: r.timezone,
     models: r.allowed_models ?? [],
     providers: r.allowed_providers ?? [],
@@ -179,6 +185,10 @@ function bodyOf(d: Draft, was: Draft, instantShown: boolean, peg: number): Agent
   const merchants = d.on.merchants ? d.merchants : []
   const sameList = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
   const merchantsChanged = !sameList(merchants, was.on.merchants ? was.merchants : []) || !sameList(d.blockedMerchants, was.blockedMerchants)
+  // B41.9 — quiet hours are sent only when they changed: absent, Lens keeps what it holds, and a template names none.
+  const quiet = (x: Draft) => (x.on.quiet ? [x.quietFrom.trim(), x.quietUntil.trim()] : ['', ''])
+  const [quietFrom, quietUntil] = quiet(d)
+  const quietChanged = JSON.stringify(quiet(d)) !== JSON.stringify(quiet(was))
   const wasAllowances = was.on.allow ? Object.fromEntries(was.allowances.map(([id, t, per]) => [id, { amount_ulxc: usd(t) ?? 0, per }])) : {}
   return {
     currency: d.currency,
@@ -204,6 +214,7 @@ function bodyOf(d: Draft, was: Draft, instantShown: boolean, peg: number): Agent
     ...(JSON.stringify(allowances) !== JSON.stringify(wasAllowances) ? { payee_allowances: allowances } : {}),
     ...(instantShown && d.instant !== was.instant ? { may_instant_transfer: d.instant } : {}),
     ...(merchantsChanged ? { allowed_merchant_categories: merchants, blocked_merchant_categories: d.blockedMerchants } : {}),
+    ...(quietChanged ? { quiet_from: quietFrom, quiet_until: quietUntil } : {}),
   }
 }
 
@@ -271,6 +282,8 @@ function versionChanges(
   }
   const hours = (r: AgentRules) => (r.active_from || r.active_until ? `${r.active_from || 'any time'} to ${r.active_until || 'any time'} ${cityOf(r.timezone)} time` : 'any time')
   if (hours(was) !== hours(now)) out.push(`Hours: was ${hours(was)}, now ${hours(now)}`)
+  const quiet = (r: AgentRules) => (r.quiet_from ? `${r.quiet_from} to ${r.quiet_until} ${cityOf(r.timezone)} time` : 'none')
+  if (quiet(was) !== quiet(now)) out.push(`Quiet hours: was ${quiet(was)}, now ${quiet(now)}`)
   const lists: [keyof AgentRules, string, string, (id: string) => string][] = [
     ['allowed_payees', 'Who it may pay', 'anyone', payeeName],
     ['blocked_payees', 'Never pays', 'nobody', payeeName],
@@ -507,12 +520,21 @@ function RulesEditor({
               />
             </RuleRow>
           ))}
-          <RuleRow title="Only at certain hours" line={`${cityOf(d.timezone)} time`} on={d.on.hours} onSwitch={(on) => turn('hours', on)}>
-            <span className="flex items-center gap-2">
-              <Input type="time" aria-label={`${agent.name} works from`} disabled={!d.on.hours} value={d.from} onChange={(e) => set({ from: e.target.value })} />
-              <span className="text-body text-ink-3">to</span>
-              <Input type="time" aria-label={`${agent.name} works until`} disabled={!d.on.hours} value={d.until} onChange={(e) => set({ until: e.target.value })} />
-            </span>
+          <RuleRow title="Only at certain hours" line={`${cityOf(d.timezone)} time`} on={d.on.hours} onSwitch={(on) => turn('hours', on)} below>
+            <TimeSpan
+              labels={[`${agent.name} works from`, `${agent.name} works until`]}
+              disabled={!d.on.hours}
+              value={[d.from, d.until]}
+              onChange={(from, until) => set({ from, until })}
+            />
+          </RuleRow>
+          <RuleRow title="Quiet hours" line={`Every payment in them waits for your approval · ${cityOf(d.timezone)} time`} on={d.on.quiet} onSwitch={(on) => turn('quiet', on)} below>
+            <TimeSpan
+              labels={[`${agent.name}’s quiet hours from`, `${agent.name}’s quiet hours until`]}
+              disabled={!d.on.quiet}
+              value={[d.quietFrom, d.quietUntil]}
+              onChange={(quietFrom, quietUntil) => set({ quietFrom, quietUntil })}
+            />
           </RuleRow>
           <RuleRow title="Only these payees" line="Card shops count as payees" on={d.on.payees} onSwitch={(on) => turn('payees', on)}>
             {d.on.payees ? (
@@ -619,7 +641,44 @@ function MerchantChoices({ label, chosen, onChange }: { label: string; chosen: s
 }
 
 /** A rule: its name over its line, its value, and the switch that turns it on. */
-function RuleRow({ title, line, on, onSwitch, children }: { title: string; line?: React.ReactNode; on: boolean; onSwitch: (on: boolean) => void; children?: React.ReactNode }) {
+/** From and until on one line, a rule's two times. */
+function TimeSpan({ labels, disabled, value, onChange }: { labels: [string, string]; disabled: boolean; value: [string, string]; onChange: (from: string, until: string) => void }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Input type="time" className="min-w-0 flex-1" aria-label={labels[0]} disabled={disabled} value={value[0]} onChange={(e) => onChange(e.target.value, value[1])} />
+      <span className="text-body text-ink-3">to</span>
+      <Input type="time" className="min-w-0 flex-1" aria-label={labels[1]} disabled={disabled} value={value[1]} onChange={(e) => onChange(value[0], e.target.value)} />
+    </span>
+  )
+}
+
+function RuleRow({
+  title,
+  line,
+  on,
+  onSwitch,
+  below = false,
+  children,
+}: {
+  title: string
+  line?: React.ReactNode
+  on: boolean
+  onSwitch: (on: boolean) => void
+  /** its fields on their own line under the title and switch, for two times that need the room */
+  below?: boolean
+  children?: React.ReactNode
+}) {
+  if (below)
+    return (
+      <div className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-ink">{title}</div>
+          {line ? <div className="text-body text-ink-3">{line}</div> : null}
+        </div>
+        <Switch checked={on} aria-label={title} onCheckedChange={onSwitch} />
+        <div className="min-w-0 basis-full">{children}</div>
+      </div>
+    )
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0 wide:flex-nowrap">
       <div className="min-w-0 basis-full wide:basis-2/5">
