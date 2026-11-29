@@ -43,7 +43,8 @@ func newFakeLensAgentBank(t *testing.T) (*app, *fakeLensAgentBank) {
 				"message": "economy: payment of 6 LXC is above the agent's approval amount. Approval apr_x must be approved before it is sent"})
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/fund"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"agent_id": "agt_1", "balance_ulxc": 10_000_000})
-		case strings.HasSuffix(r.URL.Path, "/resume/challenge"), strings.HasSuffix(r.URL.Path, "/agents/resume-all/challenge"):
+		case strings.HasSuffix(r.URL.Path, "/resume/challenge"), strings.HasSuffix(r.URL.Path, "/agents/resume-all/challenge"),
+			strings.HasSuffix(r.URL.Path, "/end-date/challenge"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"challenge": "ch_1", "allow_credentials": []string{"cred_1"}, "user_verification": "required"})
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/resume"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"agent_id": "agt_1", "paused": false})
@@ -751,6 +752,36 @@ func TestAgentRenameAndArchiveReachLens(t *testing.T) {
 	}
 	if !strings.HasPrefix(f.got[1], "POST /v1/workspaces/") || !strings.HasSuffix(f.got[1], "/agents/agt_1/archive ") {
 		t.Fatalf("Lens got %q; want POST …/agents/agt_1/archive with no body", f.got[1])
+	}
+}
+
+// B28.35 — an agent's end date reaches Lens as its owner set it: a date, null to clear it, and the passkey's assertion
+// when one signed it; the challenge a later date or none is signed over names exactly that date.
+func TestAgentEndDateReachesLens(t *testing.T) {
+	a, f := newFakeLensAgentBank(t)
+	if rec := doJSON(a, http.MethodPatch, "/api/agents/agt_1", `{"ends_at":"2026-12-31T17:00:00Z"}`); rec.Code != http.StatusOK {
+		t.Fatalf("give it an end date = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/agents/agt_1/end-date-challenge", `{"ends_at":null}`); rec.Code != http.StatusOK {
+		t.Fatalf("the challenge for none = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPatch, "/api/agents/agt_1", `{"ends_at":null,"assertion":{"credential_id":"k1","client_data_json":"c","authenticator_data":"d","signature":"s"}}`); rec.Code != http.StatusOK {
+		t.Fatalf("clear it, signed = %d %s", rec.Code, rec.Body.String())
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []string{
+		`/agents/agt_1 {"name":null,"description":null,"ends_at":"2026-12-31T17:00:00Z"}`,
+		`/agents/agt_1/end-date/challenge {"ends_at":null}`,
+		`/agents/agt_1 {"name":null,"description":null,"ends_at":null,"assertion":{"credential_id":"k1","client_data_json":"c","authenticator_data":"d","signature":"s"}}`,
+	}
+	if len(f.got) != len(want) {
+		t.Fatalf("Lens got %q; want …%q", f.got, want)
+	}
+	for i := range want {
+		if !strings.HasSuffix(f.got[i], want[i]) {
+			t.Fatalf("Lens got %q; want …%q", f.got[i], want[i])
+		}
 	}
 }
 

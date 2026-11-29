@@ -11,6 +11,7 @@ import {
   type IconName,
   Input,
   KindTile,
+  Money,
   faceColours,
   faceOf,
   faceShapes,
@@ -23,7 +24,8 @@ import { DESIGN_ATTR } from '../../pocketPending'
 import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { PictureGallery } from '../../cards/HelperPicker'
 import { AGENT_PICTURES, lookFor, pictureOf } from '../../cards/agentPictures'
-import { type Agent, type AgentArchive, agentBankApi, refusalText, useAccount } from './agentBankApi'
+import { type Agent, type AgentArchive, type AgentEndLeft, agentBankApi, refusalText, useAccount } from './agentBankApi'
+import { setAgentEndDate } from './passkeys'
 
 // AgentSettings.tsx — B57.22: the Settings section of an agent's page, as Pocket's w-agent-research draws it. One row
 // for each thing the agent's owner can set or do; a row opens it over the page. Name and look and Archive are drawn
@@ -40,7 +42,7 @@ export interface SettingsForms {
 }
 
 // B61.14 — Automatic top-up and Pay another agent move LXC, which is parked: they are not drawn.
-type Open = 'look' | 'key' | 'card' | 'boost' | 'schedules' | 'prompts' | 'credential' | 'archive' | null
+type Open = 'look' | 'key' | 'card' | 'boost' | 'schedules' | 'prompts' | 'credential' | 'end' | 'archive' | null
 
 const CARD_CURRENCY: Record<string, string> = {
   gbp: 'pounds',
@@ -201,6 +203,110 @@ export function LookDialog({ agent, open, onClose }: { agent: Agent; open: boole
       {save.isError ? (
         <p role="alert" className="text-caption text-ink">
           {refusalText(save.error)}
+        </p>
+      ) : null}
+    </Dialog>
+  )
+}
+
+/** d as a datetime-local input shows it: this browser's time zone, to the minute. */
+function localInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function endDateText(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+function EndLeftLine({ left: l }: { left: AgentEndLeft }) {
+  if (l.what === 'crypto_wallet') return <>{`Its crypto wallet${l.network ? ` on ${l.network}` : ''}: ${l.why}`}</>
+  const currency = (l.currency ?? '').toUpperCase()
+  return (
+    <>
+      {l.currency && l.amount_minor !== undefined ? <Money minor={l.amount_minor} currency={currency} /> : null} in its {currency} account: {l.why}
+    </>
+  )
+}
+
+/** B28.35 — the agent's end date, as its Settings row says it. */
+export function endDateLine(agent: Agent): string {
+  const n = agent.name
+  if (agent.ended_at && agent.ends_at) {
+    const left = agent.end_left?.length ?? 0
+    return `Ended ${endDateText(agent.ends_at)}: ${n} is paused and what it held went back to the workspace${left > 0 ? `. ${left} left for you to move` : ''}`
+  }
+  if (agent.ends_at) return `Ends ${endDateText(agent.ends_at)}: then ${n} is paused and what it holds goes back to the workspace`
+  return `${n} has no end date. Give it one and at it ${n} is paused and what it holds goes back to the workspace`
+}
+
+/**
+ * B28.35 — an agent can be given an end date (Lens B28.311): at it the agent is paused and its whole balance goes back
+ * to the workspace in one withdraw, and each currency account to the company's. A first or earlier date applies at once;
+ * a later one, or none, is signed with the passkey once the workspace has one, as starting a paused agent again is.
+ */
+export function EndDateDialog({ agent, open, onClose }: { agent: Agent; open: boolean; onClose: () => void }) {
+  const qc = useQueryClient()
+  const n = agent.name
+  const current = agent.ends_at ?? null
+  const [when, setWhen] = useState(current ? localInput(new Date(current)) : '')
+  const set = useMutation({
+    mutationFn: (endsAt: string | null) => setAgentEndDate(agent.id, endsAt, current),
+    onSuccess: onClose,
+    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
+  })
+  // A datetime-local value carries no zone, and is read in this browser's.
+  const at = new Date(when)
+  const valid = when !== '' && !Number.isNaN(at.getTime())
+  const past = valid && at.getTime() <= Date.now()
+  const same = valid && current !== null && at.getTime() === Date.parse(current)
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`${n}’s end date`}
+      actions={
+        <>
+          <Button variant="secondary" disabled={set.isPending} onClick={onClose}>
+            Cancel
+          </Button>
+          {current ? (
+            <Button variant="secondary" disabled={set.isPending} onClick={() => set.mutate(null)}>
+              No end date
+            </Button>
+          ) : null}
+          <Button
+            disabled={!valid || past || same || set.isPending}
+            disabledReason={!valid ? 'Pick a date first.' : past ? 'Pick a time still to come.' : same ? 'Change the date first.' : undefined}
+            onClick={() => set.mutate(at.toISOString())}
+          >
+            {set.isPending ? 'Saving…' : 'Save'}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        At its end date {n} is paused and refused every payment of its own, and what it holds goes back to the workspace.
+        A later date, or none, asks for your passkey, as starting it again does.
+      </p>
+      <Field label="Ends">
+        <Input type="datetime-local" className="font-figure" value={when} disabled={set.isPending} onChange={(e) => setWhen(e.target.value)} />
+      </Field>
+      {agent.ended_at && (agent.end_left?.length ?? 0) > 0 ? (
+        <div className="grid gap-1.5" data-testid="agent-end-left">
+          <span className="text-body font-semibold text-ink-2">Left for you to move</span>
+          <ul className="grid gap-1 text-body text-ink">
+            {(agent.end_left ?? []).map((l, i) => (
+              <li key={`${l.what}-${l.account_id ?? l.network ?? i}`}>
+                <EndLeftLine left={l} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {set.isError ? (
+        <p role="alert" className="text-caption text-ink">
+          {refusalText(set.error)}
         </p>
       ) : null}
     </Dialog>
@@ -460,6 +566,7 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
           <div className="flex w-full items-center gap-3 border-t border-line py-2.5 text-reading" data-testid="agent-setting-Ownership">
             <RowBody icon="agents" title="Ownership" line={ownershipLine(agent, business)} chevron={false} />
           </div>
+          <SettingRow icon="clock" title="End date" line={endDateLine(agent)} onOpen={() => setOpen('end')} />
           <SettingRow
             icon="download"
             title="Archive"
@@ -473,6 +580,7 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
             <PromptSchedules agent={agent} />
           </Dialog>
         ) : null}
+        {open === 'end' ? <EndDateDialog agent={agent} open onClose={close} /> : null}
         <ArchiveDialog agent={agent} open={open === 'archive'} onClose={close} onArchived={onArchived} />
       </Card>
       {/* A form is drawn only while its dialog is open, so a key shown once is gone when it closes. */}
