@@ -122,6 +122,12 @@ func newFakeLensAgentBank(t *testing.T) (*app, *fakeLensAgentBank) {
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/schedules"):
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write(raw)
+		case strings.HasSuffix(r.URL.Path, "/agents/schedules/sch_1") && r.Method == http.MethodPatch: // B28.77: Lens B28.347's edit
+			_, _ = w.Write(raw)
+		case strings.HasSuffix(r.URL.Path, "/agents/schedules/sch_1/pause"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sch_1", "active": true, "paused": true})
+		case strings.HasSuffix(r.URL.Path, "/agents/schedules/sch_1/resume"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sch_1", "active": true, "paused": false})
 		case strings.HasSuffix(r.URL.Path, "/agents/schedules/sch_1"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"schedule_id": "sch_1", "active": false})
 		case strings.HasSuffix(r.URL.Path, "/agents/agt_1/topup") && r.Method == http.MethodGet:
@@ -473,6 +479,33 @@ func TestAgentSchedulesAndTopUpReachLens(t *testing.T) {
 		"PUT /v1/workspaces/" + ws + `/agents/agt_1/topup {"below_ulxc":5000000,"to_ulxc":8000000}`,
 	}
 	if ws == "" || strings.Join(f.got, "|") != strings.Join(want, "|") {
+		t.Fatalf("Lens received %q, want %q", f.got, want)
+	}
+}
+
+// B28.77 — editing a schedule is Lens's PATCH with only the fields sent (a cleared memo still sent, an absent field kept);
+// pausing and resuming reach Lens's own routes with no body, on the session's workspace.
+func TestAgentScheduleEditPauseResumeReachLens(t *testing.T) {
+	a, f := newFakeLensAgentBank(t)
+	if rec := doJSON(a, http.MethodPost, "/api/agents/schedules/sch_1/edit", `{"amount_ulxc":2500000,"every":"month","memo":"","workspace_id":"ws_other"}`); rec.Code != http.StatusOK {
+		t.Fatalf("edit = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/agents/schedules/sch_1/pause", `{"x":1}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"paused":true`) {
+		t.Fatalf("pause = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/agents/schedules/sch_1/resume", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"paused":false`) {
+		t.Fatalf("resume = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodGet, "/api/agents/schedules/sch_1/pause", ""); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET pause = %d, want 405", rec.Code)
+	}
+	ws := strings.Split(strings.TrimPrefix(strings.Fields(f.got[0])[1], "/v1/workspaces/"), "/")[0]
+	want := []string{
+		"PATCH /v1/workspaces/" + ws + `/agents/schedules/sch_1 {"amount_ulxc":2500000,"memo":"","every":"month"}`,
+		"POST /v1/workspaces/" + ws + "/agents/schedules/sch_1/pause ",
+		"POST /v1/workspaces/" + ws + "/agents/schedules/sch_1/resume ",
+	}
+	if ws == "" || ws == "ws_other" || strings.Join(f.got, "|") != strings.Join(want, "|") {
 		t.Fatalf("Lens received %q, want %q", f.got, want)
 	}
 }

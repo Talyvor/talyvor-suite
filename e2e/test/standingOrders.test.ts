@@ -7,7 +7,7 @@ import { standingOrders } from '../src/standingOrders.ts'
 
 // B30.132 — standing-orders against the stub Lens (selftest/stub-bank.ts, stub-payees.ts), whose tick pays a standing order's due
 // tick as a payment out under the tick's key: it passes when the tick pays once and the skip moves nothing, and FAILs when a
-// tick pays without a payment, pays twice, or a skipped tick moves money.
+// tick pays without a payment, pays twice, or a skipped tick moves money. B28.77: and FAILs when a paused order's due tick is paid.
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -36,13 +36,13 @@ async function onStub(broken: string): Promise<Verdict> {
   })
   const lens = new LensClient(`http://127.0.0.1:${port}`, 'standing-orders')
   const [user] = await lens.createUsers(1)
-  return standingOrders({ waitMs: 10_000, pollMs: 500 }).run({ app: { user }, env: { lens }, evidence: [] } as unknown as ScenarioCtx)
+  return standingOrders({ waitMs: 10_000, pollMs: 500, leadMs: 2_000, settleMs: 3_000 }).run({ app: { user }, env: { lens }, evidence: [] } as unknown as ScenarioCtx)
 }
 
 describe('standing-orders (B30.132)', () => {
   it.concurrent("passes when the due tick pays once as a payment out and the skipped one moves nothing", async () => {
     const v = await onStub('')
-    expect(v.detail).toMatch(/^a weekly £20\.00 order from Standing orders \d+'s GBP account paid its due tick once, as completed payment mpay_\S+ with one payment_out_hold on the account; the skipped tick a week on moved nothing and the order next pays \S+; cancelled, it reads inactive and the account holds £80\.00$/)
+    expect(v.detail).toMatch(/^a weekly £20\.00 order from Standing orders \d+'s GBP account paid its due tick once, as completed payment mpay_\S+ with one payment_out_hold on the account; the skipped tick a week on moved nothing and the order next paid \S+; paused, its tick due \S+ wrote no posting; resumed and edited, its tick due \S+ paid £15\.00 once as payment mpay_\S+; cancelled, it reads inactive and the account holds £65\.00$/)
     expect(v.pass).toBe(true)
   })
 
@@ -62,5 +62,12 @@ describe('standing-orders (B30.132)', () => {
     const v = await onStub('standing-order-skip-pays')
     expect(v.pass).toBe(false)
     expect(v.detail).toBe('a skipped tick must move nothing: the account went £80.00 → £60.00, with 2 payment_out_hold lines')
+  })
+
+  // B28.77 — the DONE line's half that fails: a paused order's due tick writes a posting.
+  it.concurrent('FAILs when a paused order’s due tick is paid', async () => {
+    const v = await onStub('standing-order-paused-pays')
+    expect(v.pass).toBe(false)
+    expect(v.detail).toMatch(/^a paused order's due tick must run nothing and write no posting: its runs went 2 → 3, the account £80\.00 → £65\.00, with 2 payment_out_hold lines$/)
   })
 }, 60_000)
