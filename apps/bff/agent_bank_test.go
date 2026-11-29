@@ -1187,3 +1187,16 @@ func TestAgentResumeCarriesTheAssertion(t *testing.T) {
 		t.Fatalf("Lens received %q, want %q", f.got, want)
 	}
 }
+
+// B61.149 — a screen that lists an agent with no card asks for it with X-Talyvor-No-Card: empty, and "none" comes back
+// as an answer, not a 404. Without the header (the phone's read) it is still Lens's 404, as above.
+func TestAgentWithNoCardIsAnEmptyAnswerWhenAsked(t *testing.T) {
+	a, _ := newFakeLensAgentBank(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/agents/agt_1/card", nil)
+	req.Header.Set("X-Talyvor-No-Card", "empty")
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"authorizations":[],"card":null}` {
+		t.Fatalf("read = %d %s, want 200 {\"authorizations\":[],\"card\":null}", rec.Code, rec.Body.String())
+	}
+}

@@ -42,7 +42,7 @@ import (
 //	POST /api/agents/{id}/claim                        B19.23: the signed-in person becomes an ownerless agent's owner
 //	PATCH /api/agents/{id}              {"name"?, "description"?, "colour"?, "face"?, "picture"?}   B28.21: rename it, describe it; B57.124: its helper; B57.22: its face; B61.102: its picture
 //	POST /api/agents/{id}/archive                      B28.21: retire it — its balance back to the workspace, its keys revoked
-//	GET  /api/agents/{id}/card                         B19.24: its test-mode card and every purchase on it (404: none)
+//	GET  /api/agents/{id}/card                         B19.24: its test-mode card and every purchase on it (404: none; B61.149: {"card": null} with X-Talyvor-No-Card: empty)
 //	POST /api/agents/{id}/card          {cardholder}   B19.24: issue it one, the cardholder's name and billing address
 //	POST /api/agents/{id}/pay           {"to_agent_id", "amount_ulxc", "memo"}   pay another of this workspace's agents
 //	GET  /api/agents/approvals                         what the agents' rules sent to a person, newest first (B28.59: ?format=csv as a CSV)
@@ -822,6 +822,10 @@ func (a *app) handleAgentCard(w http.ResponseWriter, r *http.Request, t tenant) 
 		return
 	}
 	if r.Method == http.MethodGet {
+		if r.Header.Get("X-Talyvor-No-Card") == "empty" {
+			a.agentCardOrNone(w, r, t, suffix)
+			return
+		}
 		a.agentBankRelay(w, r, t, http.MethodGet, suffix, nil)
 		return
 	}
@@ -844,6 +848,47 @@ func (a *app) handleAgentCard(w http.ResponseWriter, r *http.Request, t tenant) 
 	// UPSTREAM-BINDS-ONLY lensAgentCardBody: none
 	body, _ := json.Marshal(in)
 	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+}
+
+// agentCardOrNone — B61.149: GET /api/agents/{id}/card with X-Talyvor-No-Card: empty. An agent with no card is an
+// answer, not an error: Lens's 404 "this agent has no card" comes back 200 {"card": null, "authorizations": []}, so the
+// screens that list agents ask no request that fails. Every other answer is Lens's, as the plain read relays it. The
+// phone still reads the 404 (talyvor-mobile bff-client), which is why the empty answer is asked for, not the default.
+func (a *app) agentCardOrNone(w http.ResponseWriter, r *http.Request, t tenant, suffix string) {
+	held := &heldReply{header: http.Header{}}
+	a.agentBankRelay(held, r, t, http.MethodGet, suffix, nil)
+	if held.status == http.StatusNotFound && strings.Contains(held.body.String(), "has no card") {
+		writeJSON(w, http.StatusOK, map[string]any{"card": nil, "authorizations": []any{}})
+		return
+	}
+	for k, v := range held.header {
+		w.Header()[k] = v
+	}
+	w.WriteHeader(held.status)
+	// nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter -- the relay's own JSON body, and every response carries nosniff (setSecurityHeaders)
+	_, _ = w.Write(held.body.Bytes())
+}
+
+// heldReply keeps a relay's answer so agentCardOrNone can read it before the browser does.
+type heldReply struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (h *heldReply) Header() http.Header { return h.header }
+
+func (h *heldReply) WriteHeader(status int) {
+	if h.status == 0 {
+		h.status = status
+	}
+}
+
+func (h *heldReply) Write(p []byte) (int, error) {
+	if h.status == 0 {
+		h.status = http.StatusOK
+	}
+	return h.body.Write(p)
 }
 
 // handleAgentCardFreeze — POST /api/agents/{id}/card/freeze and /card/unfreeze (B28.360, for B28.97): Lens stops
