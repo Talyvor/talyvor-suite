@@ -21,6 +21,8 @@ import { type CurrencyAccount, agentBankApi, newMoveKey, refusalText, useAccount
 // B57.179 — drawn as Pocket Live's fund and take panels: the Sandbox label beside the heading, the line, the three amounts
 // the reference offers (50, 100 and 200 in the account's currency, 100 to begin with) over the typed amount, and on
 // Wallets the two buttons side by side under each agent's row. The review step stays, as Wallets' Add money has it.
+// B61.139 — Continue off says why: the steps, then a missing account (the agent's, or the owner's own: "You have no Euro
+// account yet."), and only then the amount. The owner's own account in that currency opens here, in one step.
 
 export type FundingDirection = 'to_agent' | 'to_company'
 
@@ -95,7 +97,8 @@ export function AgentFundingDialog({
   const minor = currency ? typedMinor(amount, currency) : null
   const toAgent = direction === 'to_agent'
   // The reference's words: "the company account" for a business, "your account" for a person's own.
-  const ours = shows?.owner === 'Your account' ? 'your account' : 'the company account'
+  const personal = shows?.owner === 'Your account'
+  const ours = personal ? 'your account' : 'the company account'
   const title = toAgent ? `Add money to ${agent.name}` : `Take back from ${agent.name}`
   // B61.129 — a small job: once Lens has answered, the button ticks, then the panel closes.
   const tick = useDoneTick()
@@ -115,6 +118,16 @@ export function AgentFundingDialog({
   })
   const { steps, missing } = useMoneySteps('agent', currency || undefined)
   const ready = !missing && agentAccount !== undefined && companyAccount !== undefined && minor !== null
+  const kind = accountWords(currency)
+  const why = missing
+    ? STEPS_FIRST
+    : agentAccount === undefined
+      ? `${agent.name} has no ${kind}.`
+      : companyAccount === undefined
+        ? noOwnAccount(personal, kind)
+        : minor === null
+          ? 'Add an amount first.'
+          : undefined
   return (
     <Dialog
       position="panel"
@@ -147,7 +160,7 @@ export function AgentFundingDialog({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={!ready} disabledReason={missing ? STEPS_FIRST : !ready ? 'Add an amount first.' : undefined} onClick={() => setConfirming(true)}>
+            <Button type="button" disabled={!ready} disabledReason={why} onClick={() => setConfirming(true)}>
               Continue
             </Button>
           </>
@@ -182,7 +195,8 @@ export function AgentFundingDialog({
         </div>
       ) : (
         <div className="grid gap-3">
-          <Line toAgent={toAgent} ours={ours} name={agent.name} agentAccount={agentAccount} companyAccount={companyAccount} currency={currency} />
+          <Line toAgent={toAgent} personal={personal} ours={ours} name={agent.name} agentAccount={agentAccount} companyAccount={companyAccount} currency={currency} />
+          {companyAccount === undefined && agentAccount !== undefined ? <OpenOwn personal={personal} currency={currency} /> : null}
           {agentAccount === undefined ? (
             <div className="grid gap-2" data-testid="agent-funding-other-currencies">
               <p className="text-body text-ink-2">
@@ -221,8 +235,30 @@ export function AgentFundingDialog({
 }
 
 /** "From the company account. It holds $90.00." or "Into the company account. Remy holds $10.00." */
+/** "You have no Euro account yet." for a person; "The company has no Euro account yet." for a business. */
+const noOwnAccount = (personal: boolean, kind: string) => `${personal ? 'You have' : 'The company has'} no ${kind} yet.`
+
+/** B61.139 — the owner's own account in the panel's currency, opened here in one step; then the amount. */
+function OpenOwn({ personal, currency }: { personal: boolean; currency: string }) {
+  const qc = useQueryClient()
+  const opening = useMutation({
+    mutationFn: () => agentBankApi.openMoneyAccount(currency, ''),
+    onSuccess: () => qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY }),
+    onError: () => playSound('refused'),
+  })
+  return (
+    <div className="grid gap-2" data-testid="agent-funding-open-own">
+      <Button type="button" size="sm" variant="secondary" className="justify-self-start" disabled={opening.isPending} onClick={() => opening.mutate()}>
+        {opening.isPending ? 'Opening…' : `Open ${personal ? 'your' : 'the company’s'} ${accountWords(currency)}`}
+      </Button>
+      {opening.isError ? <Refused error={opening.error} /> : null}
+    </div>
+  )
+}
+
 function Line({
   toAgent,
+  personal,
   ours,
   name,
   agentAccount,
@@ -230,17 +266,17 @@ function Line({
   currency,
 }: {
   toAgent: boolean
+  personal: boolean
   ours: string
   name: string
   agentAccount?: CurrencyAccount
   companyAccount?: CurrencyAccount
   currency: string
 }) {
-  const Ours = `${ours.charAt(0).toUpperCase()}${ours.slice(1)}`
   if (companyAccount === undefined)
     return (
       <p className="text-body text-ink-2" data-testid="agent-funding-no-company-account">
-        {Ours} has no {accountWords(currency)}.
+        {noOwnAccount(personal, accountWords(currency))}
       </p>
     )
   return (

@@ -20,6 +20,8 @@ let agent: number
 let refusal: { status: number; error: string } | null
 let posts: { path: string; body: Record<string, unknown>; key: string | null }[]
 let reads: Record<string, number>
+let accountType: string
+let accounts: ReturnType<typeof acct>[] | null
 
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
 const text = (el: Element | null) => (el?.textContent ?? '').replace(/ /g, ' ')
@@ -30,6 +32,8 @@ beforeEach(() => {
   refusal = null
   posts = []
   reads = {}
+  accountType = 'business'
+  accounts = null
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).split('?')[0]
@@ -37,7 +41,7 @@ beforeEach(() => {
     if (method === 'GET') reads[path] = (reads[path] ?? 0) + 1
     if (method === 'POST') posts.push({ path, body: JSON.parse(String(init?.body)), key: new Headers(init?.headers).get('Idempotency-Key') })
     if (path === '/auth/me') return json({ mode: 'oidc', authenticated: true, user: { sub: 'usr_nick', email: 'nick@example.com' } })
-    if (path === '/api/workspace/account') return json({ account_type: 'business', money_kind: 'fiat' })
+    if (path === '/api/workspace/account') return json({ account_type: accountType, money_kind: 'fiat' })
     if (path === '/api/agents') return json({ workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0, agents: [RESEARCH] })
     if (path === '/api/agents/agt_1/summary')
       return json({
@@ -48,8 +52,12 @@ beforeEach(() => {
       })
     if (path === '/api/wallets/capabilities')
       return json({ capabilities: [{ capability: 'currency_accounts', name: 'Currency accounts', class: 'GREEN', real_money: false, label: 'sandbox' }] })
+    if (path === '/api/money/accounts' && method === 'POST' && accounts) {
+      accounts = [...accounts, acct('macc_own_eur', 'EUR', 'company', 0)]
+      return json(accounts[accounts.length - 1], 201)
+    }
     if (path === '/api/money/accounts')
-      return json({ accounts: [acct('macc_usd', 'USD', 'company', company), acct('macc_eur', 'EUR', 'company', 5_000), acct('macc_research', 'USD', 'agent', agent, 'agt_1')] })
+      return json({ accounts: accounts ?? [acct('macc_usd', 'USD', 'company', company), acct('macc_eur', 'EUR', 'company', 5_000), acct('macc_research', 'USD', 'agent', agent, 'agt_1')] })
     if (path === '/api/money/accounts/macc_research/funding') {
       if (refusal) return json({ error: refusal.error }, refusal.status)
       const body = JSON.parse(String(init?.body)) as { direction: string; amount_minor: number }
@@ -146,6 +154,37 @@ describe('Add money and Take back on an agent’s page (B61.84)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'US dollar account' }))
     expect(within(dialog).queryByTestId('agent-funding-other-currencies')).toBeNull()
     expect(within(dialog).getByLabelText('Currency')).toHaveValue('USD')
+  })
+})
+
+// B61.139 — with an amount typed and no account of the owner's own in the currency, Continue gives that reason, not
+// "Add an amount first.", in the account's words: "You have no Euro account yet." for a person, the company's for a business.
+describe('the reason Continue is off (B61.139)', () => {
+  for (const [type, line] of [['personal', 'You have no Euro account yet.'], ['business', 'The company has no Euro account yet.']] as const)
+    it(`a ${type} account with no Euro account of its own, 10 typed, says "${line}"`, async () => {
+      accountType = type
+      accounts = [acct('macc_research', 'EUR', 'agent', 0, 'agt_1')]
+      const page = await openAgentPage()
+      fireEvent.click(within(page).getByRole('button', { name: 'Add money to Research' }))
+      const dialog = await screen.findByRole('dialog', { name: /^Add money to Research/ })
+      await waitFor(() => expect(text(within(dialog).getByTestId('agent-funding-no-company-account'))).toBe(line))
+      fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '10' } })
+      const go = within(dialog).getByRole('button', { name: 'Continue' })
+      expect(go).toBeDisabled()
+      expect(go).toHaveAccessibleDescription(line)
+    })
+
+  it('opens the owner’s own Euro account in the panel, in one step, and then the amount is what is left', async () => {
+    accountType = 'personal'
+    accounts = [acct('macc_research', 'EUR', 'agent', 0, 'agt_1')]
+    const page = await openAgentPage()
+    fireEvent.click(within(page).getByRole('button', { name: 'Add money to Research' }))
+    const dialog = await screen.findByRole('dialog', { name: /^Add money to Research/ })
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Open your Euro account' }))
+    await waitFor(() => expect(text(within(dialog).getByTestId('agent-funding-line'))).toBe('From your account. It holds €0.00.'))
+    expect(posts).toEqual([{ path: '/api/money/accounts', body: { currency: 'EUR', agent_id: '' }, key: null }])
+    fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '' } })
+    expect(within(dialog).getByRole('button', { name: 'Continue' })).toHaveAccessibleDescription('Add an amount first.')
   })
 })
 
