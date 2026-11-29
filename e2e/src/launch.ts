@@ -82,7 +82,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
   activity: [
     'account-statements', 'agent-analytics', 'agent-analytics-lens', 'alert-channels', 'budgets-by-category', 'coach-week', 'daily-briefing',
     'ledger-reads-correctly', 'limit-alerts', 'low-balance-alert', 'month-plan', 'spend-notice-push', 'spending-screen', 'statement-journal', 'statement-journal-lens',
-    'statement-line-kinds', 'statement-paging', 'statement-pdf', 'statement-pdf-lens', 'statement-reconciles', 'statement-search', 'wallet-statements', 'pocket-21',
+    'statement-line-kinds', 'statement-paging', 'statement-pdf', 'statement-pdf-lens', 'statement-reconciles', 'statement-search', 'wallet-statements', 'wallet-webhook-signed', 'pocket-21',
     'pocket-23', 'pocket-24', 'pocket-25',
   ],
   connector: ['connect-approve', 'connect-chat', 'connect-contact', 'connect-mcp', 'connect-oauth', 'connect-pay', 'connect-recurring'],

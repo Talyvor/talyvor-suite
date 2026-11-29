@@ -221,6 +221,7 @@ import { TrustLayerDesk } from './stub-trust-layer.ts'
 import { SecondApproverDesk, type TwoApprovals } from './stub-second-approver.ts'
 import type { Judge, RoomAgent } from './stub-rooms.ts'
 import { LaunchDesk } from './stub-launch.ts'
+import { WalletWebhookDesk } from './stub-wallet-webhooks.ts'
 
 export interface BankWorkspace {
   id: string
@@ -682,6 +683,8 @@ export class Bank {
   private readonly kya: KYADesk
   /** B46.21 — payout details and earnings paid out, a Room's split among them (stub-earnings.ts). */
   private readonly earningsPayouts: EarningsDesk
+  /** B17.588 — Lens B28.344's signed wallet webhooks (stub-wallet-webhooks.ts). */
+  private readonly walletWebhooks: WalletWebhookDesk
   /** B32.89 — reviews, the trust read and the synthetic card link (stub-trust.ts). */
   private readonly trustDesk: TrustDesk
   /** B45.31 — outside agents' signed payment requests and the AP2 key (stub-trust-layer.ts). */
@@ -742,6 +745,7 @@ export class Bank {
       (ws, agentID) => this.payees.wallet(ws, agentID, 'USDC'))
     this.devices = new DeviceKeyDesk(d.json, (req) => this.body(req), (name) => this.broken(name),
       (ws) => this.recoveryCodes.has(ws) ? undefined : this.newRecoveryCode(ws))
+    this.walletWebhooks = new WalletWebhookDesk(d.json, (req) => this.body(req), (name) => this.broken(name))
     this.earningsPayouts = new EarningsDesk(d.json, (req) => this.body(req), (name) => this.broken(name), (ws, agentID, asset) => this.payees.wallet(ws, agentID, asset))
     this.terms = new TermsDesk(d.json, (req) => this.body(req), (name) => this.broken(name), B30_CAPABILITIES)
     this.scan = new ScanDesk(d.json, (req) => this.body(req), (name) => this.broken(name), (ws, agentID) => this.agents.get(agentID)?.ws === ws)
@@ -1930,11 +1934,15 @@ export class Bank {
     // two companies each side is on its own company's book.
     const out: [string, number, string] = [`agent:${from.id}`, -amount, `agent:${to.id}`]
     const into: [string, number, string] = [`agent:${to.id}`, amount, `agent:${from.id}`]
-    if (credit && from.ws === to.ws) this.post(from.ws, 'transfer', [out, into], t.id)
+    let entry: string
+    if (credit && from.ws === to.ws) entry = this.post(from.ws, 'transfer', [out, into], t.id)
     else {
-      this.post(from.ws, 'transfer', [out], t.id)
+      entry = this.post(from.ws, 'transfer', [out], t.id)
       if (credit) this.post(to.ws, 'transfer', [into], t.id)
     }
+    // B17.588 — the transfer.created event to each side's wallet webhooks, its postings the ones just written.
+    this.walletWebhooks.transfer({ ...t, entry_id: entry, postings: this.postings.filter((p) => p.ref === t.id && p.kind === 'transfer')
+      .map((p) => ({ workspace_id: p.ws, account: p.account, amount_ulxc: p.amount_ulxc })) })
     // B28.290 — as Lens's moveLXC: between two workspaces the credits leave one's LXC balance and reach the other's, a ledger
     // row on each naming the transfer and its class.
     if (from.ws !== to.ws) {
@@ -1994,6 +2002,8 @@ export class Bank {
   }
 
   tick(now = Date.now()): void {
+    // B17.588 — every queued wallet webhook event POSTed, as Lens's minute sweep sends them.
+    this.walletWebhooks.tick()
     // B30.138 — every agent's monthly allowance due, on the money desk's clock.
     this.payees.tickAllowances()
     // B32.75 — every paid use's share, due at once (a test bill is paid a holdback ago), released from the journal's holdback.
@@ -2362,6 +2372,7 @@ export class Bank {
     if (await this.payees.route(req, res, viewer, path)) return true
     if (await this.permissionMandates.route(req, res, viewer, path)) return true
     if (await this.lockdownRoute(req, res, viewer, path)) return true
+    if (await this.walletWebhooks.route(req, res, viewer, path)) return true
     if (await this.devices.route(req, res, viewer, path)) return true
     if (await this.paymentRequests.route(req, res, viewer, path)) return true
     if (await this.earningsPayouts.route(req, res, viewer, path)) return true
