@@ -21,6 +21,7 @@ import {
 import { BOOK_KEY } from './AgentBank'
 import { PAYEES_KEY, AddPayee } from './Pay'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
+import { accountCurrency } from './Budgets'
 import { readFailure } from './WalletMoney'
 import { assertOver } from './passkeys'
 import { rateText } from './InstantTransfer'
@@ -55,6 +56,8 @@ import { AllStatements, ApprovalsWaiting, DRAG_TYPE, MoveBetweenAgents, movePair
 // here); the agents beside it, each account with Add money and Take back; then which kind of account this is.
 // B48.19 — the owner's money in one place (WalletsTogether.tsx): an agent's wallet dragged onto another's, or Move between
 // agents, moves money between them; the approvals waiting, with the way to them; every wallet's month in one download.
+// B61.137 — an owner with no account of their own in the currency opens it inside Add money or Withdraw, in one step, in
+// the account's own currency (Budgets' accountCurrency), then the amount. "All yours" only where that account exists.
 
 export type Side = 'fiat' | 'stablecoin'
 export type WalletAction = 'top-up' | 'withdraw' | 'convert'
@@ -73,11 +76,12 @@ export function walletSides(accounts: readonly CurrencyAccount[], shows: Pick<Sh
   const rank = (c: string) => (isCoin(c) ? 10 : FIAT_ORDER.indexOf(c))
   return sides.map((side) => {
     const own = open.filter((a) => isCoin(a.currency) === (side === 'stablecoin'))
-    const sums = new Map<string, { minor: number; agents: number }>()
+    const sums = new Map<string, { minor: number; agents: number; yours: boolean }>()
     for (const a of own) {
-      const sum = sums.get(a.currency) ?? { minor: 0, agents: 0 }
+      const sum = sums.get(a.currency) ?? { minor: 0, agents: 0, yours: false }
       sum.minor += a.balance_minor
       if (a.purpose === 'agent') sum.agents += a.balance_minor
+      else sum.yours = true
       sums.set(a.currency, sum)
     }
     return {
@@ -136,7 +140,7 @@ export function WalletsScreen() {
                   <p className="text-body text-ink-2">{s.side === 'fiat' ? 'Add money to get started.' : 'Receive stablecoins to get started.'}</p>
                 ) : (
                   <PocketCard tone="white" className="grid">
-                    {s.totals.map(({ currency, minor, agents: held }) => (
+                    {s.totals.map(({ currency, minor, agents: held, yours }) => (
                       <div key={currency} data-testid={`wallets-tile-${currency}`}>
                         <Row
                           leading={
@@ -145,7 +149,7 @@ export function WalletsScreen() {
                             </span>
                           }
                           title={CURRENCY_NAME[currency] ?? currency}
-                          line={held > 0 ? <>Agents hold <Money minor={held} currency={currency} className="font-normal text-ink-3" /></> : 'All yours'}
+                          line={held > 0 || !yours ? <>Agents hold <Money minor={held} currency={currency} className="font-normal text-ink-3" /></> : 'All yours'}
                           amount={<Money minor={minor} currency={currency} />}
                         />
                       </div>
@@ -282,6 +286,37 @@ function Refused({ error }: { error: unknown }) {
   )
 }
 
+/** B61.137 — no account of the owner's own yet: opened here, in one step, in the account's own currency; then the amount. */
+function OpenOwnAccount({ shows, doing }: { shows: Shows; doing: string }) {
+  const qc = useQueryClient()
+  const all = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts }).data?.accounts ?? []
+  const currency = accountCurrency(all)
+  const name = CURRENCY_NAME[currency] ?? currency
+  const opening = useMutation({
+    mutationFn: () => agentBankApi.openMoneyAccount(currency, ''),
+    onSuccess: () => qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY }),
+    onError: () => playSound('refused'),
+  })
+  // B61.138 — Lens refuses the opening while the identity check or its terms are missing: the steps, in place of the button.
+  const { steps, missing } = useMoneySteps('open', currency)
+  const whose = shows.ownAccount
+  return (
+    <div className="grid gap-3" data-testid="wallets-open-own">
+      <p className="text-body text-ink-2">
+        To {doing}, open {whose} in {name} first.
+      </p>
+      {missing ? (
+        <MoneySteps steps={steps} />
+      ) : (
+        <PocketButton type="button" variant="outline" className="justify-self-start" disabled={opening.isPending} onClick={() => opening.mutate()}>
+          {opening.isPending ? 'Opening…' : `Open ${whose} in ${name}`}
+        </PocketButton>
+      )}
+      {opening.isError ? <Refused error={opening.error} /> : null}
+    </div>
+  )
+}
+
 function NoAccount() {
   return (
     <p className="text-body text-ink-2" data-testid="wallets-no-account">
@@ -400,7 +435,7 @@ function TopUp({ open, onClose, shows }: { open: boolean; onClose: () => void; s
       ) : read.isPending ? (
         <p className="text-body text-ink-3">Reading…</p>
       ) : accounts.length === 0 ? (
-        <NoAccount />
+        shows.bankTransfers ? <OpenOwnAccount shows={shows} doing="add money" /> : <NoAccount />
       ) : confirming && account && minor !== null ? (
         <div className="grid gap-3" data-testid="top-up-confirm">
           <p className="font-display text-title font-bold text-ink">
@@ -498,7 +533,7 @@ function Withdraw({ open, onClose, shows }: { open: boolean; onClose: () => void
         ) : read.isPending ? (
           <p className="text-body text-ink-3">Reading…</p>
         ) : accounts.length === 0 ? (
-          <NoAccount />
+          <OpenOwnAccount shows={shows} doing="withdraw" />
         ) : confirming && account && bank && minor !== null ? (
           <div className="grid gap-3" data-testid="withdraw-confirm">
             <p className="font-display text-title font-bold text-ink">

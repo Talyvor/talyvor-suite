@@ -6,6 +6,7 @@ import { Bar, Button, Card, Chip, Crumb, Dialog, Eyebrow, Icon, Money, Switch, p
 import { AgentCard as AgentCardArt } from '../../cards/AgentCard'
 import { useAuthMeReader } from '../../lib/authMe'
 import { isSessionExpired } from '../../lib/productState'
+import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { fetchModels } from '../chat/chatApi'
 import { AgentAnalytics } from './AgentAnalytics'
 import { AgentPageSettings, BOOK_KEY, rulesKey } from './AgentBank'
@@ -205,7 +206,9 @@ function MoneyCash({ ulxc, strong = false }: { ulxc: number; strong?: boolean })
 /** `lines` is the summary's, so a read that failed never reaches here: the page says so in its place. */
 function StatementCard({ s, lines }: { s: AgentSummary; lines: NonNullable<AgentSummary['statement']> | null }) {
   const file = useMonthFile(s.agent)
-  const catalog = useQuery({ queryKey: ['agent-statement-doc', 'models'], queryFn: () => fetchModels().catch(() => []), retry: false })
+  // B61.149 — the catalog is the old gateway's (B60.6): without that area each model shows as Lens names it, and nothing is asked.
+  const gateway = useWorkspaceAreas().has('gateway')
+  const catalog = useQuery({ queryKey: ['agent-statement-doc', 'models'], queryFn: () => fetchModels().catch(() => []), retry: false, enabled: gateway })
   const modelOf = (id: string) => catalog.data?.find((m) => m.id === id)?.display_name ?? id
   const now = new Date()
   const today = dayIn(now, s.statement_time_zone || 'UTC')
