@@ -65,7 +65,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'status-truth', 'terms-credential-screens', 'wallet-brand', 'wallet-cash-out', 'wallet-currency', 'wallet-fx', 'wallet-pots', 'wallets-together', 'pocket-20',
   ],
   cards: [
-    'agent-card-replace', 'agent-cards', 'card-dispute-screen', 'physical-card', 'single-use-card-screen', 'wallet-card', 'wallet-card-freeze', 'wallet-card-purchase',
+    'agent-card-replace', 'agent-cards', 'card-dispute-screen', 'card-merchant-categories', 'physical-card', 'single-use-card-screen', 'wallet-card', 'wallet-card-freeze', 'wallet-card-purchase',
     'phone-card-replace',
   ],
   payments: [

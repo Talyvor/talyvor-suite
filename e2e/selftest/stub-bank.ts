@@ -206,7 +206,7 @@ import { Readable } from 'node:stream'
 import { dollarsCell } from '../src/statementPDF.ts'
 import { HOLD_REASON, TaxDesk } from './stub-tax.ts'
 import { VerificationDesk } from './stub-verification.ts'
-import { PayeeDesk } from './stub-payees.ts'
+import { PayeeDesk, merchantCategoryRefusal } from './stub-payees.ts'
 import { EarningsDesk } from './stub-earnings.ts'
 import { PermissionMandateDesk } from './stub-permission-mandates.ts'
 import { DeviceKeyDesk } from './stub-device-keys.ts'
@@ -285,6 +285,9 @@ interface Rules {
   currency?: string
   max_per_payment_minor?: number; hourly_limit_minor?: number; daily_limit_minor?: number
   weekly_limit_minor?: number; monthly_limit_minor?: number; approval_above_minor?: number
+  /** B28.48 — Lens B61.43's "Merchants and categories": the categories (ids or four-digit codes) it pays in only, and never. */
+  allowed_merchant_categories?: string[]
+  blocked_merchant_categories?: string[]
 }
 /** B61.87 — each limit in the rules' currency, and the µLXC form Lens B61.12 writes beside it for the parked gateway. */
 const ULXC_TWIN = { max_per_payment_minor: 'max_per_request_ulxc', hourly_limit_minor: 'hourly_limit_ulxc', daily_limit_minor: 'daily_limit_ulxc',
@@ -2167,7 +2170,12 @@ export class Bank {
     // B53.14 — the issuer's charge on a single-use money card (Lens B53.18).
     if ((m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/money\/cards\/([^/]+)\/charge$/.exec(path)) !== null && req.method === 'POST') {
       const b = await this.body<{ merchant?: string; amount_minor?: number }>(req)
-      const [status, out] = this.payees.chargeCard(m[1], m[2], b.merchant ?? '', b.amount_minor ?? 0)
+      // B28.48 — the card's agent's merchant categories judge the charge as it is made (Lens B61.43 merchantCategoryRefusal).
+      const outside = (agentID: string, merchant: string, mcc: string): string => {
+        const r = this.agents.get(agentID)?.rules
+        return r === undefined ? '' : merchantCategoryRefusal(r.allowed_merchant_categories ?? [], r.blocked_merchant_categories ?? [], merchant, mcc)
+      }
+      const [status, out] = this.payees.chargeCard(m[1], m[2], b.merchant ?? '', b.amount_minor ?? 0, outside)
       return json(res, status, out), true
     }
     if ((m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/agents\/([^/]+)\/card\/authorizations$/.exec(path)) !== null && req.method === 'POST') {
@@ -3464,6 +3472,8 @@ export class Bank {
           max_commitment_ulxc: r.max_commitment_ulxc ?? a.rules.max_commitment_ulxc, allowed_licences: r.allowed_licences ?? a.rules.allowed_licences,
           may_subscribe: r.may_subscribe ?? a.rules.may_subscribe, may_instant_transfer: r.may_instant_transfer ?? a.rules.may_instant_transfer,
           payee_allowances: r.payee_allowances ?? a.rules.payee_allowances,
+          allowed_merchant_categories: r.allowed_merchant_categories ?? a.rules.allowed_merchant_categories,
+          blocked_merchant_categories: r.blocked_merchant_categories ?? a.rules.blocked_merchant_categories,
           allowed_models: r.allowed_models ?? [], allowed_providers: r.allowed_providers ?? [] }
         this.recordRules(a, ws.id, 'set')
         this.kya.revoke(a.id, 'rules changed')

@@ -64,6 +64,9 @@
 // B17.508 — and each card pays once (Lens B28.323): the issuer's second charge on a used card is declined. Its defect:
 //   card-pays-twice        — a used card's second charge is approved and writes a second card_charge
 //   card-life-25h          — B17.512: the cards are issued closing in 25 hours, not 24
+// B28.48 — and a charge in a merchant category the card's agent's rules block, or outside the ones they allow, is declined and
+// moves nothing (Lens B61.43). Its defect:
+//   merchant-category-ignored — a charge in a blocked category is approved and writes a card_charge
 // B17.510 — and a card payment disputed (Lens B28.333, B59.24): POST /v1/money/card-disputes {payment_id, reason} keeps the
 // payment's one dispute, with the issuer; POST …/{id}/sandbox-outcome {won} decides it, a won one crediting the card's agent
 // account the payment once (card_dispute_won), the same outcome again moving nothing; GET …/card-disputes lists them. Its defects:
@@ -234,7 +237,23 @@ interface StubAlertDelivery { id: string; channel_id: string; channel_kind: stri
 const CURRENCIES = ['GBP', 'EUR', 'USD']
 /** B53.14 — how the issuer reports a charge at each merchant (Lens issuerfake); any other is 5999 in GB. */
 const ISSUER: Record<string, { mcc: string; country: string }> = { tesco: { mcc: '5411', country: 'GB' }, 'pret a manger': { mcc: '5814', country: 'GB' },
-  'tfl travel': { mcc: '4111', country: 'GB' }, 'marriott lisbon': { mcc: '3509', country: 'PT' }, openai: { mcc: '5734', country: 'US' } }
+  'tfl travel': { mcc: '4111', country: 'GB' }, 'marriott lisbon': { mcc: '3509', country: 'PT' }, openai: { mcc: '5734', country: 'US' },
+  bet365: { mcc: '7995', country: 'GB' } }
+/** B28.48 — the codes each of Lens's merchant categories covers (economy.MerchantCategories, B61.43), a range "from-to" each. */
+const MERCHANT_CATEGORY_CODES: Record<string, string[]> = { software: ['5734', '5817', '5818', '7372'], hosting: ['4816', '7375', '7379'],
+  freight: ['4214', '4215', '4225'], advertising: ['7311', '7319'], travel: ['3000-3999', '4111', '4112', '4121', '4131', '4411', '4511', '4722', '7011', '7512'],
+  telecoms: ['4812', '4814'], gambling: ['7800', '7801', '7802', '7995', '9406'] }
+const namesCode = (names: string[], mcc: string): boolean => names.some((name) => (MERCHANT_CATEGORY_CODES[name] ?? [name]).some((code) => {
+  const [from, until] = code.split('-')
+  return until === undefined ? code === mcc : Number(from) <= Number(mcc) && Number(mcc) <= Number(until)
+}))
+/** B28.48 — why an agent's merchant categories refuse a card charge at `merchant` in `mcc`, in Lens's words, or "". */
+export function merchantCategoryRefusal(allowed: string[], blocked: string[], merchant: string, mcc: string): string {
+  if (allowed.length + blocked.length === 0) return ''
+  if (!/^\d{4}$/.test(mcc)) return `the merchant category of ${merchant} is not known, so the payment is outside the agent's merchants and categories`
+  return namesCode(blocked, mcc) || (allowed.length > 0 && !namesCode(allowed, mcc))
+    ? `${merchant} (merchant category ${mcc}) is outside the agent's merchants and categories` : ''
+}
 /** An MCC's category (Lens economy mccCategory), for the codes ISSUER uses. */
 const mccCategory = (mcc: string): string => ({ 5411: 'groceries', 5814: 'eating_out', 4111: 'transport', 5734: 'ai_software' } as Record<string, string>)[mcc] ??
   (mcc >= '3000' && mcc <= '3999' ? 'travel' : 'shopping')
@@ -744,7 +763,7 @@ export class PayeeDesk {
   }
 
   /** B53.14 — the issuer's charge at `merchant` on card `cardID` of `ws`, decided as Lens's AuthorizeCardCharge decides it. */
-  chargeCard(ws: string, cardID: string, merchant: string, amount: number): [number, unknown] {
+  chargeCard(ws: string, cardID: string, merchant: string, amount: number, outside: (agentID: string, merchant: string, mcc: string) => string = () => ''): [number, unknown] {
     const batch = (this.cardBatches.get(ws) ?? []).find((b) => b.cards.some((c) => c.id === cardID))
     const card = batch?.cards.find((c) => c.id === cardID)
     if (batch === undefined || card === undefined) return [404, { error: 'economy: no such card' }]
@@ -752,7 +771,8 @@ export class PayeeDesk {
     const d = ISSUER[merchant.trim().toLowerCase()] ?? { mcc: '5999', country: 'GB' }
     const reason = card.status === 'used' && !this.broken('card-pays-twice') ? 'the card has been used: it pays once' : card.status !== 'active' && card.status !== 'used' ? 'the card is not active'
       : card.merchant.toLowerCase() !== merchant.trim().toLowerCase() ? `the card pays only ${card.merchant}`
-        : amount > card.cap_minor ? "the charge is more than the card's cap" : ''
+        : amount > card.cap_minor ? "the charge is more than the card's cap"
+          : this.broken('merchant-category-ignored') ? '' : outside(batch.agent_id, merchant.trim(), d.mcc)
     const authorization = `iauth_synthetic_${randomBytes(8).toString('hex')}`
     if (reason !== '') return [200, { authorization_id: authorization, approved: false, reason, ...d, channel: 'online', wallet: 'none' }]
     Object.assign(card, { status: 'used', spent_minor: amount })

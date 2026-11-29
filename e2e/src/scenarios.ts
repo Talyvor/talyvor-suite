@@ -124,6 +124,7 @@ import { moneyLayerContract } from './moneyContract.ts'
 import { roomEarnings } from './roomEarnings.ts'
 import { marketPayouts } from './marketPayouts.ts'
 import { agentCards } from './agentCards.ts'
+import { cardMerchantCategories } from './cardMerchantCategories.ts'
 import { dailyBriefing } from './dailyBriefing.ts'
 import { agentWalletKinds } from './agentWalletKinds.ts'
 import { speechThroughLens } from './speech.ts'
@@ -5722,6 +5723,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B46.20 — an agent's single-use cards on the sandbox, once a run, on a workspace of its own: its key asks for three capped cards to
   // book a trip; one approval issues all three, locked and closing within 24 hours, with one card_hold of the total; again, nothing more.
   if (i === 0) list.push(agentCards())
+  // B28.48 — merchant category controls on a card, once a run, on a workspace of its own: once the agent's rules block gambling, a
+  // charge at bet365 is declined and writes zero postings; a charge at Tesco on its other card writes one card_charge.
+  if (i === 0) list.push(cardMerchantCategories())
   // B41.206 — the daily briefing, once a run, on a workspace of its own: quiet in one line before anything happens; after two
   // payments, one held for approval and a bill due, the next morning's lists all four with their amounts, and the two payments' postings.
   if (i === 5) list.push(dailyBriefing())

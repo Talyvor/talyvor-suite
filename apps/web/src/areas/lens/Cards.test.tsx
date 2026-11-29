@@ -8,7 +8,7 @@ import { listenForSounds } from '../../soundsAsked'
 
 const CARD = { id: 'ic_1', agent_id: 'agt_1', last4: '4242', exp_month: 9, exp_year: 2029, currency: 'gbp', livemode: false, created_at: '2026-09-28T09:00:00Z' }
 
-function mockBff({ passkeys = [] as string[] } = {}) {
+function mockBff({ passkeys = [] as string[], merchants = {} as { allowed_merchant_categories?: string[]; blocked_merchant_categories?: string[] } } = {}) {
   const sent: Array<{ method: string; url: string }> = []
   const researcher = { id: 'agt_1', name: 'Researcher', description: 'Research', colour: 'cobalt', balance_ulxc: 50_000_000, spent_ulxc: 0, keys: [], created_at: '2026-08-01T09:00:00Z', owner_user_id: 'ws_1', verified: true }
   const writer = { ...researcher, id: 'agt_2', name: 'Writer', description: 'Words', colour: 'violet' }
@@ -53,7 +53,7 @@ function mockBff({ passkeys = [] as string[] } = {}) {
       })
     if (url === '/api/agents/agt_2/card') return json({ error: 'economy: this agent has no card' }, 404)
     if (url === '/api/agents/agt_1/rules' || url === '/api/agents/agt_2/rules')
-      return json({ max_per_request_ulxc: 20_000_000, daily_limit_ulxc: 0, monthly_limit_ulxc: 0, approval_above_ulxc: 0, allowed_models: [], allowed_providers: [], allowed_listings: [], active_from: '', active_until: '', timezone: 'UTC', pause_on_unusual_spend: false })
+      return json({ max_per_request_ulxc: 20_000_000, daily_limit_ulxc: 0, monthly_limit_ulxc: 0, approval_above_ulxc: 0, allowed_models: [], allowed_providers: [], allowed_listings: [], active_from: '', active_until: '', timezone: 'UTC', pause_on_unusual_spend: false, ...merchants })
     if (url === '/api/agents/passkeys')
       return json({ passkeys: passkeys.map((id) => ({ credential_id: id, name: 'This device', created_at: '2026-10-01T09:00:00Z' })) })
     if (url === '/api/agents/approvals') return json({ approvals: [] })
@@ -119,6 +119,19 @@ describe('Cards on the web', () => {
     expect(within(details).getByRole('button', { name: 'Show card details' })).toBeTruthy()
     const limits = await within(researcher).findByRole('list', { name: 'Limits' })
     expect(within(limits).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Spends at most .+ on one request\.$/)])
+  })
+
+  // B28.48 — a card's merchant categories (Lens B61.43): its limits say which it pays in and never pays in, and link to the
+  // agent's rules, where they change.
+  it("names the merchant categories a card is blocked from, and links to where they change", async () => {
+    mockBff({ merchants: { allowed_merchant_categories: ['hosting', 'software'], blocked_merchant_categories: ['gambling'] } })
+    window.history.pushState({}, '', '/cards')
+    render(<App />)
+
+    const researcher = await screen.findByTestId('card-agt_1')
+    const limits = await within(researcher).findByRole('list', { name: 'Limits' })
+    expect(within(limits).getByText('Merchants and categories: Software, hosting. Never gambling.')).toBeTruthy()
+    expect(within(researcher).getByRole('link', { name: 'Change merchants and categories' }).getAttribute('href')).toBe('/agents/agt_1/rules')
   })
 
   it('freezes a card, shows it Frozen, and unfreezes it', async () => {
