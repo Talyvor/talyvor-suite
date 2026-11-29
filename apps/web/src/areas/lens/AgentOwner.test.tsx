@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { agentSummaryOf } from '../../test/agentSummary'
@@ -54,6 +54,17 @@ describe("an agent's owner and verified badge on the Agent Bank", () => {
     expect(screen.getByRole('button', { name: 'Claim Researcher' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Move LXC' })).toBeNull()
     expect(sent).toEqual([])
+  })
+
+  it('draws the claim as Pocket’s waiting row: its face, what it means, and a small Claim button (B57.235)', async () => {
+    mockBff()
+    window.history.pushState({}, '', '/agents/agt_1')
+    render(<App />)
+
+    const claim = await screen.findByTestId('agent-page-claim')
+    expect(within(claim).getByRole('img', { name: 'Researcher agent' })).toBeInTheDocument()
+    expect(within(claim).getByText('Researcher has no owner, so it cannot be funded')).toBeInTheDocument()
+    expect(within(claim).getByRole('button', { name: 'Claim Researcher' })).toHaveClass('h-8.5')
   })
 
   it('says an owned agent’s owner is verified, in words that never name LXC', async () => {

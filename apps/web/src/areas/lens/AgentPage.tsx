@@ -194,7 +194,8 @@ function BalanceCard({ s }: { s: AgentSummary }) {
         </Link>
       ))}
       {/* B61.84 — Add money from the company's account, and Take back, in its first account's currency to begin with. */}
-      <AgentFundingButtons agent={s.agent} />
+      {/* B57.235 — an archived agent can no longer be funded, so it has neither. */}
+      {s.agent.archived_at ? null : <AgentFundingButtons agent={s.agent} />}
     </Card>
   )
 }
@@ -425,24 +426,27 @@ function Header({ s }: { s: AgentSummary }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2.5">
-        {running ? (
-          <Button variant="secondary" icon={<Icon name="pause" size={18} />} disabled={pause.isPending} onClick={() => pause.mutate()}>
-            Pause
+      {/* B57.235 — an archived agent can no longer spend or pay, so its header offers nothing to pause or rule. */}
+      {agent.archived_at ? null : (
+        <div className="flex flex-wrap gap-2.5">
+          {running ? (
+            <Button variant="secondary" icon={<Icon name="pause" size={18} />} disabled={pause.isPending} onClick={() => pause.mutate()}>
+              Pause
+            </Button>
+          ) : agent.paused_at ? (
+            <Button variant="secondary" onClick={() => setDialog('resume')}>
+              Resume
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setDialog('start-all')}>
+              Start every agent again
+            </Button>
+          )}
+          <Button asChild>
+            <Link to={`/agents/${encodeURIComponent(agent.id)}/rules`}>Edit rules</Link>
           </Button>
-        ) : agent.paused_at ? (
-          <Button variant="secondary" onClick={() => setDialog('resume')}>
-            Resume
-          </Button>
-        ) : (
-          <Button variant="secondary" onClick={() => setDialog('start-all')}>
-            Start every agent again
-          </Button>
-        )}
-        <Button asChild>
-          <Link to={`/agents/${encodeURIComponent(agent.id)}/rules`}>Edit rules</Link>
-        </Button>
-      </div>
+        </div>
+      )}
       {pause.isError ? (
         <p role="alert" className="w-full text-caption text-ink">
           {isSessionExpired(pause.error) ? `${agent.name} is still running. Sign in again, then try once more.` : `${agent.name} is still running. You can try again.`}

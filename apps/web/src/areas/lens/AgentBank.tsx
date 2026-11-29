@@ -9,6 +9,7 @@ import {
   Field,
   Icon,
   Button as PocketButton,
+  Card as PocketCard,
   Input as PocketInput,
   Money as PocketMoney,
   Row as PocketRow,
@@ -32,6 +33,7 @@ import { DeclineForm, declinedText } from './Decline'
 import { useDecisionRecord } from './decisionRecord'
 import { approvalSheetTo, expiresText } from './ApprovalSheet'
 import { AgentCredentialCard } from './AgentCredential'
+import { AgentFace } from './AgentFace'
 import { Lxc, pegQuery, useLensWords, useLxcText } from './money'
 import { heldIn, parseRuleAmount } from './rulesCurrency'
 import { KIND_TERMS, TERMS, Term } from './Term'
@@ -292,18 +294,22 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
 
 /** B28.21 — an archived agent: when, and what archiving did when this screen did it. */
 function Archived({ agent, done }: { agent: Agent; done: AgentArchive | undefined }) {
+  // B57.235 — in the page's waiting row (w-agent-research), beside its face.
   return (
-    <p role="status" className="text-body text-ink" data-testid="agent-archived">
-      {agent.name} was archived <span className="font-figure">{formatWhen(agent.archived_at ?? '')}</span>
-      {done ? (
-        <>
-          : {lxc(done.swept_ulxc)} went back to the workspace and{' '}
-          <span className="font-figure">{done.revoked_keys.length}</span> {done.revoked_keys.length === 1 ? 'key was' : 'keys were'}{' '}
-          revoked
-        </>
-      ) : null}
-      . It can no longer be funded, spend or pay; its statement is kept.
-    </p>
+    <PocketCard tone="white" tight className="flex items-center gap-3" data-testid="agent-page-archived">
+      <AgentFace agent={agent} size={34} />
+      <p role="status" className="min-w-0 flex-1 text-body text-ink" data-testid="agent-archived">
+        {agent.name} was archived <span className="font-figure">{formatWhen(agent.archived_at ?? '')}</span>
+        {done ? (
+          <>
+            : {lxc(done.swept_ulxc)} went back to the workspace and{' '}
+            <span className="font-figure">{done.revoked_keys.length}</span> {done.revoked_keys.length === 1 ? 'key was' : 'keys were'}{' '}
+            revoked
+          </>
+        ) : null}
+        . It can no longer be funded, spend or pay; its statement is kept.
+      </p>
+    </PocketCard>
   )
 }
 
