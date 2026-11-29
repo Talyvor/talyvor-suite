@@ -20,6 +20,7 @@ import {
 import type { FaceColour, FaceShape } from '@talyvor/ui/pocket'
 import { BOOK_KEY, SCHEDULES_KEY, rulesKey, statementKey } from './AgentBank'
 import { cardKey } from './AgentCardPanel'
+import { AgentFace } from './AgentFace'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { PictureGallery } from '../../cards/HelperPicker'
@@ -435,13 +436,20 @@ export function ClaimAgent({ agent }: { agent: Agent }) {
       </p>
     ) : null
   return (
-    <Card tone="white" className="grid gap-3" data-testid="agent-page-claim">
-      <p className="text-body text-ink" data-testid="agent-ownerless">
-        {agent.name} has no owner, so it cannot be funded: an agent is given money or a payment only once someone on this
-        account owns it. Claim it to become its owner.
-      </p>
-      <div>
-        <Button disabled={claim.isPending} onClick={() => claim.mutate()}>
+    // B57.235 — drawn as the page's waiting row (w-agent-research): its face, what having no owner means, and Claim.
+    <Card tone="white" tight className="grid gap-2" data-testid="agent-page-claim">
+      {/* On a phone Claim goes under the sentence, the width of the card; beside it on a wide screen. */}
+      <div className="grid gap-3 wide:flex wide:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <AgentFace agent={agent} size={34} />
+          <div className="min-w-0 flex-1" data-testid="agent-ownerless">
+            <div className="font-semibold text-ink">{agent.name} has no owner, so it cannot be funded</div>
+            <p className="text-caption text-ink-3">
+              An agent is given money or a payment only once someone on this account owns it. Claim it to become its owner.
+            </p>
+          </div>
+        </div>
+        <Button size="sm" className="w-full wide:w-auto" disabled={claim.isPending} onClick={() => claim.mutate()}>
           Claim {agent.name}
         </Button>
       </div>

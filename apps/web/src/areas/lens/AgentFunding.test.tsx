@@ -186,6 +186,21 @@ describe('the reason Continue is off (B61.139)', () => {
     fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '' } })
     expect(within(dialog).getByRole('button', { name: 'Continue' })).toHaveAccessibleDescription('Add an amount first.')
   })
+
+  // B57.234 — in Pocket: the step is one of Pocket's list rows, as the money steps are, under the line that says why:
+  // the whole row is its button, the account's tile and a chevron at the end.
+  it('the step to open the owner’s own account is a Pocket row: the whole row the button, with its tile and a chevron', async () => {
+    accountType = 'business'
+    accounts = [acct('macc_research', 'EUR', 'agent', 0, 'agt_1')]
+    const page = await openAgentPage()
+    fireEvent.click(within(page).getByRole('button', { name: 'Take back from Research' }))
+    const dialog = await screen.findByRole('dialog', { name: /^Take back from Research/ })
+    const step = await within(dialog).findByTestId('agent-funding-open-own')
+    const row = within(step).getByRole('button', { name: 'Open the company’s Euro account' })
+    expect(row.querySelector('[data-icon="plus"]')).not.toBeNull()
+    expect(row.querySelector('[data-icon="chev"]')).not.toBeNull()
+    expect(within(step).getByText('The company has no Euro account yet.')).toBeInTheDocument()
+  })
 })
 
 // B61.129 — Add money to an agent is a small job: the move is sent on the press, and once Lens has answered the button
