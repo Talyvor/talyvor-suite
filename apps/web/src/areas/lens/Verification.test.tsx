@@ -10,8 +10,9 @@ import { App, queryClient } from '../../App'
 const MEANINGS = ['signed in', 'email and phone confirmed', 'identity checked', 'company checked']
 
 /** `start` is the record's checks before the page opens, newest first (B65.2). `business` makes the account a Business
- *  whose company details answer only once `business` resolves (B17.501). */
-function mockBff(start: Array<Record<string, unknown>> = [], business?: Promise<void>) {
+ *  whose company details answer only once `business` resolves (B17.501). B61.140: `answers` are other reads by their
+ *  address (the terms list answers none left to accept unless it is given). */
+function mockBff(start: Array<Record<string, unknown>> = [], business?: Promise<void>, answers: Record<string, unknown> = {}) {
   const sent: Array<{ url: string; body: unknown }> = []
   const checks: Array<Record<string, unknown>> = [...start]
   const reached = () => checks.filter((c) => c.status === 'completed').length
@@ -35,6 +36,8 @@ function mockBff(start: Array<Record<string, unknown>> = [], business?: Promise<
       return json({ company_name: '', registration_number: '', country: '', people: [] })
     }
     if (url === '/api/verification') return json(record())
+    if (url in answers) return json(answers[url])
+    if (url === '/api/terms') return json({ terms: [] })
     const m = /^\/api\/verification\/(contact|identity|company)$/.exec(url)
     if (m && method === 'POST') {
       const body = JSON.parse(String(init?.body))
@@ -182,5 +185,58 @@ describe('the Verification screen', () => {
     expect(screen.queryByRole('button', { name: 'Confirm who I am' })).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
     expect(document.body.textContent).not.toContain('Persona:')
+  })
+
+  // B61.140 — the walk-through saw Verification say "Waiting for the checker" and "Not checked yet" for one check, and
+  // "Your account is open" while terms still kept money from moving, and "Email and phone" passed with no email.
+  describe('one status for the identity check (B61.140)', () => {
+    const contact = { level: 'L1', subject: 'contact', method: 'test', test: true, status: 'completed', evidence_ref: 'test_kyc_1', started_at: '2026-11-18T09:00:00Z', checked_at: '2026-11-18T09:00:00Z' }
+    const person = { level: 'L2', subject: 'person', method: 'test', test: true, status: 'completed', evidence_ref: 'test_kyc_2', verified_name: 'Ada Owner', started_at: '2026-11-18T09:01:00Z', checked_at: '2026-11-18T09:01:00Z' }
+    const finding = (email: string) => ({ name: '', email, phone: '+447700900123', by_name: false, by_phone: false, by_email: false })
+
+    it('says a check waiting for the person the same way on Home and in every place on Verification', async () => {
+      const link = 'https://inquiry.withpersona.com/verify?code=one-time'
+      mockBff([{ ...person, status: 'pending', evidence_ref: 'inq_1', verified_name: undefined, link }, contact])
+      window.history.pushState({}, '', '/')
+      render(<App />)
+      const gate = await screen.findByTestId('identity-gate')
+      expect(within(gate).getByText('Not checked yet')).toBeTruthy()
+      cleanup()
+
+      window.history.pushState({}, '', '/settings/verification')
+      render(<App />)
+      expect(within(await screen.findByTestId('identity-person')).getByText('Not checked yet')).toBeTruthy()
+      const rows = await screen.findAllByTestId('verification-check')
+      expect(within(rows[0]).getByText('Not checked yet')).toBeTruthy()
+      expect(screen.queryByText('Waiting for the checker')).toBeNull()
+    })
+
+    it('after the check passes with terms still to accept, lists them with their links and never says the account is open', async () => {
+      const terms = { terms: [{ capability: 'currency_accounts', name: 'Accounts in pounds, euros, dollars and USDC', class: 'AMBER', version: 1, published_at: '2026-10-01T00:00:00Z' }] }
+      mockBff([person, contact], undefined, { '/api/terms': terms })
+      window.history.pushState({}, '', '/settings/verification')
+      render(<App />)
+      expect(await screen.findByText('You’re confirmed.')).toBeTruthy()
+      expect(screen.queryByText(/Your account is open/)).toBeNull()
+      const step = await screen.findByRole('link', { name: 'Accept the terms for Accounts in pounds, euros, dollars and USDC' })
+      expect(step).toHaveAttribute('href', '/settings/terms?capability=currency_accounts')
+      cleanup()
+
+      window.history.pushState({}, '', '/')
+      render(<App />)
+      const gate = await screen.findByTestId('identity-gate')
+      expect(within(gate).getByRole('link', { name: 'Accept the terms for Accounts in pounds, euros, dollars and USDC' })).toBeTruthy()
+    })
+
+    it('after the check passes with no email on the record, the email line says so', async () => {
+      mockBff([person, contact], undefined, { '/api/people/finding': finding('') })
+      window.history.pushState({}, '', '/settings/verification')
+      render(<App />)
+      expect(await screen.findByText('You’re confirmed. Your account is open.')).toBeTruthy()
+      const row = await screen.findByTestId('identity-email')
+      expect(within(row).getByText('No email yet')).toBeTruthy()
+      expect(within(screen.getByTestId('identity-contact')).getByText('Phone number')).toBeTruthy()
+      expect(screen.queryByText('Email and phone')).toBeNull()
+    })
   })
 })

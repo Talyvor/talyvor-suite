@@ -502,6 +502,8 @@ h1, h2, h3, h4 { font-family: var(--display); }
 .pk-panel [data-page-panel] nav[aria-label="Breadcrumb"] { display: none; }
 .pk-panel [data-page-panel] [class*="wide:grid-cols-"] { grid-template-columns: minmax(0, 1fr); }
 .pk-panel [data-page-panel] [class*="wide:col-span-"] { grid-column: auto; }
+/* B61.140 — and a column placed in the wide page's first row stacks too, never beside its neighbour in that row. */
+.pk-panel [data-page-panel] [class*="wide:row-start-"] { grid-row: auto; }
 
 /* B61.129 — Pocket Live's special openings, transitions and buttons (DESIGN.md section 15). The moving parts are
    pocket/fx.ts; these are their looks. None of them carries meaning alone, and none moves under reduced motion: fx.ts

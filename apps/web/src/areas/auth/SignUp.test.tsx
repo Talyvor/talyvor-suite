@@ -76,6 +76,8 @@ function mockFetch(o: MockOptions = {}) {
       if (o.refuses && body.country === o.refuses) return json(NOT_SERVED, 400)
       return json({ account_id: 'ws_1', created: true })
     }
+    // B61.140 — no terms left to accept, so a pass opens the account
+    if (url === '/api/terms') return json({ terms: [] })
     if (url === '/api/agents/passkeys') return json({ passkeys: o.passkeys ?? [] })
     if (url === '/api/money/devices') return json({ devices: o.devices ?? [] })
     return new Response('null', { status: 404 })

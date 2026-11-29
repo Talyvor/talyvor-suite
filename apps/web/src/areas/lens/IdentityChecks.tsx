@@ -9,6 +9,9 @@ import { WorkspaceStatus } from '../../labels/workspace'
 import { IDENTITY_ERRORS, IDENTITY_WORDS } from '../auth/signupWords'
 import { countryRefusal, useServedCountries } from '../auth/servedCountries'
 import { CompanyDetailsSection } from './CompanyDetails'
+import { useAccountOpen } from './accountOpen'
+import { MoneySteps } from './MoneySteps'
+import { useFinding } from './FindMe'
 import { type CompanyDetails, useCompanyDetails } from './companyDetailsApi'
 import {
   type CheckReturn,
@@ -81,16 +84,23 @@ function latest(v: WorkspaceVerification | undefined, level: number): Verificati
   return (v?.checks ?? []).find((c) => rank(c.level) === level)
 }
 
-/** What a step's row says, in words, and its chip's tone. */
-function stateOf(v: WorkspaceVerification | undefined, level: number, running: boolean): { text: string; tone: ChipTone } {
-  const c = latest(v, level)
-  if (rank(v?.level) >= level) return c?.test === false ? { text: IDENTITY_WORDS.passed, tone: 'good' } : { text: IDENTITY_WORDS.passedSandbox, tone: 'good' }
-  if (running) return { text: IDENTITY_WORDS.checking, tone: 'wait' }
+/** B61.140 — one check's status in words, and its chip's tone: the step's row, every check on the record and Home's
+ *  sentence all say it with these words, so one check never reads two ways. */
+export function checkStatus(c: VerificationCheck | undefined): { text: string; tone: ChipTone } {
+  if (c?.status === 'completed') return c.test === false ? { text: IDENTITY_WORDS.passed, tone: 'good' } : { text: IDENTITY_WORDS.passedSandbox, tone: 'good' }
   // B65.2 — a check waiting for the person at the partner's page is not checked yet
   if (c?.status === 'pending' && c.link) return { text: IDENTITY_WORDS.notYet, tone: 'plain' }
   if (c?.status === 'pending') return { text: IDENTITY_WORDS.waiting, tone: 'wait' }
   if (c?.status === 'failed' || c?.status === 'returned') return { text: IDENTITY_WORDS.notPassed, tone: 'bad' }
   return { text: IDENTITY_WORDS.notYet, tone: 'plain' }
+}
+
+/** What a step's row says, in words, and its chip's tone. */
+export function stateOf(v: WorkspaceVerification | undefined, level: number, running = false): { text: string; tone: ChipTone } {
+  const c = latest(v, level)
+  if (rank(v?.level) >= level) return c?.test === false ? { text: IDENTITY_WORDS.passed, tone: 'good' } : { text: IDENTITY_WORDS.passedSandbox, tone: 'good' }
+  if (running) return { text: IDENTITY_WORDS.checking, tone: 'wait' }
+  return checkStatus(c)
 }
 
 /** A check that did not pass, in words: what to fix. */
@@ -207,6 +217,8 @@ export function IdentityChecks({
   const [typedEmail, setTypedEmail] = useState<string | null>(null)
   const [draft, setDraft] = useState<Omit<Draft, 'email'>>({ phone: '', name: '', dob: '', line1: '', line2: '', town: '', postcode: '', country: '' })
   const v = useVerification(returnTo)
+  const open = useAccountOpen(returnTo)
+  const noEmail = useNoEmail()
   const company = useCompanyDetails(type === 'business')
   // B65.2 — the partner sends the person back with its own query (the inquiry and its status): it is taken off the
   // address at once, and only says that a check waited.
@@ -295,13 +307,23 @@ export function IdentityChecks({
             <ul className="mt-2">
               {steps.map((s) => {
                 const st = stateOf(v.data, s.level, running === s.subject)
+                // B61.140 — confirmed by phone with no email on the record: the row is the phone's, and the email says so
+                const phoneOnly = s.subject === 'contact' && level >= 1 && noEmail
                 return (
-                  <li key={s.subject} data-testid={`identity-${s.subject}`} className="flex items-center justify-between gap-3 border-t border-line py-2.5 first:border-t-0">
-                    <span className="flex items-center gap-2 font-semibold text-ink">
-                      {rank(v.data.level) >= s.level ? <Icon name="check" size={16} className="text-success" /> : null}
-                      {IDENTITY_WORDS[s.subject]}
+                  <li key={s.subject} data-testid={`identity-${s.subject}`} className="grid gap-2.5 border-t border-line py-2.5 first:border-t-0">
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2 font-semibold text-ink">
+                        {rank(v.data.level) >= s.level ? <Icon name="check" size={16} className="text-success" /> : null}
+                        {phoneOnly ? IDENTITY_WORDS.phone : IDENTITY_WORDS[s.subject]}
+                      </span>
+                      <Chip tone={st.tone}>{st.text}</Chip>
                     </span>
-                    <Chip tone={st.tone}>{st.text}</Chip>
+                    {phoneOnly ? (
+                      <span data-testid="identity-email" className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-ink">{IDENTITY_WORDS.email}</span>
+                        <Chip tone="plain">{IDENTITY_WORDS.noEmail}</Chip>
+                      </span>
+                    ) : null}
                   </li>
                 )
               })}
@@ -315,8 +337,10 @@ export function IdentityChecks({
             <div className="grid justify-items-start gap-3" role="status">
               <p className="flex items-center gap-2 text-reading font-semibold text-success">
                 <Icon name="check" size={18} />
-                {IDENTITY_WORDS.done}
+                {/* B61.140 — the account is open only once nothing else keeps its money from moving */}
+                {open.open ? IDENTITY_WORDS.done : IDENTITY_WORDS.confirmed}
               </p>
+              {open.steps.length > 0 ? <MoneySteps steps={open.steps} /> : null}
               {done}
             </div>
           ) : (
@@ -446,17 +470,35 @@ function DocumentStep({ link, said }: { link?: string; said: string | null }) {
   )
 }
 
-/** Home's one sentence while the account is not confirmed yet, with the way back to the step. */
+/** B61.140 — Talyvor has no email for the person: Settings, Profile's record says so (false while it is read or
+ *  cannot be). */
+function useNoEmail(): boolean {
+  const finding = useFinding()
+  return finding.isSuccess && !finding.data.email
+}
+
+/** Home's one sentence while the account is not confirmed yet, with the next check's status in Verification's words
+ *  and the way back to the step; B61.140: once it is, the steps still left before money can move. */
 export function IdentityGate() {
-  const { account } = useAccount()
-  const v = useVerification()
-  if (!account || !v.isSuccess || rank(v.data.level) < 0 || rank(v.data.level) >= neededLevel(account.account_type)) return null
+  const open = useAccountOpen()
+  if (!open.known || open.open || open.error) return null
+  if (open.confirmed) {
+    if (open.steps.length === 0) return null
+    return (
+      <Card tone="white" data-testid="identity-gate">
+        <MoneySteps steps={open.steps} />
+      </Card>
+    )
+  }
   return (
     <Card tone="white" data-testid="identity-gate" className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-reading text-ink">{IDENTITY_WORDS.gate}</p>
-      <Button asChild size="sm">
-        <Link to="/signup/confirm">{IDENTITY_WORDS.finish}</Link>
-      </Button>
+      <span className="flex flex-wrap items-center gap-3">
+        {open.identity ? <Chip tone={open.identity.tone}>{open.identity.text}</Chip> : null}
+        <Button asChild size="sm">
+          <Link to="/signup/confirm">{IDENTITY_WORDS.finish}</Link>
+        </Button>
+      </span>
     </Card>
   )
 }
