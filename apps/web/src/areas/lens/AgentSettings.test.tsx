@@ -17,7 +17,7 @@ const RESEARCH: Agent = { id: 'agt_research', name: 'Research', balance_ulxc: 16
 
 const form = (name: string) => <p>{name} form</p>
 
-function mount() {
+function mount(agent: Agent = RESEARCH) {
   render(
     <QueryClientProvider client={queryClient}>
       <AppMoney>
@@ -27,7 +27,7 @@ function mount() {
               path="/agents/:id"
               element={
                 <AgentSettings
-                  agent={RESEARCH}
+                  agent={agent}
                   onArchived={() => {}}
                   forms={{ keyForm: form('Key'), card: form('Card'), boost: form('Boost'), schedules: form('Schedules'), credential: form('Credential') }}
                 />
@@ -66,6 +66,7 @@ describe('an agent’s Settings (B57.22)', () => {
       'Unusual spend',
       'Its credential',
       'Ownership',
+      'End date',
       'Archive',
     ])
     expect(within(section).getByTestId('agent-setting-Name, description, colour and face')).toHaveTextContent('Research: cobalt, a circle face')
@@ -109,7 +110,90 @@ describe('an agent’s Settings (B57.22)', () => {
       },
       () => asked.length,
     )
-    expect(report.pressed).toBe(9) // every row but Ownership, which says and does not open
+    expect(report.pressed).toBe(10) // every row but Ownership, which says and does not open
     expect(report.dead).toEqual([])
   }, 300_000)
+})
+
+// B28.35 — an agent's end date (Lens B28.311): a first or earlier date applies at once; a later one, or none, is signed
+// with the passkey over the challenge naming exactly that date; an ended agent says what it could not move back.
+describe('an agent’s end date (B28.35)', () => {
+  const bytes = (s: string) => new TextEncoder().encode(s)
+  function lens() {
+    const sent: { method: string; url: string; body: unknown }[] = []
+    const { asked } = populatedBff((impl) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/api/agents/agt_research' || url === '/api/agents/agt_research/end-date-challenge') {
+          const body = init?.body ? JSON.parse(String(init.body)) : undefined
+          sent.push({ method, url, body })
+          if (url.endsWith('challenge')) return new Response(JSON.stringify({ challenge: 'Y2hhbGxlbmdl', allow_credentials: ['Y3JlZDE'] }), { status: 200 })
+          return new Response(JSON.stringify({ ...RESEARCH, ends_at: body.ends_at }), { status: 200 })
+        }
+        return impl(input)
+      }),
+    )
+    return { sent, asked }
+  }
+  const get = vi.fn(async () => ({
+    rawId: bytes('cred1').buffer,
+    response: { clientDataJSON: bytes('{}').buffer, authenticatorData: bytes('ad').buffer, signature: bytes('sig').buffer },
+  }))
+
+  async function openEndDate(agent: Agent) {
+    window.history.pushState({}, '', '/agents/agt_research')
+    mount(agent)
+    await settleQueries(queryClient, waitFor)
+    fireEvent.click(within(screen.getByTestId('agent-setting-End date')).getByRole('button'))
+    return screen.findByRole('dialog', { name: `${agent.name}’s end date` })
+  }
+
+  it('gives an agent with none its first end date at once, with no passkey', async () => {
+    const { sent } = lens()
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    const dialog = await openEndDate(RESEARCH)
+    expect(screen.getByTestId('agent-setting-End date')).toHaveTextContent('Research has no end date')
+    const next = new Date(Date.now() + 3 * 86_400_000)
+    next.setSeconds(0, 0)
+    const p = (n: number) => String(n).padStart(2, '0')
+    const local = `${next.getFullYear()}-${p(next.getMonth() + 1)}-${p(next.getDate())}T${p(next.getHours())}:${p(next.getMinutes())}`
+    fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: local } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toEqual({ method: 'PATCH', url: '/api/agents/agt_research', body: { ends_at: next.toISOString() } })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('signs a later end date, and none, over the challenge naming exactly that date', async () => {
+    const { sent } = lens()
+    get.mockClear()
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    const ends = '2026-12-01T09:00:00.000Z'
+    const dialog = await openEndDate({ ...RESEARCH, ends_at: ends })
+    expect(screen.getByTestId('agent-setting-End date')).toHaveTextContent(/Ends 1 Dec 2026.*then Research is paused and what it holds goes back to the workspace/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'No end date' }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toEqual({ method: 'POST', url: '/api/agents/agt_research/end-date-challenge', body: { ends_at: null } })
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(sent[1].method).toBe('PATCH')
+    expect(sent[1].body).toMatchObject({ ends_at: null, assertion: { credential_id: 'Y3JlZDE', signature: 'c2ln' } })
+  })
+
+  it('an ended agent says when it ended and lists what it could not move back', async () => {
+    lens()
+    const ended: Agent = {
+      ...RESEARCH,
+      ends_at: '2026-11-20T09:00:00Z',
+      ended_at: '2026-11-20T09:00:30Z',
+      end_left: [
+        { what: 'account', account_id: 'acc_gbp', currency: 'gbp', funding: 'test', amount_minor: 1250, why: 'there is no company account in pounds to go back to' },
+        { what: 'crypto_wallet', network: 'base', why: 'only your passkey moves it' },
+      ],
+    }
+    const dialog = await openEndDate(ended)
+    expect(screen.getByTestId('agent-setting-End date')).toHaveTextContent(/Ended 20 Nov 2026.*Research is paused and what it held went back to the workspace\. 2 left for you to move/)
+    expect(within(dialog).getByTestId('agent-end-left')).toHaveTextContent('£12.50 in its GBP account: there is no company account in pounds to go back to')
+    expect(within(dialog).getByTestId('agent-end-left')).toHaveTextContent('Its crypto wallet on base: only your passkey moves it')
+  })
 })

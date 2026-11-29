@@ -327,7 +327,7 @@ func (a *app) mcpCreateAgent(ctx context.Context, t tenant, g oauthGrant, args m
 		return nil, fmt.Errorf("lens created an agent with no id: %v", agent)
 	}
 	path := lensWorkspacePath(t, "/agents/"+url.PathEscape(id))
-	// UPSTREAM-BINDS-ONLY lensAgentUpdateBody: colour, face, name, picture, role, role_word
+	// UPSTREAM-BINDS-ONLY lensAgentUpdateBody: assertion, colour, ends_at, face, name, picture, role, role_word
 	described, _ := json.Marshal(map[string]string{"description": purpose})
 	_, err = a.lensOK(ctx, t, lensCall{method: http.MethodPatch, path: path, body: described})
 	if err == nil {

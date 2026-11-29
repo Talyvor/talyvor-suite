@@ -46,6 +46,24 @@ export interface Agent {
   /** B48.1 — fiat, crypto or both: the wallets it owns, and the currency its fiat wallet is in (B61.87: its rules' currency). */
   wallet_kind?: 'fiat' | 'crypto' | 'both'
   fiat_currency?: string
+  /** B28.35 — its end date, if its owner gave it one: from then on it is refused every movement of its own (Lens B28.311). */
+  ends_at?: string | null
+  /** B28.35 — set once its end date passed: paused, and its whole balance back to the workspace in one withdraw. */
+  ended_at?: string | null
+  /** B28.35 — what could not move back at its end date, for its owner to move. */
+  end_left?: AgentEndLeft[] | null
+}
+
+/** Lens economy.AgentEndLeft (B28.311): one balance an ended agent still holds because the sweep could not move it. */
+export interface AgentEndLeft {
+  /** account or crypto_wallet */
+  what: string
+  account_id?: string
+  currency?: string
+  funding?: string
+  amount_minor?: number
+  network?: string
+  why: string
 }
 
 /** Lens economy.AgentArchive (B28.21): what archiving an agent did. */
@@ -1477,6 +1495,11 @@ export const agentBankApi = {
   cancelCard: (id: string) => send<AgentCard>('POST', `/api/agents/${e(id)}/card/cancel`),
   /** B28.21 — renames the agent and/or sets what it is for, and (B57.124) its helper's colour or (B61.102) its picture; Lens answers the agent. */
   update: (id: string, change: { name?: string; description?: string; colour?: string; face?: string; picture?: string }) => send<Agent>('PATCH', `/api/agents/${e(id)}`, change),
+  /** B28.35 — gives the agent an end date, or clears it with null; a later date or none carries the passkey's assertion. */
+  setEndDate: (id: string, endsAt: string | null, assertion?: PasskeyAssertion) =>
+    send<Agent>('PATCH', `/api/agents/${e(id)}`, assertion ? { ends_at: endsAt, assertion } : { ends_at: endsAt }),
+  endDateChallenge: (id: string, endsAt: string | null) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/${e(id)}/end-date-challenge`, { ends_at: endsAt }),
   /** B28.21 — retires the agent: its balance back to the workspace, its keys revoked, its top-up and schedules stopped. */
   archive: (id: string) => send<AgentArchive>('POST', `/api/agents/${e(id)}/archive`),
   /** B19.23 — the signed-in person becomes the owner of an agent that has none. */
