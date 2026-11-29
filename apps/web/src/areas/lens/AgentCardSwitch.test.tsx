@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
-// B57.16 — the agent card, its switch and Resume. B61.14 — LXC is parked: the card draws no credit balance and no safe to
-// spend, the agent's page has no Move LXC, and every figure reads in dollars alone at Lens's peg ($0.10 a LXC here).
+// B57.16 — the agent card, its switch and Resume, on /agents (B61.143: an agent's page draws its own header, not the card).
+// B61.14 — LXC is parked: the card draws no credit balance and no safe to spend, the agent's page has no Move LXC, and
+// every figure reads in dollars alone at Lens's peg ($0.10 a LXC here).
 
 function mockBff({ allPaused = false, paused = false } = {}) {
   const sent: Array<{ url: string; body: unknown; key: string | null }> = []
@@ -21,15 +23,18 @@ function mockBff({ allPaused = false, paused = false } = {}) {
     if (url === '/api/lxc/topup-options') return json({ usd_per_lxc: 0.1, allowed_usd_cents: [] })
     if (url === '/api/money/devices') return json({ devices: [] })
     if (url === '/api/agents/passkeys') return json({ passkeys: [] })
+    const agents = [
+      { id: 'agt_1', name: 'Researcher', balance_ulxc: state.researcher, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z', owner_user_id: 'ws_1', ...(state.paused ? { paused_at: '2026-11-08T09:00:00Z' } : {}) },
+      { id: 'agt_2', name: 'Writer', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-29T09:00:00Z', owner_user_id: 'ws_1' },
+    ]
     if (url === '/api/agents')
       return json({
         workspace_balance_ulxc: state.researcher + state.free, allocated_ulxc: state.researcher, unallocated_ulxc: state.free, spent_ulxc: 0,
         ...(state.allPaused ? { all_paused_at: '2026-11-08T09:00:00Z', all_paused_reason: '' } : {}),
-        agents: [
-          { id: 'agt_1', name: 'Researcher', balance_ulxc: state.researcher, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z', owner_user_id: 'ws_1', ...(state.paused ? { paused_at: '2026-11-08T09:00:00Z' } : {}) },
-          { id: 'agt_2', name: 'Writer', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-29T09:00:00Z', owner_user_id: 'ws_1' },
-        ],
+        agents,
       })
+    const summary = /^\/api\/agents\/(agt_\d)\/summary$/.exec(url)
+    if (summary) return json(agentSummaryOf(agents.find((a) => a.id === summary[1]) ?? agents[0]))
     if (url === '/api/agents/agt_1/pause') { state.paused = true; return json({ agent_id: 'agt_1', paused: true }) }
     if (url === '/api/agents/agt_1/resume-challenge') return json({ challenge: 'Y2gx', allow_credentials: [] })
     if (url === '/api/agents/agt_1/resume') { state.paused = false; return json({ agent_id: 'agt_1', paused: false }) }
@@ -64,7 +69,7 @@ afterEach(() => {
 describe('the agent card', () => {
   it('shows the month against its budget and the pace above it in dollars, no credit balance or safe to spend, and pauses at once', async () => {
     const { sent } = mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     const card = await screen.findByTestId('agent-card-agt_1')
@@ -98,17 +103,13 @@ describe('the agent card', () => {
 
   it('resuming while every agent is paused says it waits for every agent, and says so again after', async () => {
     const { sent } = mockBff({ allPaused: true, paused: true })
-    window.history.pushState({}, '', '/agents/agt_2')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     const writer = await screen.findByTestId('agent-card-agt_2')
     expect(within(writer).getByText('Paused with every agent.')).toBeInTheDocument()
     expect(within(writer).getByRole('switch', { name: 'Start every agent again' })).toBeInTheDocument()
 
-    // B57.18 — each agent's card is on its own page now that Home draws a table of the agents.
-    cleanup()
-    window.history.pushState({}, '', '/agents/agt_1')
-    render(<App />)
     fireEvent.click(within(await screen.findByTestId('agent-card-agt_1')).getByRole('switch', { name: 'Resume Researcher' }))
     const dialog = await screen.findByRole('dialog', { name: 'Resume Researcher?' })
     expect(dialog).toHaveTextContent('Every agent is paused too, so Researcher waits until you start every agent again.')
@@ -124,12 +125,11 @@ describe('no Move LXC (B61.14)', () => {
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    const card = await screen.findByTestId('agent-card-agt_1')
-    expect(await within(card).findByTestId('agent-card-month-agt_1')).toHaveTextContent(/^\$0\.15 of \$0\.20$/)
-    expect(screen.getByTestId('agent-open')).toHaveTextContent('Researcher')
+    const page = await screen.findByTestId('agent-page-balance')
+    expect(screen.getByRole('heading', { level: 2, name: 'Researcher' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Move LXC/ })).toBeNull()
     expect(screen.queryByRole('dialog', { name: /Move LXC/ })).toBeNull()
-    expect(card).not.toHaveTextContent(/LXC/)
+    expect(page).not.toHaveTextContent(/LXC/)
     expect(sent.filter((s) => /fund|withdraw/.test(s.url))).toEqual([])
   })
 })
@@ -139,7 +139,7 @@ describe('an agent’s own addresses', () => {
     mockBff()
     window.history.pushState({}, '', '/agents/agt_2')
     render(<App />)
-    expect((await screen.findByTestId('agent-open')).textContent).toBe('Writer')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Writer' })).toBeInTheDocument()
     cleanup()
     queryClient.clear()
 

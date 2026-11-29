@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from './App'
 import { Markdown } from './areas/chat/Markdown'
+import { agentSummaryOf } from './test/agentSummary'
 
 // B50.6 — text from people, agents, models, files and partners is shown as text wherever the app shows it: a payload
 // set goes through a chat answer, a file name, a payee name, a merchant name and a Room message, and nothing in it
@@ -100,6 +101,7 @@ describe('untrusted text is only ever text', () => {
     const card = { id: 'ic_1', agent_id: 'agt_1', last4: '4242', exp_month: 9, exp_year: 2029, currency: 'gbp', livemode: false, created_at: '2026-09-28T09:00:00Z' }
     mockBff({
       '/api/agents': { workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0, agents: [agent] },
+      '/api/agents/agt_1/summary': agentSummaryOf(agent), // B61.143: the agent's page, whose Settings open the card
       '/api/agents/schedules': { schedules: [] },
       '/api/agents/forecast': { at: '', month_start: '', month_end: '', spent_ulxc: 0, forecast_ulxc: 0, agents: [] },
       '/api/agents/alerts': { alerts: [], rule: 'the rule' },

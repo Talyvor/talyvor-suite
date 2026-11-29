@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B19.24 — the DONE line: an owner issues an agent a card and sees an approved and a declined purchase on
 // it, each with its reason and rate. The mock BFF answers the way Lens B19.12 does: 404 until a card is
@@ -34,6 +35,8 @@ function mockBff() {
     const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
     if (url === '/api/lxc/topup-options') return json({ allowed_usd_cents: [1000], billing_enabled: true, usd_per_lxc: 0.1 })
+    // B61.143 — the agent's page reads its summary; its card is opened from the Settings row, as before.
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agent))
     if (url === '/api/agents')
       return json({ workspace_balance_ulxc: 100_000_000, allocated_ulxc: 50_000_000, unallocated_ulxc: 50_000_000, spent_ulxc: 0, agents: [agent] })
     if (url === '/api/agents/agt_1/card' && method === 'POST') {
@@ -78,7 +81,8 @@ describe("an agent's card on Agent Wallets", () => {
     render(<App />)
 
     fireEvent.click(within(await screen.findByTestId('agent-setting-Its card')).getByRole('button')) // B57.22: a row of its Settings
-    const issue = await screen.findByRole('button', { name: 'Issue a card' })
+    // B61.143 — the page's own card tile offers Issue a card too: this is the one in the Settings row's dialog.
+    const issue = await within(await screen.findByRole('dialog', { name: 'Its card' })).findByRole('button', { name: 'Issue a card' })
     expect((issue as HTMLButtonElement).disabled).toBe(true) // the cardholder Stripe needs comes first
     for (const [label, value] of [
       ['First name', 'Ada'],
@@ -129,7 +133,8 @@ describe("an agent's card on Agent Wallets", () => {
     render(<App />)
 
     fireEvent.click(within(await screen.findByTestId('agent-setting-Its card')).getByRole('button')) // B57.22: a row of its Settings
-    const issue = await screen.findByRole('button', { name: 'Issue a card' })
+    // B61.143 — the page's own card tile offers Issue a card too: this is the one in the Settings row's dialog.
+    const issue = await within(await screen.findByRole('dialog', { name: 'Its card' })).findByRole('button', { name: 'Issue a card' })
     const panel = screen.getByTestId('agent-card-panel')
     expect(panel.getAttribute('data-design')).toBe('pocket') // the issue form is Pocket's too
     expect(within(screen.getByRole('dialog', { name: 'Its card' })).getByTestId('agent-card-panel')).toBe(panel) // B57.167: over the page
@@ -162,7 +167,8 @@ describe("an agent's card on Agent Wallets", () => {
     render(<App />)
 
     fireEvent.click(within(await screen.findByTestId('agent-setting-Its card')).getByRole('button')) // B57.22: a row of its Settings
-    const issue = await screen.findByRole('button', { name: 'Issue a card' })
+    // B61.143 — the page's own card tile offers Issue a card too: this is the one in the Settings row's dialog.
+    const issue = await within(await screen.findByRole('dialog', { name: 'Its card' })).findByRole('button', { name: 'Issue a card' })
     for (const [label, value] of [
       ['First name', 'Ada'],
       ['Last name', 'Lovelace'],

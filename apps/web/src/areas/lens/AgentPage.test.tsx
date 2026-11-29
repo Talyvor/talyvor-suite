@@ -101,7 +101,7 @@ describe('An agent’s page (B57.20)', () => {
     expect(screen.queryByTestId('agent-page-safe')).toBeNull()
     expect(text(page)).not.toMatch(/safe to spend|LXC/)
     expect(screen.queryByRole('button', { name: 'Move LXC' })).toBeNull()
-    expect(text(screen.getByTestId('agent-page-month'))).toBe('This month$1,240.00 of $2,000.00On pace for about $1,796.60 by 31 October')
+    await waitFor(() => expect(text(screen.getByTestId('agent-page-month'))).toBe('This month$1,240.00 of $2,000.00On pace for about $1,796.60 by 31 October'))
     expect(within(page).getByRole('link', { name: /US dollar account/ })).toHaveAttribute('href', '/money/invoices')
     expect(text(screen.getByTestId('agent-page-account-USD'))).toContain('$400.00')
     const waiting = screen.getByTestId('agent-page-waiting-apr_acme')
@@ -140,8 +140,19 @@ describe('An agent’s page (B57.20)', () => {
     expect(screen.getByTestId('agent-page')).toContainElement(spend)
     expect(text(await within(spend).findByTestId('agent-analytics-out'))).toBe('$42.00')
     expect(within(spend).getByTestId('agent-analytics-model')).toHaveTextContent('claude-sonnet-5')
-    await screen.findByTestId('agent-open')
+    await settleQueries(queryClient, waitFor)
     expect(screen.getAllByTestId('agent-analytics')).toHaveLength(1)
+  })
+
+  // B61.143 — the page alone: no second Running switch, no Create agent form and no Agents list from the old view under it.
+  it('draws the page alone: one Running switch and no Create agent form', async () => {
+    await open(summary())
+    await settleQueries(queryClient, waitFor)
+    expect(screen.getAllByText('Running')).toHaveLength(1)
+    expect(screen.queryByRole('switch', { name: 'Pause Research' })).toBeNull()
+    expect(screen.queryByLabelText('New agent name')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create agent' })).toBeNull()
+    expect(screen.getByTestId('agent-settings')).toBeInTheDocument()
   })
 
   it('says a declined purchase in words', async () => {

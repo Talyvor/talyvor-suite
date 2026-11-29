@@ -304,9 +304,60 @@ function PromptSchedules({ agent }: { agent: Agent }) {
 
 function ownershipLine(agent: Agent): string {
   if (agent.owner_user_id === undefined) return `${agent.name}’s owner could not be read just now`
-  if (agent.owner_user_id === '') return `Nobody owns ${agent.name} yet. Claim it under Money`
+  if (agent.owner_user_id === '') return `Nobody owns ${agent.name} yet. Claim it above`
   if (agent.verified) return 'Its owner is verified: this workspace has paid by card, or Talyvor vouches for it'
   return 'Its owner is not verified yet: paying by card verifies this workspace'
+}
+
+/**
+ * B19.23 — Lens B19.11 gives an agent with no owner no money, so it is claimed first. B61.143: on its page, above its
+ * Settings, as the old agent view's Money card said it.
+ */
+export function ClaimAgent({ agent }: { agent: Agent }) {
+  const qc = useQueryClient()
+  const claim = useMutation({
+    mutationFn: () => agentBankApi.claim(agent.id),
+    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
+  })
+  if (agent.owner_user_id !== '')
+    return claim.isSuccess && claim.data.agent_id === agent.id ? (
+      <p role="status" className="text-caption text-ink">
+        You own {agent.name} now.
+      </p>
+    ) : null
+  return (
+    <Card tone="white" className="grid gap-3" data-testid="agent-page-claim">
+      <p className="text-body text-ink" data-testid="agent-ownerless">
+        {agent.name} has no owner, so it cannot be funded: Lens gives an agent money or a payment only once a person of this
+        workspace owns it. Claim it to become its owner.
+      </p>
+      <div>
+        <Button disabled={claim.isPending} onClick={() => claim.mutate()}>
+          Claim {agent.name}
+        </Button>
+      </div>
+      {claim.isError ? (
+        <p role="alert" className="text-caption text-ink">
+          {refusalText(claim.error)}
+        </p>
+      ) : null}
+    </Card>
+  )
+}
+
+/** B28.21 — an archived agent's Settings keep its name, description, colour and face (B61.143: the old view's form). */
+export function ArchivedSettings({ agent }: { agent: Agent }) {
+  const [open, setOpen] = useState(false)
+  const { colour, shape } = faceOf(agent)
+  return (
+    <Card tone="white" className="grid gap-2" data-testid="agent-settings" {...{ [DESIGN_ATTR]: 'pocket' }}>
+      <h2 className="font-display text-reading font-bold text-ink">Settings</h2>
+      <div>
+        <SettingRow icon="settings" title="Name, description, colour and face" line={`${agent.name}: ${colour}, a ${shape} face`} onOpen={() => setOpen(true)} />
+      </div>
+      {open ? <LookDialog agent={agent} open onClose={() => setOpen(false)} /> : null}
+    </Card>
+  )
 }
 
 /** B57.22 — the Settings section: one row for everything an agent's owner can set or do on its page. */

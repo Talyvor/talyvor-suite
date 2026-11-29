@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../App'
+import { agentSummaryOf } from '../test/agentSummary'
 
-// B57.124 — the owner chooses an agent's colour by its helper: picking Remy sends cobalt, and so on for each of
-// the six; lime stays a plain choice. Editing an agent shows the helper it wears and keeps its colour unless the
-// owner picks another.
+// B57.124 — editing an agent shows the helper it wears and keeps its colour unless the owner picks another.
+// B61.143 — the old agent view's create form is no longer drawn under an agent's page; New agent on /agents is its own.
 
 const M = 1_000_000
 
@@ -20,19 +20,13 @@ function mockBff(existing?: { name: string; colour: string }) {
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
     if (url === '/api/agents' && method === 'GET')
       return json({ workspace_balance_ulxc: 100 * M, allocated_ulxc: 0, unallocated_ulxc: 100 * M, spent_ulxc: 0, agents })
-    if (url === '/api/agents' && method === 'POST') {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-      sent.push({ method, url, body })
-      const a = { id: `agt_${agents.length + 1}`, name: body.name, colour: body.colour ?? 'sky', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-12T09:00:00Z' }
-      agents.push(a)
-      return json(a, 201)
-    }
     if (url === '/api/agents/agt_1' && method === 'PATCH') {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       sent.push({ method, url, body })
       Object.assign(agents[0], body)
       return json(agents[0])
     }
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agents[0]))
     if (url === '/api/agents/approvals') return json({ approvals: [] })
     return new Response('null', { status: 404 })
   })
@@ -46,36 +40,7 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-async function createWith(choice: string) {
-  window.history.pushState({}, '', '/agents/agt_1')
-  render(<App />)
-  const helpers = await screen.findByRole('group', { name: 'Its helper' })
-  fireEvent.click(within(helpers).getByRole('button', { name: choice }))
-  expect(within(helpers).getByRole('button', { name: choice })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.change(screen.getByLabelText('New agent name'), { target: { value: 'Atlas' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Create agent' }))
-}
-
 describe('the helper picker', () => {
-  it('picking Remy creates the agent in cobalt, under the name its owner gave it', async () => {
-    const { sent } = mockBff()
-    await createWith('Remy')
-    await waitFor(() => expect(sent).toEqual([{ method: 'POST', url: '/api/agents', body: { name: 'Atlas', colour: 'cobalt' } }]))
-  })
-
-  it.each([
-    ['Sunny', 'orchid'],
-    ['Penny', 'mint'],
-    ['Max', 'lemon'],
-    ['Nova', 'sky'],
-    ['Ollie', 'rose'],
-    ['Lime', 'lime'],
-  ])('picking %s sends %s', async (choice, colour) => {
-    const { sent } = mockBff()
-    await createWith(choice)
-    await waitFor(() => expect(sent.map((s) => s.body.colour)).toEqual([colour]))
-  })
-
   // B57.22 — editing is the Settings row's name and look: the seven colours and four faces, each sent only once picked.
   it('editing an agent shows its colour and face and keeps them unless the owner picks another; the page’s face follows', async () => {
     const { sent } = mockBff({ name: 'Ledger', colour: 'mint' })
@@ -127,26 +92,5 @@ describe('the helper picker', () => {
     look = await screen.findByRole('dialog', { name: 'Ledger’s name and look' })
     pictures = within(within(look).getByRole('radiogroup', { name: 'Picture' })).getAllByRole('radio')
     expect(pictures.find((p) => p.getAttribute('aria-checked') === 'true')?.querySelector('[data-picture]')).toHaveAttribute('data-picture', 'chef')
-  })
-
-  // B57.141 — in Pocket, both places draw the helpers as Pocket draws a choice of several (pocket.css .pill.pick):
-  // a cloud pill 34 tall with the portrait 22 across, and the picked one on the page inside a 2px ink ring.
-  // B57.22: editing moved to the name-and-look dialog, which draws the seven colours as the reference does.
-  // B61.102: then the twenty pictures, each a round pick of the same height with no name.
-  it('draws each helper as a Pocket pick where the agent is created', async () => {
-    mockBff({ name: 'Ledger', colour: 'mint' })
-    window.history.pushState({}, '', '/agents/agt_1')
-    render(<App />)
-
-    for (const name of ['Its helper']) {
-      const all = within(await screen.findByRole('group', { name })).getAllByRole('button')
-      const choices = all.slice(0, 7)
-      expect(all.map((b) => b.textContent)).toEqual(['Remy', 'Sunny', 'Penny', 'Max', 'Nova', 'Ollie', 'Lime', ...Array<string>(20).fill('')])
-      for (const b of all.slice(7)) expect(b.className.split(' ')).toEqual(expect.arrayContaining(['size-8.5', 'rounded-pill', 'aria-pressed:shadow-pick']))
-      for (const b of choices) {
-        expect(b.className.split(' ')).toEqual(expect.arrayContaining(['h-8.5', 'rounded-pill', 'bg-cloud', 'aria-pressed:bg-page', 'aria-pressed:shadow-pick']))
-        expect(b.firstElementChild?.className.split(' ')).toContain('size-5.5')
-      }
-    }
   })
 })

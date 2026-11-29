@@ -4,6 +4,7 @@ import { App, queryClient } from '../../App'
 
 // B28.62 — limit-approach alerts on the Agent Bank: each alert Lens raised at 50, 80 or 100% of a budget, a card's cap or an
 // agent's limit (Lens B28.335) reads as what it is about and the amounts, from GET /api/money/budgets/alerts.
+// B61.143 — the old agent view under an agent's page, which drew them too, is gone: they are read on /agents.
 
 function mockBff(alerts: unknown[], withAgent = true) {
   const agent = { id: 'agt_1', name: 'Researcher', balance_ulxc: 5_000_000, spent_ulxc: 0, keys: [], created_at: '2026-08-01T09:00:00Z', owner_user_id: 'ws_1', verified: true }
@@ -36,7 +37,7 @@ describe('limit alerts on the Agent Bank (B28.62)', () => {
       { id: 'sal_1', kind: 'budget', subject: 'bdg_1', category: 'ai_software', period: 'month', period_start: '2026-11-01T00:00:00Z', percent: 80,
         spent_minor: 800, limit_minor: 1000, currency: 'GBP', created_at: '2026-11-04T09:00:00Z' },
     ])
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     const budget = await screen.findByTestId('limit-alert-sal_1')
@@ -50,7 +51,7 @@ describe('limit alerts on the Agent Bank (B28.62)', () => {
 
   it('says when no limit has been reached', async () => {
     mockBff([])
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
     expect(await screen.findByText(/No limit reached yet/)).toBeTruthy()
   })
@@ -62,7 +63,7 @@ describe('limit alerts on the Agent Bank (B28.62)', () => {
         percent: 80, spent_minor: 8500, limit_minor: 10000, currency: 'GBP', created_at: '2026-11-07T01:00:00Z' }],
       false,
     )
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
     const alert = await screen.findByTestId('limit-alert-sal_3')
     expect(alert.textContent).toContain('80% of every wallet’s monthly AI and software budget')

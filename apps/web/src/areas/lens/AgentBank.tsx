@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, CardHeader, Input, Pill, Row, focusRing, inlineLink, type PillStatus, playSound } from '@talyvor/ui'
 import {
@@ -14,49 +14,35 @@ import {
   Row as PocketRow,
   RoomBadge,
   Select,
-  faceOf,
   moneyMoved,
 } from '@talyvor/ui/pocket'
 import { Card, pressed } from './walletBrand'
 import { Region, RegionScreen } from '../../components/Region'
 import { useLinked } from '../../components/LinkedItem'
 import { isSessionExpired } from '../../lib/productState'
-import { IfArea } from '../../lib/workspaceAreas'
 import { formatDecided, formatWhen } from './format'
 import { kindLabel, marketApi, priceText } from '../marketplace/marketApi'
 import { CATALOG_KEY } from '../marketplace/parts'
-import { approveMandateSigned, assertOver, resumeEveryAgent, signApproval } from './passkeys'
+import { approveMandateSigned, assertOver, signApproval } from './passkeys'
 import { NoLiveKey } from './KeyRecovery'
 import { PageLinks } from '../../components/PageLinks'
-import { AgentAnalytics } from './AgentAnalytics'
-import { AlertChannels } from './AlertChannels'
-import { AgentCard } from './AgentCard'
 import { AgentCardPanel } from './AgentCardPanel'
-import { AgentFace } from './AgentFace'
-import { HelperPicker } from '../../cards/HelperPicker'
-import { lookFor, pictureOf, type AgentPicture } from '../../cards/agentPictures'
-import { AgentSettings } from './AgentSettings'
-import { limitAlertText } from './LimitAlertsCard'
+import { AgentSettings, ArchivedSettings, ClaimAgent } from './AgentSettings'
 import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
 import { DeclineForm, declinedText } from './Decline'
 import { approvalSheetTo } from './ApprovalSheet'
 import { AgentCredentialCard } from './AgentCredential'
-import { AgentMoneySection } from './AgentMoney'
 import { Lxc, pegQuery, useLensWords, useLxcText } from './money'
 import { heldIn, parseRuleAmount } from './rulesCurrency'
 import { KIND_TERMS, TERMS, Term } from './Term'
 import { ChoicePicker, ModelLimitsPicker, RulesInWords, TimePicker, TimeZonePicker, useRuleChoices } from './rulePickers'
 import { RULE_TEMPLATES, type RuleTemplate } from './ruleTemplates'
-import { RunsOut } from './RunsOut'
-import { CreditLinePanel, Loans, MoneyRequests } from './WalletMoney'
-import { CashOuts, Escrows } from './WalletHoldings'
 import {
   type Agent,
   type AgentApproval,
   type PayeeAllowance,
   type AgentArchive,
   type ApprovalPayee,
-  type AgentBook,
   type AgentKey,
   type AgentRules,
   type AgentRulesVersion,
@@ -129,203 +115,6 @@ export function Note({ ok, children }: { ok: boolean; children: React.ReactNode 
 
 export function readFailure(err: unknown, what: string): string {
   return isSessionExpired(err) ? `${what} can’t be read until you sign in again.` : `${what} could not be read just now.`
-}
-
-function Totals({ book }: { book: AgentBook }) {
-  return (
-    <p className="text-body text-ink" data-testid="agent-bank-totals">
-      The workspace holds {lxc(book.workspace_balance_ulxc)}: {lxc(book.allocated_ulxc)} with its agents and{' '}
-      {lxc(book.unallocated_ulxc)} free to fund them. Its agents have spent {lxc(book.spent_ulxc)}.
-    </p>
-  )
-}
-
-/**
- * B19.20 — one switch that stops every agent (Lens B19.7): the next request, payment or hold of each is
- * refused before a provider is called, agents created later included. Starting them again leaves an
- * agent paused on its own still paused.
- */
-export function PauseEveryAgent({ book }: { book: AgentBook }) {
-  const qc = useQueryClient()
-  const { hold, onlyThePhone } = useKeys()
-  const [reason, setReason] = useState('')
-  const change = useMutation({
-    mutationFn: (pause: boolean) => (pause ? agentBankApi.pauseAll(reason.trim()) : resumeEveryAgent()),
-    onSuccess: (_got, pause) => {
-      playSound(pause ? 'pause' : 'resume')
-      setReason('')
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
-  })
-  return (
-    <div className="flex flex-col gap-2" data-testid="pause-every-agent">
-      {book.all_paused_at ? (
-        <>
-          <p role="status" className="text-body text-ink" data-testid="agents-all-paused">
-            Every agent is paused{book.all_paused_reason ? `: ${book.all_paused_reason}` : ''}. Lens refuses each one’s
-            next request or payment until you start them again.
-          </p>
-          {onlyThePhone ? (
-            <OnThePhone>Start your agents again on your phone with Face ID.</OnThePhone>
-          ) : hold ? null : (
-            <div>
-              <Button disabled={change.isPending} onClick={() => change.mutate(false)}>
-                Start every agent again
-              </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            aria-label="Why every agent is paused"
-            placeholder="Reason (optional)"
-            className="wide:w-56"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <Button disabled={change.isPending} onClick={() => change.mutate(true)}>
-            Pause every agent
-          </Button>
-        </div>
-      )}
-      {change.isError ? <Note ok={false}>{refusalText(change.error)}</Note> : null}
-    </div>
-  )
-}
-
-/** B19.20 — this month's spend run on to its end (Lens B19.6), and the unusual-spend alerts. */
-function Spending({ nameOf }: { nameOf: (id: string) => string }) {
-  const forecast = useQuery({ queryKey: FORECAST_KEY, queryFn: agentBankApi.forecast })
-  const alerts = useQuery({ queryKey: ['agent-alerts'], queryFn: agentBankApi.alerts })
-  const list = alerts.data?.alerts ?? []
-  return (
-    <div className="flex flex-col gap-3">
-      <Card>
-        <CardHeader>Month-end forecast</CardHeader>
-        {forecast.isError ? (
-          <p className="px-gutter py-3 text-body text-muted">{readFailure(forecast.error, 'The forecast')}</p>
-        ) : forecast.isPending ? (
-          <p className="px-gutter py-3 text-body text-muted">Reading…</p>
-        ) : (
-          <>
-            {(forecast.data.agents ?? []).map((f) => (
-              <Row
-                key={f.agent_id}
-                label={f.name}
-                hint={
-                  <>
-                    Spent {lxc(f.spent_ulxc)} so far this month
-                    {f.runs_out_on !== undefined ? (
-                      <>
-                        {' '}
-                        · <RunsOut forecast={f} />
-                      </>
-                    ) : null}
-                  </>
-                }
-              >
-                <span className="text-body text-ink">{lxc(f.forecast_ulxc)}</span>
-              </Row>
-            ))}
-            <Row label="Every agent" hint={<>Spent {lxc(forecast.data.spent_ulxc)} so far; the pace so far, run to the month’s end</>}>
-              <span className="font-figure text-body text-ink" data-testid="agents-forecast">
-                {lxc(forecast.data.forecast_ulxc)}
-              </span>
-            </Row>
-          </>
-        )}
-      </Card>
-      <Card>
-        <CardHeader>Unusual spend</CardHeader>
-        {alerts.isError ? (
-          <p className="px-gutter py-3 text-body text-muted">{readFailure(alerts.error, 'The alerts')}</p>
-        ) : alerts.isPending ? (
-          <p className="px-gutter py-3 text-body text-muted">Reading…</p>
-        ) : list.length > 0 ? (
-          list.slice(0, 10).map((a) => (
-            <Row
-              key={a.id}
-              label={
-                <>
-                  {nameOf(a.agent_id)} spent {lxc(a.last_hour_ulxc)} in an hour
-                </>
-              }
-              hint={
-                <>
-                  Usually {lxc(a.usual_per_hour_ulxc)} an hour · <span className="font-figure">{formatWhen(a.created_at)}</span>
-                </>
-              }
-            >
-              {a.paused ? <Pill status="parked">Paused it</Pill> : null}
-            </Row>
-          ))
-        ) : (
-          <p className="px-gutter py-3 text-body text-muted">
-            No unusual spend. An alert appears here when Lens raises one. {alerts.data.rule}
-          </p>
-        )}
-      </Card>
-      <LimitAlerts nameOf={nameOf} />
-      <AlertChannels />
-    </div>
-  )
-}
-
-/** B28.62 — each time spending reached 50, 80 or 100% of a budget, a card's cap or an agent's limit (Lens B28.335). */
-function LimitAlerts({ nameOf }: { nameOf: (id: string) => string }) {
-  const alerts = useQuery({ queryKey: ['limit-alerts'], queryFn: agentBankApi.limitAlerts })
-  const list = alerts.data?.alerts ?? []
-  const amount = (minor: number, currency: string) => (currency === 'LXC' ? lxc(minor) : formatMinor(minor, currency))
-  return (
-    <Card>
-      <CardHeader>Limit alerts</CardHeader>
-      {alerts.isError ? (
-        <p className="px-gutter py-3 text-body text-muted">{readFailure(alerts.error, 'The limit alerts')}</p>
-      ) : alerts.isPending ? (
-        <p className="px-gutter py-3 text-body text-muted">Reading…</p>
-      ) : list.length > 0 ? (
-        list.slice(0, 20).map((a) => (
-          <Row
-            key={a.id}
-            data-testid={`limit-alert-${a.id}`}
-            label={limitAlertText(a, nameOf)}
-            hint={
-              <>
-                {amount(a.spent_minor, a.currency)} of {amount(a.limit_minor, a.currency)} spent ·{' '}
-                <span className="font-figure">{formatWhen(a.created_at)}</span>
-              </>
-            }
-          >
-            <Pill status={a.percent >= 100 ? 'slashed' : a.percent >= 80 ? 'held' : 'idle'}>{a.percent >= 100 ? 'Reached' : 'Nearing'}</Pill>
-          </Row>
-        ))
-      ) : (
-        <p className="px-gutter py-3 text-body text-muted">
-          No limit reached yet. An alert appears here when spending reaches 50, 80 or 100% of a budget, a card’s cap or an
-          agent’s limit, once each period. Open an agent below to choose its limits.
-        </p>
-      )}
-    </Card>
-  )
-}
-
-/**
- * B17.364 — a budget on a company account raises alerts before any agent exists: they show then, and nothing else does.
- * B17.425 — so do the channels they go to, once one is added: the Where alerts go card is where its deliveries are read.
- */
-function AlertsBeforeAgents({ nameOf }: { nameOf: (id: string) => string }) {
-  const alerts = useQuery({ queryKey: ['limit-alerts'], queryFn: agentBankApi.limitAlerts })
-  const channels = useQuery({ queryKey: ['alert-channels'], queryFn: agentBankApi.alertChannels })
-  const raised = (alerts.data?.alerts?.length ?? 0) > 0
-  const added = (channels.data?.channels?.length ?? 0) > 0
-  if (!raised && !added) return null
-  return (
-    <Region index="02" label="Limit alerts" className="flex flex-col gap-3">
-      {raised ? <LimitAlerts nameOf={nameOf} /> : null}
-      {added ? <AlertChannels /> : null}
-    </Region>
-  )
 }
 
 export const SCHEDULES_KEY = ['agent-schedules']
@@ -498,221 +287,6 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
         {stop.isError ? <Note ok={false}>{refusalText(stop.error)}</Note> : null}
       </form>
     </div>
-  )
-}
-
-/**
- * B28.305 — a new agent can start from a rule template: created, then its rules saved as the template, in
- * the one click. When Lens refuses the rules the agent still exists, so it opens and the note says so.
- */
-function CreateAgent({ first = false, onCreated }: { first?: boolean; onCreated: (a: Agent) => void }) {
-  const qc = useQueryClient()
-  const [name, setName] = useState('')
-  const [template, setTemplate] = useState<RuleTemplate | null>(null)
-  const [picture, setPicture] = useState<AgentPicture | null>(null)
-  const create = useMutation({
-    mutationFn: async () => {
-      const a = await agentBankApi.create(name.trim(), picture ? lookFor(picture) : {})
-      if (template === null) return { a, unsaved: null }
-      try {
-        qc.setQueryData(rulesKey(a.id), await agentBankApi.setRules(a.id, template.rules))
-        return { a, unsaved: null }
-      } catch (err) {
-        return { a, unsaved: `${a.name} was created, but its ${template.name} rules were not saved: ${refusalText(err)} Set them on its Rules card.` }
-      }
-    },
-    onSuccess: ({ a }) => {
-      setName('')
-      setPicture(null)
-      onCreated(a)
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
-  })
-  const form = (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (name.trim() !== '' && !create.isPending) create.mutate()
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <Input
-          aria-label="New agent name"
-          placeholder="Agent name"
-          className="min-w-0 flex-1 wide:w-56 wide:flex-none"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button type="submit" disabled={name.trim() === '' || create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create agent'}
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rules to start from">
-        <span className="text-caption text-muted">Start from</span>
-        {[null, ...RULE_TEMPLATES].map((t) => (
-          <Button
-            key={t?.id ?? 'none'}
-            aria-pressed={template?.id === t?.id}
-            className={pressed}
-            onClick={() => setTemplate(t)}
-          >
-            {t?.name ?? 'No rules'}
-          </Button>
-        ))}
-      </div>
-      {template ? <p className="text-caption text-muted">{template.summary}</p> : null}
-      <HelperPicker label="Its helper" value={picture?.id ?? null} onChange={setPicture} />
-      {create.isError ? <Note ok={false}>{refusalText(create.error)}</Note> : null}
-      {create.data?.unsaved ? <Note ok={false}>{create.data.unsaved}</Note> : null}
-    </form>
-  )
-  // B28.271 — a workspace with no agents sees this one card. The same component stays mounted once the
-  // agent exists, so a note about rules that were not saved survives the screen filling in.
-  return first ? (
-    <Card data-testid="agent-first">
-      <CardHeader>Create your first agent</CardHeader>
-      <div className="flex flex-col gap-3 px-gutter py-3">
-        <p className="text-body text-muted">
-          Name it and choose the rules it starts with. Then fund it and issue its key; its spending, approvals and
-          statement appear here once it exists.
-        </p>
-        {form}
-      </div>
-    </Card>
-  ) : (
-    form
-  )
-}
-
-// B61.55 — `credit`: each agent's spend and balance in credits; not under an agent's page, where the credit wallet is parked.
-function AgentList({
-  agents,
-  selected,
-  onSelect,
-  credit = true,
-}: {
-  agents: Agent[]
-  selected: string | null
-  onSelect: (id: string) => void
-  credit?: boolean
-}) {
-  return (
-    <Card>
-      <CardHeader>Agents</CardHeader>
-      {agents.map((a) => (
-        <Row
-          key={a.id}
-          label={
-            <span className="flex items-center gap-2.5">
-              <AgentFace agent={a} />
-              {a.name}
-            </span>
-          }
-          hint={
-            <>
-              {credit ? <>Spent {lxc(a.spent_ulxc)} · </> : null}
-              <span className="font-figure">{a.keys.length}</span> {a.keys.length === 1 ? 'key' : 'keys'}
-            </>
-          }
-        >
-          <div className="flex items-center gap-3">
-            {a.archived_at ? <Pill status="idle">Archived</Pill> : null}
-            {a.paused_at ? <Pill status="parked">Paused</Pill> : null}
-            {a.owner_user_id === '' ? <Pill status="held">No owner</Pill> : a.verified ? <Pill status="settled">Verified</Pill> : null}
-            {credit ? (
-              <span className="font-figure text-body text-ink" data-testid={`agent-balance-${a.id}`}>
-                {lxc(a.balance_ulxc)}
-              </span>
-            ) : null}
-            <Button aria-pressed={selected === a.id} onClick={() => onSelect(a.id)}>
-              {selected === a.id ? 'Open' : 'Manage'}
-            </Button>
-          </div>
-        </Row>
-      ))}
-    </Card>
-  )
-}
-
-// B19.23 — Lens B19.11 gives an agent with no owner no money, so it is claimed first. B61.14: only the claim is left of
-// the old Money card; its LXC balance and Move LXC are parked.
-function Claim({ agent }: { agent: Agent }) {
-  const qc = useQueryClient()
-  const claim = useMutation({
-    mutationFn: () => agentBankApi.claim(agent.id),
-    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
-  })
-  if (agent.owner_user_id !== '') return claim.isSuccess && claim.data.agent_id === agent.id ? <Note ok>You own {agent.name} now.</Note> : null
-  return (
-    <Card>
-      <CardHeader>Money</CardHeader>
-      <div className="flex flex-col gap-2 px-gutter py-3">
-        <p className="text-body text-ink" data-testid="agent-ownerless">
-          {agent.name} has no owner, so it cannot be funded: Lens gives an agent money or a payment only once a person of
-          this workspace owns it. Claim it to become its owner.
-        </p>
-        <div>
-          <Button disabled={claim.isPending} onClick={() => claim.mutate()}>
-            Claim {agent.name}
-          </Button>
-        </div>
-        {claim.isError ? <Note ok={false}>{refusalText(claim.error)}</Note> : null}
-      </div>
-    </Card>
-  )
-}
-
-/**
- * B19.23 — whether the agent's owner is verified (Lens B19.11). Lens knows a person only as their
- * workspace, so the badge is this workspace's verification: a completed card purchase, or Talyvor's vouch.
- */
-/** B28.21 — the agent's name and what it is for, in its owner's words (Lens keeps up to 500 characters); B57.124, its helper. */
-function AgentDetails({ agent }: { agent: Agent }) {
-  const qc = useQueryClient()
-  const [name, setName] = useState(agent.name)
-  const [description, setDescription] = useState(agent.description ?? '')
-  // B57.124 — the helper it wears now; its colour is sent only when the owner picks another, so Lens keeps it.
-  // B61.102 — or the picture it wears, one of the gallery's 27: one of the twenty is sent as its picture.
-  const current = pictureOf({ picture: agent.picture, colour: faceOf(agent).colour })?.id ?? null
-  const [picture, setPicture] = useState<AgentPicture | null>(null)
-  const chosen = picture?.id ?? current
-  const save = useMutation({
-    mutationFn: () =>
-      agentBankApi.update(agent.id, { name: name.trim(), description: description.trim(), ...(picture && picture.id !== current ? lookFor(picture) : {}) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
-  })
-  const changed = name.trim() !== agent.name || description.trim() !== (agent.description ?? '') || chosen !== current
-  return (
-    <Card>
-      <CardHeader>Name and description</CardHeader>
-      <form
-        className="flex flex-col gap-2 px-gutter py-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (changed && name.trim() !== '' && !save.isPending) save.mutate()
-        }}
-      >
-        <Input aria-label={`Name of ${agent.name}`} placeholder="Agent name" value={name} onChange={(e) => setName(e.target.value)} />
-        <textarea
-          aria-label={`What ${agent.name} is for`}
-          maxLength={500}
-          rows={3}
-          placeholder="What it is for, e.g. answers support tickets overnight"
-          className={`w-full rounded-control border border-rule-strong bg-surface p-3 text-body text-ink placeholder:text-faint transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <HelperPicker label={`Helper for ${agent.name}`} value={chosen} onChange={setPicture} />
-        <div>
-          <Button type="submit" disabled={!changed || name.trim() === '' || save.isPending}>
-            Save
-          </Button>
-        </div>
-        {save.isSuccess && !changed ? <Note ok>Saved.</Note> : null}
-        {save.isError ? <Note ok={false}>{refusalText(save.error)}</Note> : null}
-      </form>
-    </Card>
   )
 }
 
@@ -1189,37 +763,6 @@ export function Rules({ agent, agents }: { agent: Agent; agents: Agent[] }) {
         }}
       />
     </>
-  )
-}
-
-/**
- * B57.23 — an agent's rules in words on today's agent view, the way to its rules page, where they are edited, kept in
- * their history and tried with Would it pass?, and a boost. A room's wallet keeps the whole card above in its settings.
- */
-function RulesSummary({ agent, agents }: { agent: Agent; agents: Agent[] }) {
-  const rules = useQuery({ queryKey: rulesKey(agent.id), queryFn: () => agentBankApi.rules(agent.id) })
-  useLinked('rules', rules.isSuccess) // B41.7 — a rule found by the one search opens here
-  return (
-    <Card id="rules">
-      <CardHeader>Rules</CardHeader>
-      {rules.isSuccess ? (
-        <>
-          <RulesInWords
-            agentName={agent.name}
-            rules={rules.data}
-            payeeName={(id) => agents.find((a) => a.id === id)?.name ?? id}
-            gateway={false}
-          />
-          <p className="px-gutter pb-3 text-body">
-            <Link className={inlineLink} to={`/agents/${encodeURIComponent(agent.id)}/rules`}>
-              Edit {agent.name}’s rules, see their history or ask whether a request would pass
-            </Link>
-          </p>
-        </>
-      ) : (
-        <p className="px-gutter py-3 text-body text-muted">{rules.isError ? readFailure(rules.error, 'This agent’s rules') : 'Reading…'}</p>
-      )}
-    </Card>
   )
 }
 
@@ -2666,193 +2209,59 @@ export function Approvals({
   )
 }
 
-/** B57.21 — the workspace's money between owners and what it holds, framed as the agent view's other cards. */
-function Framed({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * B61.143 — the one region of the old agent view still drawn under an agent's page: the workspace's approvals, as they
+ * were, because Approve and always allow, deciding several together, the swipe and the filters are drawn nowhere else
+ * yet. Every other region of that view is gone from the page.
+ */
+export function AgentPageApprovals() {
+  const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
+  const agents = book.data?.agents ?? []
+  const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? 'an agent'
+  // A failed read of the agents is the page's to say; the approvals wait for one that answers.
+  if (book.isError || agents.length === 0) return null
   return (
-    <Card>
-      <CardHeader>{title}</CardHeader>
-      <div data-design="pocket" className="px-gutter py-3 text-reading text-ink-2">
-        {children}
-      </div>
-    </Card>
+    <RegionScreen>
+      <Region index="01" label="Approvals">
+        <Approvals nameOf={nameOf} held={{}} onSent={() => {}} />
+      </Region>
+    </RegionScreen>
   )
 }
 
 /**
- * `moneyOnPage`: under an agent's page, which draws its money features (B57.21) and its spend card (B57.111) itself. B61.55:
- * and its statement, so the parked credit wallet's balances and statement are not drawn here, nor its rules on models.
+ * B61.143 — what an agent's page has of the old agent view: the claim while no one owns it, and its Settings (B57.22),
+ * each row opening its form over the page; once archived, when and what archiving did, and its name and description.
  */
-export function AgentBank({ moneyOnPage = false }: { moneyOnPage?: boolean } = {}) {
+export function AgentPageSettings({ agent }: { agent: Agent }) {
   const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
-  // B28.349 — /agents?agent=…&entry=… (a statement line a spend answer in Chat links to) opens that agent at that line.
-  const [params] = useSearchParams()
-  // B57.16 — /agents/:id opens that agent; its rules have their own page (B57.23).
-  const { id } = useParams()
-  const linkedAgent = id ?? params.get('agent')
-  const linkedEntry = params.get('entry') ?? undefined
-  const [chosen, setChosen] = useState<string | null>(linkedAgent)
-  // React Router keeps this screen mounted from one agent's address to the next, so a new one opens its agent here.
-  const [openedFor, setOpenedFor] = useState(linkedAgent)
-  if (openedFor !== linkedAgent) {
-    setOpenedFor(linkedAgent)
-    if (linkedAgent !== null) setChosen(linkedAgent)
-  }
-  const [held, setHeld] = useState<Record<string, HeldPayment>>({})
-  const [archived, setArchived] = useState<Record<string, AgentArchive>>({})
+  const [archived, setArchived] = useState<AgentArchive | undefined>(undefined)
   const agents = book.data?.agents ?? []
-  // B28.21 — an archived agent stays listed, but is no one's payee and is not the one opened first.
+  // B28.21 — an archived agent is no one's payee.
   const live = agents.filter((a) => !a.archived_at)
-  const agent = agents.find((a) => a.id === chosen) ?? live[0] ?? agents[0] ?? null
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? 'an agent'
-  // B28.271 — until an agent exists there is nothing to pause, forecast, approve, lend or hold: the screen is
-  // the one card that creates it. Every region below keeps its place in the tree (null while hidden), so the
-  // create form is the same instance before and after the first agent.
-  const hasAgents = agents.length > 0
-  const first = book.isSuccess && !hasAgents
+  if (agent.archived_at) {
+    return (
+      <div className="grid gap-4">
+        <Archived agent={agent} done={archived} />
+        <ArchivedSettings agent={agent} />
+      </div>
+    )
+  }
   return (
-    <RegionScreen>
-      <Region
-        index="00"
-        label="Agent Wallets"
-        heading="Each agent spends its own money, inside its own rules"
-        sectionClassName="pb-10 pt-4 wide:pb-12"
-        className="flex max-w-2xl flex-col gap-3"
-      >
-        <WorkspaceLabel capability={AGENT_CREDIT} className="self-start" />
-        <p className="text-body text-muted">
-          Give every AI agent a wallet of its own. Fund it from the workspace, set what it may spend and when a
-          person must approve, and read every movement on its statement. Lens checks the rules before a provider is
-          called or a payment moves.
-        </p>
-        {book.isSuccess ? (
-          <>
-            {hasAgents ? (
-              <IfArea area="gateway">
-                <Totals book={book.data} />
-              </IfArea>
-            ) : null}
-            {/* A pause already set still says so: it holds an agent created later too. */}
-            {hasAgents || book.data.all_paused_at ? <PauseEveryAgent book={book.data} /> : null}
-            {hasAgents && !moneyOnPage ? (
-              <Card>
-                <CardHeader aside={<WorkspaceLabel capability={AGENT_CREDIT} />}>Statement for every agent</CardHeader>
-                <StatementDownload agent={null} />
-              </Card>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-body text-muted">{book.isError ? readFailure(book.error, 'The agents') : 'Reading…'}</p>
-        )}
-      </Region>
-
-      {hasAgents ? (
-        <Region index="01" label="Approvals">
-          <Approvals
-            nameOf={nameOf}
-            held={held}
-            onSent={(id) =>
-              setHeld((h) => {
-                const next = { ...h }
-                delete next[id]
-                return next
-              })
-            }
-          />
-        </Region>
-      ) : null}
-
-      <Region index={hasAgents ? '02' : '01'} label="Agents" className="flex flex-col gap-3">
-        <CreateAgent first={first} onCreated={(a) => setChosen(a.id)} />
-        {book.isError ? (
-          <p className="text-body text-muted">{readFailure(book.error, 'The agents')}</p>
-        ) : hasAgents ? (
-          <AgentList agents={agents} selected={agent?.id ?? null} onSelect={setChosen} credit={!moneyOnPage} />
-        ) : null}
-      </Region>
-
-      {hasAgents ? (
-        <Region index="03" label="Spending">
-          <Spending nameOf={nameOf} />
-        </Region>
-      ) : first ? (
-        <AlertsBeforeAgents nameOf={nameOf} />
-      ) : null}
-
-      {agent && book.data ? (
-        <Region index="04" label="Agent" className="flex flex-col gap-gutter">
-          <div className="flex items-center gap-4">
-            <AgentFace agent={agent} size={60} />
-            <p className="text-head text-ink" data-testid="agent-open">
-              {agent.name}
-            </p>
-          </div>
-          {agent.description ? (
-            <p className="text-body text-muted" data-testid="agent-description">
-              {agent.description}
-            </p>
-          ) : null}
-          {agent.archived_at ? (
-            <>
-              <Archived agent={agent} done={archived[agent.id]} />
-              <AgentDetails key={`details-${agent.id}`} agent={agent} />
-              {moneyOnPage ? null : <AgentAnalytics key={`analytics-${agent.id}`} agent={agent} nameOf={nameOf} />}
-              {moneyOnPage ? null : <Statement agent={agent} nameOf={nameOf} entry={agent.id === linkedAgent ? linkedEntry : undefined} />}
-            </>
-          ) : (
-            <>
-              <div className="wide:max-w-sm">
-                <AgentCard agent={agent} book={book.data} />
-              </div>
-              <Claim agent={agent} />
-              <RulesSummary key={`rules-${agent.id}`} agent={agent} agents={live} />
-              {moneyOnPage ? null : <AgentMoneySection key={`money-${agent.id}`} agent={agent} />}
-              {moneyOnPage ? null : <AgentAnalytics key={`analytics-${agent.id}`} agent={agent} nameOf={nameOf} />}
-              {moneyOnPage ? null : <Statement agent={agent} nameOf={nameOf} entry={agent.id === linkedAgent ? linkedEntry : undefined} />}
-              {/* B57.22 — its Settings: each row opens its form over the page, each posting what it posted before. */}
-              <AgentSettings
-                key={`settings-${agent.id}`}
-                agent={agent}
-                onArchived={(done) => setArchived((m) => ({ ...m, [done.agent_id]: done }))}
-                forms={{
-                  keyForm: <IssueKey agent={agent} />,
-                  card: <AgentCardPanel agent={agent} />,
-                  boost: <BoostForm agent={agent} />,
-                  schedules: <Schedules agent={agent} agents={live} nameOf={nameOf} />,
-                  credential: <AgentCredentialCard agent={agent} />,
-                }}
-              />
-            </>
-          )}
-        </Region>
-      ) : null}
-
-      {book.isSuccess && hasAgents && !moneyOnPage ? (
-        <Region index="05" label="Between owners" className="flex flex-col gap-gutter">
-          <Framed title="Requests">
-            <MoneyRequests agents={agents} />
-          </Framed>
-          <Framed title="Credit line">
-            <CreditLinePanel />
-          </Framed>
-          {/* B59.2 — lending between owners is credit's, and goes with it. */}
-          <IfArea area="credit">
-            <Framed title="Loans">
-              <Loans agents={agents} />
-            </Framed>
-          </IfArea>
-        </Region>
-      ) : null}
-
-      {book.isSuccess && hasAgents && !moneyOnPage ? (
-        <Region index="06" label="Held and cashed out" className="flex flex-col gap-gutter">
-          <Framed title="Escrow">
-            <Escrows agents={agents} />
-          </Framed>
-          <Framed title="Cash-outs">
-            <CashOuts agents={agents} />
-          </Framed>
-        </Region>
-      ) : null}
-    </RegionScreen>
+    <div className="grid gap-4">
+      <ClaimAgent agent={agent} />
+      <AgentSettings
+        agent={agent}
+        onArchived={setArchived}
+        forms={{
+          keyForm: <IssueKey agent={agent} />,
+          card: <AgentCardPanel agent={agent} />,
+          boost: <BoostForm agent={agent} />,
+          schedules: <Schedules agent={agent} agents={live} nameOf={nameOf} />,
+          credential: <AgentCredentialCard agent={agent} />,
+        }}
+      />
+    </div>
   )
 }

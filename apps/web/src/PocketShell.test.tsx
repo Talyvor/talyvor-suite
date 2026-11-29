@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from './App'
 import { listenForSounds } from './soundsAsked'
+import { agentSummaryOf } from './test/agentSummary'
 
 // B57.8 — Pocket's shell around every signed-in page: the top bar's Pause every agent (instant, no passkey), the kill
 // banner on every page while every agent is paused, Start every agent again opening the killoff dialog that signs over
@@ -25,15 +26,22 @@ function mockLens({ passkey = true, phone = false } = {}) {
     if (url === '/api/workspace/name') return json({ id: 'ws_1', name: 'Nick’s team' })
     if (url === '/api/agents/passkeys') return json({ passkeys: passkey ? [{ id: 'pk_1', created_at: '2026-11-01T00:00:00Z' }] : [] })
     if (url === '/api/money/devices') return json({ devices: phone ? [{ id: 'dk_1', platform: 'ios', name: 'Work iPhone' }] : [] })
+    const agents = [
+      { id: 'agt_1', name: 'Sales', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-01T00:00:00Z' },
+      { id: 'agt_2', name: 'Ops', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-01T00:00:00Z', paused_at: '2026-11-09T10:00:00Z' },
+    ]
     if (url === '/api/agents')
       return json({
         workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0,
         ...(paused ? { all_paused_at: '2026-11-10T10:00:00Z', all_paused_reason: 'paused from the top bar' } : {}),
-        agents: [
-          { id: 'agt_1', name: 'Sales', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-01T00:00:00Z' },
-          { id: 'agt_2', name: 'Ops', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-01T00:00:00Z', paused_at: '2026-11-09T10:00:00Z' },
-        ],
+        agents,
       })
+    // B61.143 — an agent's page reads its summary (B57.12); the old agent view under it is gone.
+    const summary = /^\/api\/agents\/(agt_\d)\/summary$/.exec(url)
+    if (summary) {
+      const agent = agents.find((a) => a.id === summary[1])
+      if (agent) return json(agentSummaryOf(agent, paused ? { all_paused_at: '2026-11-10T10:00:00Z' } : {}))
+    }
     if (url === '/api/agents/pause-all') {
       paused = true
       return json({ all_paused: true })
@@ -192,7 +200,7 @@ describe('a paused account marks the background still', () => {
     cleanup()
     queryClient.clear()
     await at('/agents/agt_1')
-    await screen.findAllByText('Sales')
+    await screen.findByRole('heading', { level: 2, name: 'Sales' })
     expect(background()).not.toHaveAttribute('data-still')
   })
 })

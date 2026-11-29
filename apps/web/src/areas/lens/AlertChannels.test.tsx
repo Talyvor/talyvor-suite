@@ -4,6 +4,7 @@ import { App, queryClient } from '../../App'
 
 // B28.66 — where alerts go, on Agent Wallets: an owner adds a signed webhook, sees its secret once, and sees each alert
 // Lens queued for each channel with its status (Lens B28.338). Email is not offered, and says why.
+// B61.143 — the old agent view under an agent's page, which drew them too, is gone: they are read on /agents (B57.115).
 
 function mockBff(withAgent = true) {
   const agent = { id: 'agt_1', name: 'Researcher', balance_ulxc: 5_000_000, spent_ulxc: 0, keys: [], created_at: '2026-08-01T09:00:00Z', owner_user_id: 'ws_1', verified: true }
@@ -49,7 +50,7 @@ afterEach(() => {
 describe('where alerts go (B28.66)', () => {
   it('adds a signed webhook, shows its secret once, and lists each delivery with its status', async () => {
     const { posted } = mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     const card = await screen.findByTestId('alert-channels')
@@ -76,7 +77,7 @@ describe('where alerts go (B28.66)', () => {
   // B17.425 — channels added and alerts queued before the first agent exists still show: the card is where they are read.
   it('lists the channels and their deliveries before the first agent exists', async () => {
     mockBff(false)
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     const card = await screen.findByTestId('alert-channels')

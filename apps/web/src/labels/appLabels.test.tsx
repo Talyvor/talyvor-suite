@@ -65,8 +65,6 @@ afterEach(() => {
   queryClient.clear()
 })
 
-const AGENT_CREDIT = 'spend_on_talyvor move_between_own_agents'
-
 // Each address, and the capabilities each of its chips states.
 const PLACEMENTS: [string, string[]][] = [
   // B57.19 — /agents is the list; today's agent view, with its chips, is the agent's own address. B57.20's chip on
@@ -74,7 +72,8 @@ const PLACEMENTS: [string, string[]][] = [
   // B57.21 — its money features are panels of its Money card, each with its label (AgentMoney.test.tsx, WalletMoney.test.tsx).
   // B57.22 — the card's agent_card chip is inside its Settings row.
   // B61.55 — nor the Statement for every agent card's chip, nor the credit statement's.
-  ['/agents/agt_research', [AGENT_CREDIT, 'payments_out', 'pay_another_owner']],
+  // B61.143 — nor the old view's Agent Wallets chip: of that view only its Approvals region is drawn under the page.
+  ['/agents/agt_research', ['payments_out', 'pay_another_owner']],
   // B57.17 — the agents' requests first, then the prepared payments, as w-approvals lists them.
   ['/approvals', ['pay_another_owner', 'payments_out']],
   // B61.55 — one chip, on the company account's statement, which Statements opens on now the agents' credits are parked.
