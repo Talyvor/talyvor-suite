@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn, inlineLink, playSound } from '@talyvor/ui'
-import { Button, Dialog, Field, Icon, Input, Money, Select, pocketFocusRing, showSnack, moneyMoved, useDoneTick } from '@talyvor/ui/pocket'
+import { Button, Dialog, Field, Icon, Input, Money, RoomBadge, Row, Select, pocketFocusRing, showSnack, moneyMoved, useDoneTick } from '@talyvor/ui/pocket'
 import { WorkspaceLabel } from '../../labels/workspace'
 import { CURRENCY_ACCOUNT } from '../../labels/capabilities'
 import { BOOK_KEY } from './AgentBank'
@@ -23,6 +23,7 @@ import { type CurrencyAccount, agentBankApi, newMoveKey, refusalText, useAccount
 // Wallets the two buttons side by side under each agent's row. The review step stays, as Wallets' Add money has it.
 // B61.139 — Continue off says why: the steps, then a missing account (the agent's, or the owner's own: "You have no Euro
 // account yet."), and only then the amount. The owner's own account in that currency opens here, in one step.
+// B57.234 — that step drawn in Pocket: under the line, one of Pocket's list rows, as the money steps before it are.
 
 export type FundingDirection = 'to_agent' | 'to_company'
 
@@ -195,8 +196,11 @@ export function AgentFundingDialog({
         </div>
       ) : (
         <div className="grid gap-3">
-          <Line toAgent={toAgent} personal={personal} ours={ours} name={agent.name} agentAccount={agentAccount} companyAccount={companyAccount} currency={currency} />
-          {companyAccount === undefined && agentAccount !== undefined ? <OpenOwn personal={personal} currency={currency} /> : null}
+          {companyAccount === undefined && agentAccount !== undefined ? (
+            <OpenOwn personal={personal} currency={currency} />
+          ) : (
+            <Line toAgent={toAgent} personal={personal} ours={ours} name={agent.name} agentAccount={agentAccount} companyAccount={companyAccount} currency={currency} />
+          )}
           {agentAccount === undefined ? (
             <div className="grid gap-2" data-testid="agent-funding-other-currencies">
               <p className="text-body text-ink-2">
@@ -238,7 +242,9 @@ export function AgentFundingDialog({
 /** "You have no Euro account yet." for a person; "The company has no Euro account yet." for a business. */
 const noOwnAccount = (personal: boolean, kind: string) => `${personal ? 'You have' : 'The company has'} no ${kind} yet.`
 
-/** B61.139 — the owner's own account in the panel's currency, opened here in one step; then the amount. */
+/** B61.139 — the owner's own account in the panel's currency, opened here in one step; then the amount. B57.234 — in
+ *  Pocket: the line that says why, then the step as one of pocket.css's .li rows, as the money steps draw theirs: the
+ *  whole row its button, the account's tile, a chevron at the end. */
 function OpenOwn({ personal, currency }: { personal: boolean; currency: string }) {
   const qc = useQueryClient()
   const opening = useMutation({
@@ -246,11 +252,26 @@ function OpenOwn({ personal, currency }: { personal: boolean; currency: string }
     onSuccess: () => qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY }),
     onError: () => playSound('refused'),
   })
+  const kind = accountWords(currency)
   return (
-    <div className="grid gap-2" data-testid="agent-funding-open-own">
-      <Button type="button" size="sm" variant="secondary" className="justify-self-start" disabled={opening.isPending} onClick={() => opening.mutate()}>
-        {opening.isPending ? 'Opening…' : `Open ${personal ? 'your' : 'the company’s'} ${accountWords(currency)}`}
-      </Button>
+    <div className="grid gap-1.5" data-testid="agent-funding-open-own">
+      <p className="text-body text-ink-2" data-testid="agent-funding-no-company-account">
+        {noOwnAccount(personal, kind)}
+      </p>
+      <button
+        type="button"
+        disabled={opening.isPending}
+        aria-label={`Open ${personal ? 'your' : 'the company’s'} ${kind}`}
+        onClick={() => opening.mutate()}
+        className={cn('block w-full rounded-control text-left transition-colors duration-fast hover:bg-tint', pocketFocusRing)}
+      >
+        <Row
+          className="border-t-0"
+          leading={<RoomBadge icon={<Icon name="plus" />} />}
+          title={opening.isPending ? 'Opening…' : `Open ${personal ? 'your' : 'the company’s'} ${kind}`}
+          action={<Icon name="chev" size={16} className="text-ink-3" />}
+        />
+      </button>
       {opening.isError ? <Refused error={opening.error} /> : null}
     </div>
   )
