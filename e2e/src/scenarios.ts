@@ -174,6 +174,7 @@ import { chargedAfterHangUp, ledgerCallOnce, ledgerMovesAtOnce, streamOutlives30
 import { webhookReplayed, webhookUnsigned } from './webhooks.ts'
 import { trackWebhookSigned } from './trackWebhooks.ts'
 import { docsWebhookSigned } from './docsWebhooks.ts'
+import { walletWebhookSigned } from './walletWebhooks.ts'
 import { trackAssignEmail } from './trackEmail.ts'
 import { docsApprovalEmail } from './docsEmail.ts'
 import { agentRulesUnbypassable } from './rules.ts'
@@ -5278,6 +5279,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   if (i === 6) list.push(trackWebhookSigned(i))
   // B39.24 — and Docs' signed approval webhooks: one approval request reaches a receiver the run serves, signed.
   if (i === 6) list.push(docsWebhookSigned(i))
+  // B17.588 — and Lens's signed wallet webhooks (B28.344): one agent's send reaches a receiver the run serves, signed, its
+  // amount and postings the two lines it wrote on the agents' statements.
+  if (i === 6) list.push(walletWebhookSigned(i))
   // B39.26 — and Track's assignment email, on a Track the run starts itself with its SMTP on a stub the run serves.
   if (i === 6) list.push(trackAssignEmail(i))
   // B39.28 — and Docs' approval-request email, on a Docs the run starts itself with its SMTP on the same kind of stub.
