@@ -507,6 +507,26 @@ describe('Home — the agents and the cards (B57.18)', () => {
     expect(within(cards).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/cards')
   })
 
+  // B61.159 — with Chat hidden, an empty Home says where agents are used and opens Connect your AI; with agents it does not.
+  it('with no agents, Home says agents work from your own AI and opens Connect your AI', async () => {
+    mockBff({ agents: [] })
+    render(<App />)
+
+    const line = await within(await screen.findByTestId('home-onboarding')).findByTestId('where-agents-work')
+    expect(line).toHaveTextContent('Your agents work from the AI assistant you already use. Connect your AI')
+    fireEvent.click(within(line).getByRole('link', { name: 'Connect your AI' }))
+    expect(await screen.findByText(/Use Talyvor from the assistant you already use/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/settings/connect')
+  })
+
+  it('with agents, Home has no line about where agents work', async () => {
+    mockBff({ agents: AGENTS })
+    render(<App />)
+
+    await screen.findByText('Researcher')
+    expect(screen.queryByTestId('where-agents-work')).not.toBeInTheDocument()
+  })
+
   // B61.144 — the owner's own card opens Cards, which shows it too, never /money/card and so Spending.
   it("the owner's own card opens Cards", async () => {
     mockBff({ agents: [] })

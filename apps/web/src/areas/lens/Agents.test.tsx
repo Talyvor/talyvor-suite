@@ -77,6 +77,19 @@ async function openNewAgent() {
 }
 
 describe('Agents (B57.19)', () => {
+  // B61.159 — with Chat hidden, Agents says where agents are used and opens Connect your AI.
+  it('says agents work from your own AI, and Connect your AI opens it', async () => {
+    mockBff({ agents: [agent('agt_1', 'Research')], plan: { plan: 'free', agents: 3, agents_used: 1 } })
+    window.history.pushState({}, '', '/agents')
+    render(<App />)
+
+    const line = await screen.findByTestId('where-agents-work')
+    expect(line).toHaveTextContent('Your agents work from the AI assistant you already use. Connect your AI')
+    fireEvent.click(within(line).getByRole('link', { name: 'Connect your AI' }))
+    expect(await screen.findByText(/Use Talyvor from the assistant you already use/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/settings/connect')
+  })
+
   it('lists every agent as its card, with the total, and the room’s wallet apart from the agents', async () => {
     const room = agent('agt_room', 'Room: Agent pricing research', { kind: 'room', balance_ulxc: 0 })
     mockBff({ agents: [agent('agt_1', 'Research'), agent('agt_2', 'Sales'), agent('agt_3', 'Ops'), room], plan: { plan: 'free', agents: 3, agents_used: 3 } })

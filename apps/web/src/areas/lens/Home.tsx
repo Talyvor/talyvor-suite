@@ -28,6 +28,7 @@ import { type ShownIn, useShownIn } from './shownIn'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { walletKey } from './AgentMoneyWallet'
 import { cardKey } from './AgentCardPanel'
+import { WhereAgentsWork } from './WhereAgentsWork'
 import { FirstAgent, NameWorkspace } from './Onboarding'
 import { TalyvorCard } from '../../cards/TalyvorCard'
 import { AgentCard as AgentCardFace } from '../../cards/AgentCard'
@@ -222,6 +223,8 @@ export function Home() {
                     </Link>
                   </div>
                   <EmptyState icon={<Icon name="agents" />} title="No agents yet" line="Give an agent its own account, wallet and card." />
+                  {/* B61.159 — before the first agent, where agents are used, since Chat is hidden. */}
+                  {agents.length === 0 ? <WhereAgentsWork /> : null}
                   <FirstAgent book={book.data} onStarted={() => setOnboarding(true)} onFinished={() => setOnboarding(false)} />
                   <IfArea area="gateway">
                     <SharingLine />

@@ -12,6 +12,7 @@ import { BOOK_KEY, rulesKey } from './AgentBank'
 import { AgentCard } from './AgentCard'
 import { AgentFace } from './AgentFace'
 import { AlertChannelsCard } from './AlertChannelsCard'
+import { WhereAgentsWork } from './WhereAgentsWork'
 import { LimitAlertsCard } from './LimitAlertsCard'
 import { AGENT_KINDS, EVERY_PAYMENT_ASKS_MINOR, type AgentKindChoice, type SuggestedRules } from './agentKinds'
 import { CURRENCY_WORDS, parseRuleAmount, useAccountCurrency } from './rulesCurrency'
@@ -38,6 +39,7 @@ import { type Agent, type AgentRulesSave, type WalletKind, type WorkspacePlan, A
 // GBP, EUR or USD (Lens B28.345), made once under one key; then its page. The live balance never moves.
 // B57.242 — Sandbox agent in Pocket: its button carries an icon as Statements and New agent do; the currency is a row of
 // tabs, as Pocket draws a choice of currency (.seg2); the lead line is the dialog's own.
+// B61.159 — under the lead line, where agents are used (their owner's AI assistant), with Connect your AI.
 
 /** "Research", "Research and Sales", "Research, Sales and Ops". */
 function namesLine(names: string[]): string {
@@ -612,9 +614,12 @@ function AgentsList() {
   return (
     <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-3xl text-reading pk-on-bg" data-testid="agents-totals">
-          Each agent spends its own money, inside its own rules.
-        </p>
+        <div className="grid gap-1">
+          <p className="max-w-3xl text-reading pk-on-bg" data-testid="agents-totals">
+            Each agent spends its own money, inside its own rules.
+          </p>
+          <WhereAgentsWork />
+        </div>
         <div className="flex flex-wrap gap-2.5">
           <Button asChild variant="secondary">
             <Link to="/statements">
