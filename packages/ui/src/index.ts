@@ -9,6 +9,7 @@ export { useTheme } from './lib/theme'
 export type { Theme, ThemeChoice } from './lib/theme'
 export { playSound, useSounds, SOUND_NAMES, WEB_SOUND_VOLUME, resetSoundsForTest } from './lib/sound'
 export type { SoundName } from './lib/sound'
+export { computerAsksLessMotion, isCalm, useCalm, useCalmMark } from './lib/calm'
 export { tokens } from './tokens'
 export type { TokenName } from './tokens'
 export {

@@ -1,10 +1,13 @@
+import { useCalm } from '../lib/calm'
 import { motion } from '../preset'
 
 type Duration = keyof typeof motion.duration
 type Easing = keyof typeof motion.easing
 
-/** True where the reader asked for less motion: then a view changes at once (Pocket Live, DESIGN.md section 4). */
+/** True where the reader asked for less motion: then a view changes at once (Pocket Live, DESIGN.md section 4). B61.158 —
+ *  and while Settings' Calm is on. */
 export function reducedMotion(): boolean {
+  if (useCalm.getState().on) return true
   return typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 

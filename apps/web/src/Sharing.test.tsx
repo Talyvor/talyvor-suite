@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import postcss from 'postcss'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useCalm } from '@talyvor/ui'
 
 import { App, queryClient } from './App'
 import { FIAT_KEY } from './areas/lens/money'
@@ -263,5 +267,113 @@ describe('sharing consent', () => {
 
     fireEvent.click(box)
     await waitFor(() => expect(writes).toEqual([{ cache_poolable: false }]))
+  })
+})
+
+// ── B61.158 — calm: Settings' Calm switch, and the computer's reduced motion followed whatever the switch says ─────────
+//
+// The page as Andrei measured it on Home: six never-ending animations (the five washes and the sheen), a light that
+// follows the pointer on a card, and the sidebar marker's spring when an entry is pressed. Read here off the shipped
+// theme.css against the real page: which of its rules, outside any media query, match the element as it is now. With
+// reduced motion asked for, the media-query rules also apply; this asks of the attribute that holds for either.
+
+const themeCss = readFileSync(resolve(import.meta.dirname, '../../../packages/ui/src/theme.css'), 'utf8')
+
+/** Whether a top-level rule of theme.css matching `el` (or its ::before / ::after) declares `prop` as `ok` says. */
+function declares(el: Element, pseudo: '' | '::before' | '::after', prop: string, ok: (value: string, important: boolean) => boolean) {
+  let found = false
+  postcss.parse(themeCss).walkDecls(prop, (d) => {
+    const rule = d.parent as postcss.Rule | undefined
+    if (rule?.type !== 'rule' || rule.parent?.type !== 'root' || !ok(d.value.trim(), Boolean(d.important))) return
+    for (const sel of rule.selectors) {
+      if (pseudo ? !sel.endsWith(pseudo) : sel.includes('::')) continue
+      if (el.matches(pseudo ? sel.slice(0, -pseudo.length) : sel)) found = true
+    }
+  })
+  return found
+}
+
+const stopsAnimation = (v: string, important: boolean) => v === 'none' && important
+const runsForever = (v: string) => /\binfinite\b/.test(v)
+
+/** The six animations, the aura and the marker as the page draws them now. */
+function motionNow() {
+  const washes = [...document.querySelectorAll('.pk-bg-tint i')]
+  const sheen = document.querySelector('.pk-bg-satin')
+  const card = document.querySelector('.pk-card')
+  const marker = document.querySelector('[data-nav-marker]')
+  expect(washes).toHaveLength(5)
+  expect(sheen && card && marker, 'the page draws no sheen, card or sidebar marker to look at').toBeTruthy()
+  const six = [...washes.map((w) => [w, ''] as const), [sheen!, '::before'] as const]
+  return {
+    running: six.filter(([el, pseudo]) => declares(el, pseudo, 'animation', runsForever) && !declares(el, pseudo, 'animation', stopsAnimation)).length,
+    aura: !declares(card!, '::after', 'display', (v) => v === 'none'),
+    bounce: !declares(marker!, '', 'transition', stopsAnimation),
+  }
+}
+
+describe('B61.158 — Calm, and the computer asking for reduced motion', () => {
+  beforeEach(() => {
+    queryClient.clear()
+    window.localStorage.removeItem('talyvor-calm')
+    useCalm.setState({ on: false })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    window.localStorage.removeItem('talyvor-calm')
+    useCalm.setState({ on: false })
+  })
+
+  it('with neither, the page moves as today: six animations, the aura and the bounce', async () => {
+    mockBff(true)
+    window.history.pushState({}, '', '/settings')
+    render(<App />)
+    await screen.findByRole('button', { name: 'Look and sound' })
+    expect(document.documentElement).not.toHaveAttribute('data-calm')
+    expect(motionNow()).toEqual({ running: 6, aura: true, bounce: true })
+  })
+
+  it('with reduced motion asked for, none of the six runs, no aura is drawn and the sidebar does not bounce', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: /prefers-reduced-motion:\s*reduce/.test(query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }))
+    mockBff(true)
+    window.history.pushState({}, '', '/settings')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Look and sound' }))
+    // Whatever the switch says: it is still off.
+    const sheet = screen.getByRole('dialog', { name: 'Look and sound' })
+    expect(within(sheet).getByRole('switch', { name: 'Calm' })).toHaveAttribute('aria-checked', 'false')
+    expect(sheet).toHaveTextContent('CalmYour computer asks for less motion, so nothing moves')
+    expect(document.documentElement).toHaveAttribute('data-calm')
+    expect(motionNow()).toEqual({ running: 0, aura: false, bounce: false })
+  })
+
+  it('Calm is off by default; on, none of the six runs, no aura and no bounce; kept per browser; off, as today', async () => {
+    mockBff(true)
+    window.history.pushState({}, '', '/settings')
+    render(<App />)
+    const row = await screen.findByRole('button', { name: 'Look and sound' })
+    fireEvent.click(row)
+    const sheet = screen.getByRole('dialog', { name: 'Look and sound' })
+    expect(sheet).toHaveTextContent('CalmThe background stays still')
+    const calm = within(sheet).getByRole('switch', { name: 'Calm' })
+    expect(calm).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(calm)
+    expect(calm).toHaveAttribute('aria-checked', 'true')
+    expect(window.localStorage.getItem('talyvor-calm')).toBe('on')
+    expect(row).toHaveAccessibleDescription(/, sounds (on|off), calm$/)
+    expect(document.documentElement).toHaveAttribute('data-calm')
+    expect(motionNow()).toEqual({ running: 0, aura: false, bounce: false })
+    fireEvent.click(calm)
+    expect(window.localStorage.getItem('talyvor-calm')).toBeNull()
+    expect(document.documentElement).not.toHaveAttribute('data-calm')
+    expect(motionNow()).toEqual({ running: 6, aura: true, bounce: true })
   })
 })
