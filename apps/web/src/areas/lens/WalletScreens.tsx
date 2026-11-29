@@ -36,7 +36,7 @@ import {
   preparedWords,
   useKeys,
 } from './AgentBank'
-import { AlwaysAllow } from './AlwaysAllow'
+import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
 import { approvalDeclineTo, approvalSheetTo, expiresText } from './ApprovalSheet'
 import { agentBankApi, useAccount, type Agent, type AgentApproval, type PayeeAllowance, type PaymentRequest } from './agentBankApi'
 import { formatDecided } from './format'
@@ -305,7 +305,7 @@ function ApprovalsPage() {
         line: allow
           ? (
               <>
-                From now on {nameOf(a.agent_id)} pays {payee} up to <Money ulxc={allow.amount_ulxc} /> a {allow.per} without asking you.
+                From now on {nameOf(a.agent_id)} pays {payee} <AllowedUpTo allow={allow} /> without asking you.
               </>
             )
           : `It goes through the next time ${nameOf(a.agent_id)} sends it, once, within 24 hours.`,
