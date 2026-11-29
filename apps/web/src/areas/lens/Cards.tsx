@@ -34,6 +34,9 @@ import { readFailure } from './WalletMoney'
 // B28.48 — each card's limits name the merchant categories its rules allow and block (Lens B61.43), in the agent page's
 // words, and link to the agent's rules, where they change: a purchase in a blocked category is refused and nothing leaves
 // the agent's wallet.
+//
+// B57.249 — in Pocket that line is drawn as the agent page's rules card draws a rule (its W4 row): the tick, "Merchants and
+// categories" in bold and what it allows under it, and the link in the rules card's small link style.
 
 export function frozenText(name: string, card: AgentCard): string {
   return card.frozen
@@ -116,7 +119,14 @@ function limitsInWords(r: AgentRules): React.ReactNode[] {
   const neverShops = r.blocked_merchant_categories ?? []
   if (shops.length > 0 || neverShops.length > 0) {
     const only = shops.length > 0 ? merchantCategoriesText(shops) : 'Any merchant'
-    out.push(`Merchants and categories: ${only}${neverShops.length > 0 ? `. Never ${merchantCategoriesText(neverShops).toLowerCase()}` : ''}.`)
+    out.push(
+      <>
+        <span className="block font-semibold">Merchants and categories</span>
+        <span className="block text-caption text-ink-3">
+          {neverShops.length > 0 ? `${only}. Never ${merchantCategoriesText(neverShops).toLowerCase()}` : only}
+        </span>
+      </>,
+    )
   }
   return out.length ? out : ['No limits: it can spend everything it holds.']
 }
@@ -248,7 +258,7 @@ function AgentCardEntry({ agent, shown, onShown }: { agent: Agent; shown: boolea
           ))}
         </ul>
       ) : null}
-      <Link className={`text-body text-ink ${inlineLink}`} to={`/agents/${encodeURIComponent(agent.id)}/rules`}>
+      <Link className={`mt-1 inline-block text-caption ${inlineLink}`} to={`/agents/${encodeURIComponent(agent.id)}/rules`}>
         Change merchants and categories
       </Link>
     </Section>
