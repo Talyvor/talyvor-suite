@@ -4274,7 +4274,7 @@ export function approveAlwaysAllow(seed: number): Scenario {
       const { page } = bank
       await page.getByRole('navigation', { name: 'Sections' }).locator('a[href="/approvals"]').click()
       await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
-      const row = page.locator('[data-approval]').filter({ hasText: `${payer.name} wants to pay ${payee.name} ` }).first()
+      const row = page.locator('[data-approval]').filter({ hasText: `${payer.name} wants to pay ${payee.name}` }).first()
       await row.getByRole('button', { name: 'Approve and always allow this…' }).click({ timeout: ACTION_TIMEOUT_MS })
       await row.getByLabel(`Always allow ${payer.name} to pay ${payee.name} up to, in LXC`).fill('3')
       await row.getByLabel('Each').selectOption('month')

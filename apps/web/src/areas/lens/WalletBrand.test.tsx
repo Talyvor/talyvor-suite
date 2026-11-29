@@ -95,13 +95,9 @@ describe('the wallet screens in the brand', () => {
     expect(cardOnItsPlane(card as Element)).toBe(true)
   })
 
-  // B61.55 — the agent's credit statement, whose lines said Settled or Held, is parked.
-  it('shows each state as a pill: a waiting approval, settled and held royalties', async () => {
-    const approvals = await at('/agents/agt_research')
-    const waiting = within(approvals).getByText(/wants to pay Acme Hosting/).closest('.min-h-row') as HTMLElement
-    expect(pills(waiting)).toEqual(['Waiting'])
-    document.body.replaceChildren()
-
+  // B61.55 — the agent's credit statement, whose lines said Settled or Held, is parked. B61.153 — and the agent's page draws
+  // no waiting approval: Approvals draws each in Pocket's rows.
+  it('shows each state as a pill: settled and held royalties', async () => {
     const royalties = await at('/statements/royalties')
     expect(pills(royalties)).toEqual(expect.arrayContaining(['Settled', 'Held']))
   })
