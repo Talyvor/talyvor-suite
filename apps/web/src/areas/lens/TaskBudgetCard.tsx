@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Field, Input, Money, Row, Select, showSnack } from '@talyvor/ui/pocket'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { typedMinor } from './AgentFunding'
-import { type CurrencyAccount, type MoneyTaskBudget, agentBankApi, newMoveKey, refusalText } from './agentBankApi'
+import { type CurrencyAccount, type MoneyTaskBudget, agentBankApi, useAccount, newMoveKey, refusalText } from './agentBankApi'
 
 // TaskBudgetCard.tsx — B28.34: an agent's budgets for one task each, on its page under the monthly allowance. The owner
 // names the task, picks the pound, euro or dollar account, an amount and when it ends; Lens pays it from the company's
@@ -151,12 +151,13 @@ function GiveTaskBudget({ agentId, accounts }: { agentId: string; accounts: Curr
 
 export function TaskBudgetCard({ agent, accounts }: { agent: { id: string; name: string }; accounts: CurrencyAccount[] }) {
   const list = useQuery({ queryKey: [...TASK_BUDGETS_KEY, agent.id], queryFn: () => agentBankApi.taskBudgets(agent.id) })
+  const ownAccount = useAccount().shows?.ownAccount ?? 'your account'
   const payable = accounts.filter((a) => TASK_BUDGET_CURRENCIES.includes(a.currency))
   const budgets = (list.data?.task_budgets ?? []).filter((b) => b.agent_id === agent.id).slice(0, 5)
   return (
     <Card tone="white" className="grid gap-2" data-testid="agent-page-task-budgets">
       <h2 className="font-display text-reading font-bold text-ink">Task budgets</h2>
-      <p className="text-body text-ink-3">Give {agent.name} an amount for one task, until a time. What it does not spend goes back to the company’s account then.</p>
+      <p className="text-body text-ink-3">Give {agent.name} an amount for one task, until a time. What it does not spend goes back to {ownAccount} then.</p>
       {list.isError ? (
         <div role="alert" className="grid justify-items-start gap-3">
           <InlineFailure error={list.error} failed="Couldn’t load the task budgets" />

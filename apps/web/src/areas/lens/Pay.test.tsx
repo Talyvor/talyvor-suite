@@ -285,7 +285,7 @@ describe('the Pay screen', () => {
     expect(within(form).getByRole('button', { name: /^Send/ })).toBeTruthy()
   })
 
-  // B57.31 — from the company's account a payment needs no approval; from an agent's, its rules judge it at its LXC value.
+  // B57.31 — from the company's account a payment needs no approval; from an agent's, it counts against its rules.
   it('says what approval a payment needs from the account chosen', async () => {
     mockBff([], [], [PAYEE('payee_1', 'Acme Ltd')])
     window.history.pushState({}, '', '/money/pay')
@@ -294,7 +294,7 @@ describe('the Pay screen', () => {
     expect(within(form).getByTestId('pay-approval').textContent).toBe('From the company’s account, a payment needs no approval.')
     fireEvent.change(within(form).getByLabelText('From'), { target: { value: 'macc_agt' } })
     expect(within(form).getByTestId('pay-approval').textContent).toBe(
-      'From Researcher’s account, its rules judge it at its LXC value, and above its approval amount it waits for you.')
+      'From Researcher’s account, it counts against its rules, and above its approval amount it waits for you.')
   })
 
   it('shows when a new payee’s large payments wait until, and ends the wait when the owner signs “I called them”', async () => {
@@ -442,7 +442,7 @@ describe('the Pay screen', () => {
 
     const form = await screen.findByTestId('new-mandate')
     fireEvent.change(within(form).getByLabelText('Mandate payee kind'), { target: { value: 'company' } })
-    fireEvent.change(within(form).getByLabelText('Payee’s workspace id'), { target: { value: 'ws_kite' } })
+    fireEvent.change(within(form).getByLabelText('Payee’s account id'), { target: { value: 'ws_kite' } })
     fireEvent.change(within(form).getByLabelText('Payee’s name'), { target: { value: 'Kite' } })
     fireEvent.change(within(form).getByLabelText('Most per pull'), { target: { value: '5.00' } })
     fireEvent.change(within(form).getByLabelText('Most per month'), { target: { value: '20.00' } })
@@ -745,7 +745,7 @@ describe('a payout batch’s approval (B58.6)', () => {
 async function fillMandate() {
   const form = await screen.findByTestId('new-mandate')
   fireEvent.change(within(form).getByLabelText('Mandate payee kind'), { target: { value: 'company' } })
-  fireEvent.change(within(form).getByLabelText('Payee’s workspace id'), { target: { value: 'ws_kite' } })
+  fireEvent.change(within(form).getByLabelText('Payee’s account id'), { target: { value: 'ws_kite' } })
   fireEvent.change(within(form).getByLabelText('Most per pull'), { target: { value: '5.00' } })
   fireEvent.change(within(form).getByLabelText('Most per month'), { target: { value: '20.00' } })
   return form

@@ -5,7 +5,7 @@ import { Card } from './walletBrand'
 import { Region, RegionScreen } from '../../components/Region'
 import { Note, readFailure } from './WalletMoney'
 import { selectClass } from '../marketplace/parts'
-import { type PayoutDetails, type PayoutDetailsRequest, agentBankApi, refusalText } from './agentBankApi'
+import { type PayoutDetails, type PayoutDetailsRequest, agentBankApi, refusalText, useAccount } from './agentBankApi'
 
 // PayoutDetails.tsx — B55.28: where a workspace is paid its share of a room, its marketplace sales and its royalties
 // (Lens B46.11). An IBAN and BIC for dollars, pounds or euros, or an address on Base for USDC; Lens hands the holder to
@@ -69,7 +69,11 @@ export function PayoutDetailsScreen() {
 
 function DetailsForm() {
   const qc = useQueryClient()
-  const [asset, setAsset] = useState<Asset>('USD')
+  // B61.147 — only what the account holds: a Fiat only account is paid in no USDC, a Stablecoin one in nothing else.
+  const { shows } = useAccount()
+  const offered = ASSETS.filter((a) => (a === 'USDC' ? shows?.onChain !== false : shows?.bankTransfers !== false))
+  const [chosen, setAsset] = useState<Asset | null>(null)
+  const asset = chosen !== null && offered.includes(chosen) ? chosen : (offered[0] ?? 'USD')
   const [holder, setHolder] = useState('')
   const [iban, setIban] = useState('')
   const [bic, setBic] = useState('')
@@ -104,7 +108,7 @@ function DetailsForm() {
           <label className={fieldLabel}>
             Pay me in
             <select className={selectClass} value={asset} onChange={(e) => setAsset(e.target.value as Asset)}>
-              {ASSETS.map((a) => (
+              {offered.map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>

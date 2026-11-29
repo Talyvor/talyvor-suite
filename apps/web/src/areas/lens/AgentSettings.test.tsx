@@ -69,7 +69,7 @@ describe('an agent’s Settings (B57.22)', () => {
       'Archive',
     ])
     expect(within(section).getByTestId('agent-setting-Name, description, colour and face')).toHaveTextContent('Research: cobalt, a circle face')
-    expect(within(section).getByTestId('agent-setting-Ownership')).toHaveTextContent('Its owner is not verified yet: paying by card verifies this workspace')
+    expect(within(section).getByTestId('agent-setting-Ownership')).toHaveTextContent('Its owner is not verified yet: paying by card verifies the company')
     expect(section).not.toHaveTextContent(/LXC|top-up|Pay another agent/i)
     expect(within(section).getByTestId('agent-setting-Unusual spend').getAttribute('href')).toBe('/agents/agt_research/rules')
   })

@@ -86,9 +86,11 @@ export function pausedLine(book: Pick<AgentBook, 'agents' | 'all_paused_at'>): s
   return paused.length > 0 ? `${names(paused)} ${paused.length === 1 ? 'is' : 'are'} paused.` : ''
 }
 
-/** "3 of 3 on Free", or "12 on Business" where the plan takes any number of agents. */
+/** "1 of 3 on Solo", or "12 on Group" where the plan takes any number of agents. B61.147: the plan's name as Lens gives
+ *  it, never its id ("personal_solo"); a plan Lens names no name for reads as its id without the ladder's prefix. */
 export function planLine(p: WorkspacePlan): string {
-  const plan = p.plan === 'byok' ? 'BYOK' : p.plan.charAt(0).toUpperCase() + p.plan.slice(1)
+  const id = p.plan.replace(/^(personal|business)_/, '')
+  const plan = p.name || (id === 'byok' ? 'BYOK' : id.charAt(0).toUpperCase() + id.slice(1))
   return p.agents < 0 ? `${p.agents_used} on ${plan}` : `${p.agents_used} of ${p.agents} on ${plan}`
 }
 

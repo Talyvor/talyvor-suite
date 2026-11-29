@@ -177,7 +177,7 @@ export function ProviderKeysCard() {
       ) : !data.byok ? (
         <>
           <p className="mt-1 text-body text-ink-2" data-testid="provider-keys-plan">
-            Using your own model providers’ keys is an add-on on Team, and included in Business.
+            Using your own model providers’ keys isn’t part of your plan.
           </p>
           <div className="mt-3">
             <Button asChild variant="secondary" size="sm">
