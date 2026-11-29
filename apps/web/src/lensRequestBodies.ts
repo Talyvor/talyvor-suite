@@ -1560,6 +1560,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/money/accounts/{id}/funding", func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensAgentFundingBody",
   },
+  // B28.75 — Sandbox agent: one click makes an agent holding Sandbox money (Lens B28.345).
+  {
+    route: "POST /v1/money/sandbox-agent",
+    file: "apps/bff/money_wallets.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleMoneySandboxAgent(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/money_accounts_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/money/sandbox-agent", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensSandboxAgentBody",
+  },
   {
     route: "POST /v1/money/accounts/{id}/withdraw",
     file: "apps/bff/money_wallets.go",

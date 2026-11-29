@@ -160,3 +160,22 @@ func TestAgentFundingReachesLens(t *testing.T) {
 		t.Fatalf("Lens received\n  %s\nwant\n  %s", strings.Join(*got, "\n  "), strings.Join(want, "\n  "))
 	}
 }
+
+// B28.75 — Sandbox agent reaches Lens's one-click sandbox agent (B28.345) under the Idempotency-Key the screen sent, which
+// Lens reads from the body; only the currency and the amount the person typed go up, never a funding or a workspace.
+func TestSandboxAgentReachesLens(t *testing.T) {
+	a, got := newFakeLensWallets(t)
+	if rec := postKeyed(a, "/api/money/sandbox-agent", "sbx-1", `{"currency":"EUR","amount_minor":2500,"funding":"live","workspace_id":"ws_other"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("sandbox agent = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := httptest.NewRecorder(); true {
+		a.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/money/sandbox-agent", nil))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("GET = %d, want 405", rec.Code)
+		}
+	}
+	want := []string{`POST /v1/money/sandbox-agent key=sbx-1 {"currency":"EUR","amount_minor":2500,"idempotency_key":"sbx-1"}`}
+	if strings.Join(*got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("Lens received\n  %s\nwant\n  %s", strings.Join(*got, "\n  "), strings.Join(want, "\n  "))
+	}
+}

@@ -157,3 +157,27 @@ func (a *app) handleMoneyAccountFunding(w http.ResponseWriter, r *http.Request, 
 	body, _ := json.Marshal(in)
 	a.instantRelay(w, r, t, http.MethodPost, "/v1/money/accounts/"+url.PathEscape(id)+"/funding", body)
 }
+
+// handleMoneySandboxAgent — POST /api/money/sandbox-agent (B28.75). Lens decides who may make one (the owner, an admin or
+// a money role, signed in), the currencies, and that only Sandbox money moves: the live balance is never touched.
+func (a *app) handleMoneySandboxAgent(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	var in struct {
+		Currency       string `json:"currency"`
+		AmountMinor    int64  `json:"amount_minor"`
+		IdempotencyKey string `json:"idempotency_key"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	if k := r.Header.Get("Idempotency-Key"); k != "" && len(k) <= 128 {
+		in.IdempotencyKey = k
+	}
+	// UPSTREAM-BINDS-ONLY lensSandboxAgentBody: none
+	body, _ := json.Marshal(in)
+	a.instantRelay(w, r, t, http.MethodPost, "/v1/money/sandbox-agent", body)
+}
