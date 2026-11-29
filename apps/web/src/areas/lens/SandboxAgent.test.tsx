@@ -39,13 +39,30 @@ afterEach(() => {
 })
 
 describe('B28.75 — Sandbox agent', () => {
+  it('B57.242 — is drawn in Pocket: an icon on its button, the currency as a row of tabs, the lead in the dialog’s own type', async () => {
+    mockBff()
+    window.history.pushState({}, '', '/agents')
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Sandbox agent' })
+    expect(button.querySelector('svg')).not.toBeNull()
+    fireEvent.click(button)
+    const dialog = await screen.findByTestId('sandbox-agent')
+    const currencies = within(dialog).getByRole('tablist', { name: 'Currency' })
+    expect(within(currencies).getAllByRole('tab').map((t) => t.textContent)).toEqual(['GBP', 'EUR', 'USD'])
+    expect(within(currencies).getByRole('tab', { name: 'GBP' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(dialog).queryByRole('combobox')).toBeNull()
+    expect(within(dialog).getByText(/^An agent of your own, marked Sandbox\./).className).not.toMatch(/text-body/)
+    // Until an amount is typed, Make sandbox agent says why it waits.
+    expect(screen.getByTestId('sandbox-agent-make')).toHaveAccessibleDescription('Type an amount first')
+  })
+
   it('makes an agent holding the typed amount of Sandbox money in the chosen currency, once under one key, and opens it', async () => {
     const posts = mockBff()
     window.history.pushState({}, '', '/agents')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Sandbox agent' }))
     const dialog = await screen.findByTestId('sandbox-agent')
-    fireEvent.change(within(dialog).getByLabelText('Currency'), { target: { value: 'EUR' } })
+    fireEvent.click(within(within(dialog).getByRole('tablist', { name: 'Currency' })).getByRole('tab', { name: 'EUR' }))
     fireEvent.change(within(dialog).getByLabelText('Amount'), { target: { value: '25' } })
     fireEvent.click(screen.getByTestId('sandbox-agent-make'))
     await waitFor(() => expect(window.location.pathname).toBe('/agents/agt_sbx'))
@@ -66,7 +83,8 @@ describe('B28.75 — Sandbox agent', () => {
     window.history.pushState({}, '', '/agents')
     window.dispatchEvent(new PopStateEvent('popstate'))
     const card = await screen.findByTestId('agent-card-agt_sbx')
-    expect(card.querySelector('[data-status-label="sandbox"]')).not.toBeNull()
+    // B57.242 — in the card's top row, beside its face and switch, as Pocket's card tile draws Sandbox.
+    expect(within(card).getByTestId('agent-card-top-agt_sbx').querySelector('[data-status-label="sandbox"]')).not.toBeNull()
     expect((await screen.findByTestId('agent-card-agt_1')).querySelector('[data-status-label]')).toBeNull()
   })
 })

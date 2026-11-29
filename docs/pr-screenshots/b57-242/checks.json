@@ -1,0 +1,20 @@
+[
+  {
+    "route": "/agents",
+    "screen": "w-agents",
+    "answers": {
+      "/api/agents": {
+        "workspace_balance_ulxc": 12480000000,
+        "allocated_ulxc": 3390000000,
+        "unallocated_ulxc": 9090000000,
+        "spent_ulxc": 2800000000,
+        "agents": [
+          { "id": "agt_research", "name": "Research", "balance_ulxc": 1650000000, "spent_ulxc": 1240000000, "keys": ["key_research"], "created_at": "2026-09-14T09:00:00Z", "owner_user_id": "usr_nick", "verified": true },
+          { "id": "agt_sales", "name": "Sales", "balance_ulxc": 1200000000, "spent_ulxc": 1100000000, "keys": ["key_sales"], "created_at": "2026-10-05T09:00:00Z", "owner_user_id": "usr_nick", "verified": true },
+          { "id": "agt_ops", "name": "Ops", "balance_ulxc": 540000000, "spent_ulxc": 460000000, "keys": ["key_ops"], "created_at": "2026-10-09T09:00:00Z", "owner_user_id": "usr_nick", "verified": true, "paused_at": "2026-10-21T17:00:00Z", "sandbox": true }
+        ]
+      }
+    }
+  },
+  { "route": "/agents", "steps": ["Sandbox agent"] }
+]
