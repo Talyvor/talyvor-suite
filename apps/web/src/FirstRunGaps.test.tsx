@@ -153,6 +153,24 @@ describe('first run opens Home in onboarding mode', () => {
     expect(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
   })
 
+  it('B61.141 — once landed on Home, a refresh or a typed address on the same sign-in stays on that screen', async () => {
+    // The BFF keeps needs_pooling_choice true for the whole session that created the workspace, and every page load
+    // mounts the gate afresh: it sent each one of them to Home.
+    mockBff({ needsChoice: true })
+    const first = at('/ledger')
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    first.unmount()
+    for (const path of ['/agents', '/statements', '/money/wallets']) {
+      queryClient.clear()
+      const load = at(path)
+      await screen.findByRole('navigation', { name: /sections/i })
+      await waitFor(() => expect(vi.mocked(globalThis.fetch).mock.calls.some(([u]) => String(u) === '/auth/me')).toBe(true))
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(window.location.pathname).toBe(path)
+      load.unmount()
+    }
+  })
+
   it('does NOT trap them there — the whole app is reachable from Setup', async () => {
     mockBff()
     at('/setup')
