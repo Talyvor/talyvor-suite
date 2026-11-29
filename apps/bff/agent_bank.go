@@ -367,7 +367,7 @@ func agentRulesFields(w http.ResponseWriter, raw []byte) ([]byte, bool) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 		return nil, false
 	}
-	// UPSTREAM-BINDS-ONLY lensAgentRulesBody: allowed_currencies, allowed_licences, fx_daily_limit_ulxc, max_commitment_ulxc, may_subscribe
+	// UPSTREAM-BINDS-ONLY lensAgentRulesBody: allowed_currencies, allowed_licences, fx_daily_limit_minor, fx_daily_limit_ulxc, max_commitment_ulxc, may_subscribe, payee_countries, payee_currencies, payee_daily_limits_minor, payee_monthly_limits_minor
 	body, _ := json.Marshal(in)
 	return body, true
 }
