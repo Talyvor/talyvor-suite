@@ -879,6 +879,8 @@ const BY_PATH: Record<string, unknown> = {
         status: 'delivered', attempts: 1, delivered_at: '2026-09-27T12:10:41Z', created_at: '2026-09-27T12:10:05Z' },
     ],
   },
+  // B28.44 — an agent's request for a higher daily limit (Lens B28.319): none waiting here.
+  '/api/agents/limit-requests': { proposals: [] },
   '/api/agents/approvals': {
     approvals: [
       {
