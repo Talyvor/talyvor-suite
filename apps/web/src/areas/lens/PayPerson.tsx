@@ -7,11 +7,13 @@ import { useAuthMeReader } from '../../lib/authMe'
 import { typedMinor } from './AgentFunding'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { useKeys } from './AgentBank'
+import { useFinding } from './FindMe'
+import { PHONE_COUNTRIES } from '../auth/Door'
 import { payPersonSigned } from './passkeys'
 import { type CurrencyAccount, AgentBankError, agentBankApi, newMoveKey, refusalText } from './agentBankApi'
 
 // PayPerson.tsx — B61.33: Pay, to a person on Talyvor, as Pocket Live's web `pay` and its panel draw it. One field takes
-// their Talyvor name, phone number or email; Lens answers the person's shown name and nothing else (BFF B61.33, Lens
+// their Talyvor name, phone number or email (B61.152: a number without its country code gets the sender's own); Lens answers the person's shown name and nothing else (BFF B61.33, Lens
 // B61.32), or its one answer for nobody found. Pay opens the panel: the amount, the account it leaves and a note, then
 // one review and Send, signed with the account's passkey when Lens asks for it (the first payment to a person always
 // is); the payment goes once under one key, renewed only after it is paid or when the payment changes. The people paid
@@ -19,6 +21,33 @@ import { type CurrencyAccount, AgentBankError, agentBankApi, newMoveKey, refusal
 
 /** Said when Lens finds nobody; Lens's own words, the same whatever the reason (economy.PersonNotFoundWords). */
 export const NOBODY_FOUND = 'Nobody found. Check the name or number, or ask them to turn on being found in Settings.'
+
+/** B61.152 — what the field says it finds by, and the lines around it. Lens finds a person by their exact Talyvor name,
+ *  their phone number with its country code, or their email, and only once they have turned on being found. */
+export const FIND_WORDS = {
+  field: 'Talyvor name, phone number or email',
+  first: 'Type a Talyvor name, phone number or email first.',
+  switchedOn: 'You can find someone only once they have turned on being found in Settings.',
+  addCode: 'Add their country code, like +447700900123.',
+  withCode: (to: string) => `Looked for ${to}, with your country code.`,
+}
+
+/** The calling code a number in +E.164 starts with, from the countries sign-up offers; "" when none. Calling codes are
+ *  prefix-free, so at most one matches. */
+export function callingCode(phone: string): string {
+  if (!phone.startsWith('+')) return ''
+  return PHONE_COUNTRIES.find(([, , code]) => phone.startsWith(`+${code}`))?.[2] ?? ''
+}
+
+/** B61.152 — what is looked up for what was typed: a phone number typed without its country code ("07700 900123") gets
+ *  the sender's own, from their own phone number; with no code of their own to give it, they are asked for one. A
+ *  name, an email or a number with its code is looked up as typed. */
+export function completeNumber(typed: string, ownPhone: string): { to: string; completed: boolean } | { ask: true } {
+  const digits = typed.replace(/[^0-9]/g, '')
+  if (!/^[0-9 ()-]+$/.test(typed) || typed.startsWith('00') || digits.length < 6) return { to: typed, completed: false }
+  const code = callingCode(ownPhone)
+  return code ? { to: `+${code}${digits.replace(/^0+/, '')}`, completed: true } : { ask: true }
+}
 
 /** A person paid before, as this browser remembers them: what was typed, and the shown name Lens answered. */
 export interface PaidPerson {
@@ -89,6 +118,10 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
   const [found, setFound] = useState<PaidPerson | null>(null)
   const [paying, setPaying] = useState<PaidPerson | null>(null)
   const [paid, setPaid] = useState<PaidPerson[]>([])
+  // B61.152 — the number looked up when the country code was added, and whether one has to be typed
+  const [completed, setCompleted] = useState('')
+  const [askCode, setAskCode] = useState(false)
+  const ownPhone = useFinding().data?.phone ?? ''
   useEffect(() => setPaid(scope ? readPaidPeople(scope) : []), [scope])
   const find = useMutation({
     mutationFn: (to: string) => agentBankApi.findPerson(to),
@@ -97,7 +130,14 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
   const look = (to: string) => {
     setTyped(to)
     setFound(null)
-    if (to.trim() !== '') find.mutate(to.trim())
+    setCompleted('')
+    setAskCode(false)
+    find.reset()
+    if (to.trim() === '') return
+    const next = completeNumber(to.trim(), ownPhone)
+    if ('ask' in next) return setAskCode(true)
+    if (next.completed) setCompleted(next.to)
+    find.mutate(next.to)
   }
   // Lens's words for nobody found, as it said them; the same words if it said none.
   const nobody = find.error instanceof AgentBankError && find.error.status === 404 ? find.error.sentence || NOBODY_FOUND : null
@@ -117,21 +157,23 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
             <Icon name="search" size={16} />
           </span>
           <Input
-            aria-label="Name, phone number or email"
-            placeholder="Name, phone number or email"
+            aria-label={FIND_WORDS.field}
+            placeholder={FIND_WORDS.field}
             className="rounded-pill pl-10 font-sans font-semibold"
             autoComplete="off"
             value={typed}
             onChange={(e) => {
               setTyped(e.target.value)
               setFound(null)
+              setCompleted('')
+              setAskCode(false)
               find.reset()
             }}
           />
         </span>
         {found === null ? (
           <div>
-            <Button type="submit" variant="primary" disabled={find.isPending} disabledReason={typed.trim() === '' ? 'Type a name, phone number or email first.' : undefined}>
+            <Button type="submit" variant="primary" disabled={find.isPending} disabledReason={typed.trim() === '' ? FIND_WORDS.first : undefined}>
               {find.isPending ? 'Finding…' : 'Find'}
             </Button>
           </div>
@@ -152,6 +194,22 @@ export function PayToAPerson({ accounts, owner }: { accounts: CurrencyAccount[];
             <Chevron />
           </button>
         )}
+        {completed ? (
+          <p className="text-body text-ink-3" data-testid="pay-a-person-completed">
+            {FIND_WORDS.withCode(completed)}
+          </p>
+        ) : null}
+        {askCode ? (
+          <p role="alert" className="flex items-start gap-1.5 text-body text-ink" data-testid="pay-a-person-code">
+            <Icon name="x" size={16} />
+            <span>{FIND_WORDS.addCode}</span>
+          </p>
+        ) : null}
+        {found === null && !find.isError && !askCode ? (
+          <p className="text-body text-ink-3" data-testid="pay-a-person-switched-on">
+            {FIND_WORDS.switchedOn}
+          </p>
+        ) : null}
         {find.isError ? (
           <p role="alert" className="flex items-start gap-1.5 text-body text-ink" data-testid="pay-a-person-nobody">
             <Icon name="x" size={16} />

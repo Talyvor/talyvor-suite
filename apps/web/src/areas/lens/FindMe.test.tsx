@@ -16,6 +16,7 @@ let posts: Record<string, unknown>[]
 let reads: number
 let recorded: { name: string; email: string; phone: string; by_name: boolean; by_phone: boolean; by_email: boolean }
 let sub: string
+let level: string
 
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   posts = []
   reads = 0
   sub = 'person:per_maya'
+  level = 'L2'
   recorded = { name: '', email: '', phone: '+447700900456', by_name: false, by_phone: false, by_email: false }
   window.localStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -33,7 +35,7 @@ beforeEach(() => {
     if (path === '/api/workspace/account') return json({ account_type: 'personal', money_kind: 'fiat' })
     if (path === '/api/verification') {
       const check = (level: number, subject: string) => ({ level: `L${level}`, subject, method: 'test', test: true, status: 'completed', started_at: '2026-11-18T09:00:00Z', checked_at: '2026-11-18T09:00:00Z' })
-      return json({ workspace_id: 'ws_maya', level: 'L2', meaning: 'identity checked', live_level: 'L0', live_meaning: 'signed in', checks: [check(2, 'person'), check(1, 'contact')] })
+      return json({ workspace_id: 'ws_maya', level, meaning: 'identity checked', live_level: 'L0', live_meaning: 'signed in', checks: [check(2, 'person'), check(1, 'contact')] })
     }
     if (path === '/api/people/finding') {
       if (sub !== 'person:per_maya') return json({ error: 'Confirm your phone number first.', reason: 'phone_needed' }, 409)
@@ -81,6 +83,19 @@ describe('Settings, Profile', () => {
     expect(first).toHaveAttribute('href', '/settings/profile')
     expect(first).toHaveTextContent('Name, phone number, who can find you')
     expect(screen.queryByTestId('settings-privacy')).toBeNull()
+  })
+
+  it('B61.152: says you can’t be found yet while your identity check hasn’t passed, and not once it has', async () => {
+    level = 'L1'
+    let page = await openProfile()
+    expect((await within(page).findByTestId('profile-not-found-yet')).textContent).toBe('People can’t find you yet: your identity check hasn’t passed. Confirm who you are')
+    expect(within(page).getByRole('link', { name: 'Confirm who you are' }).getAttribute('href')).toBe('/settings/verification')
+    cleanup()
+    queryClient.clear()
+    level = 'L2'
+    page = await openProfile()
+    await waitFor(() => expect(queryClient.getQueryData(['verification'])).toBeTruthy())
+    expect(within(page).queryByTestId('profile-not-found-yet')).toBeNull()
   })
 
   it('saves your Talyvor name and shows the name Lens kept', async () => {
