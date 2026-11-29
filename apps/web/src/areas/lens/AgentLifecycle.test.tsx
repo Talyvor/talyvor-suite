@@ -91,6 +91,11 @@ describe('renaming, describing and archiving an agent on Agent Wallets', () => {
     // Archived, it can no longer be given a key: that card is gone.
     expect(screen.queryByRole('button', { name: 'Issue a key' })).toBeNull()
     expect(screen.getByTestId('agent-page-state')).toHaveTextContent('Archived')
+    // B57.235 — drawn as Pocket's waiting row with its face, and its header offers nothing an archived agent can do.
+    expect(within(screen.getByTestId('agent-page-archived')).getByRole('img', { name: 'Night researcher agent' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit rules' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add money' })).toBeNull()
 
     expect(sent).toEqual([
       { method: 'PATCH', url: '/api/agents/agt_1', body: { name: 'Night researcher', description: 'Reads the overnight reports' } },
