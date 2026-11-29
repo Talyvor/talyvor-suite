@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B19.21 — scheduled payments and automatic top-ups on the Agent Bank, walked the way the DONE line
 // reads: schedule a weekly payment from one agent to another, see its runs, and stop it (B61.14: the top-up is no
@@ -27,6 +28,9 @@ function mockBff() {
           { id: 'agt_2', name: 'Writer', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z' },
         ],
       })
+    // B61.143 — the agent's page reads its summary; its schedules are opened from its Settings row, as before.
+    if (url === '/api/agents/agt_1/summary')
+      return json(agentSummaryOf({ id: 'agt_1', name: 'Researcher', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z' }))
     if (url === '/api/agents/schedules') return json({ schedules })
     if (url === '/api/agents/agt_1/schedules') {
       const sc = { id: 'sch_1', from_agent_id: 'agt_1', ...body, next_run_at: '2026-10-05T09:00:00Z', active: true, created_at: '2026-09-28T09:00:00Z' }

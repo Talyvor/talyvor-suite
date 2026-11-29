@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { RULE_TEMPLATES } from './ruleTemplates'
 
-// B28.305 — rule templates: a new agent created from one has the template saved as its rules in the same
-// click, and an agent's Rules card filled from one saves exactly the template — every list, cap and window
-// it held before replaced, not merged.
+// B28.305 — rule templates: an agent's Rules card filled from one saves exactly the template — every list, cap and
+// window it held before replaced, not merged. (B61.143: the old agent view's create form, which saved one as a new
+// agent's rules, is gone with that view; New agent on /agents starts from its own kinds.)
 // B55.14 — a save first asks Lens what it does (Lens B55.13): a tighter one is saved at once; a looser one says what it
 // loosens and, once the workspace has a key, is saved only with this browser's passkey.
 // B61.14 — amounts read and are typed in dollars at Lens's peg, $0.10 a LXC here.
@@ -103,28 +103,6 @@ async function coder() {
 }
 
 describe('rule templates', () => {
-  it('creates a new agent from the Support bot template in one click: its rules are saved as the template', async () => {
-    const { calls, saved } = mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
-    render(<App />)
-
-    const start = await screen.findByRole('group', { name: 'Rules to start from' })
-    fireEvent.click(within(start).getByRole('button', { name: 'Support bot' }))
-    expect(within(start).getByRole('button', { name: 'Support bot' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.change(screen.getByLabelText('New agent name'), { target: { value: 'Helpdesk' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create agent' }))
-
-    await waitFor(() => expect(screen.getByTestId('agent-open')).toHaveTextContent('Helpdesk'))
-    expect(calls).toEqual(['POST /api/agents Helpdesk', 'PUT /api/agents/agt_1/rules'])
-    // The old view's create form still saves the template as Lens's dollar rules; the rules page offers them in the
-    // account's currency (B61.87).
-    expect(saved[0]).toEqual(RULE_TEMPLATES.find((t) => t.id === 'support-bot')!.rules)
-    // B57.23 — today's agent view states them; they are edited on the agent's rules page.
-    const words = await screen.findByTestId('rules-in-words')
-    await waitFor(() => expect(words.textContent).toContain('$0.05 on one request'))
-    expect(words.textContent).toContain('$2.00 an hour')
-  })
-
   // B57.23 — on the agent's rules page, under More rules.
   it('fills an agent’s rules page from the Coder template and saves exactly the template, replacing what it held', async () => {
     const { calls, saved } = mockBff(BUILDER)

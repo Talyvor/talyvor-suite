@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B28.21 — an agent is renamed, described and archived on Agent Wallets. The mock BFF keeps the agent the
 // way Lens B28.298 does: a PATCH changes its name and description, and archiving sweeps its balance back to
@@ -37,6 +38,7 @@ function mockBff() {
       Object.assign(agent, { balance_ulxc: 0, keys: [], archived_at: '2026-10-05T09:00:00Z' })
       return json({ agent_id: 'agt_1', swept_ulxc: swept, revoked_keys: ['key_1'], archived_at: '2026-10-05T09:00:00Z' })
     }
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agent))
     if (url.split('?')[0] === '/api/agents/agt_1/statement') return json({ agent_id: 'agt_1', lines })
     if (url === '/api/agents/schedules') return json({ schedules: [] })
     if (url === '/api/agents/agt_1/topup') return json({ error: 'the agent has no automatic top-up' }, 404)
@@ -70,8 +72,7 @@ describe('renaming, describing and archiving an agent on Agent Wallets', () => {
     fireEvent.change(within(look).getByLabelText('Name'), { target: { value: 'Night researcher' } })
     fireEvent.change(within(look).getByLabelText('What it is for'), { target: { value: 'Reads the overnight reports' } })
     fireEvent.click(within(look).getByRole('button', { name: 'Save' }))
-    expect((await screen.findByTestId('agent-description')).textContent).toBe('Reads the overnight reports')
-    expect(screen.getByTestId('agent-open').textContent).toBe('Night researcher')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Night researcher' })).toBeInTheDocument()
 
     // B57.22 — Archive asks first and says what happens; Keep it sends nothing.
     fireEvent.click(within(screen.getByTestId('agent-setting-Archive')).getByRole('button'))
@@ -89,7 +90,7 @@ describe('renaming, describing and archiving an agent on Agent Wallets', () => {
     expect(archived.textContent).toMatch(/its statement is kept\.$/)
     // Archived, it can no longer be given a key: that card is gone.
     expect(screen.queryByRole('button', { name: 'Issue a key' })).toBeNull()
-    expect(screen.getByText('Archived')).toBeTruthy()
+    expect(screen.getByTestId('agent-page-state')).toHaveTextContent('Archived')
 
     expect(sent).toEqual([
       { method: 'PATCH', url: '/api/agents/agt_1', body: { name: 'Night researcher', description: 'Reads the overnight reports' } },

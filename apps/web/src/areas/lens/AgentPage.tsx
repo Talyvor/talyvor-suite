@@ -8,7 +8,7 @@ import { useAuthMeReader } from '../../lib/authMe'
 import { isSessionExpired } from '../../lib/productState'
 import { fetchModels } from '../chat/chatApi'
 import { AgentAnalytics } from './AgentAnalytics'
-import { BOOK_KEY, rulesKey } from './AgentBank'
+import { AgentPageSettings, BOOK_KEY, rulesKey } from './AgentBank'
 import { ResumeAgent, StartEveryAgent } from './AgentCard'
 import { IssueCard, cardKey } from './AgentCardPanel'
 import { AgentFace } from './AgentFace'
@@ -28,14 +28,15 @@ import { merchantCategoriesText } from './merchantCategories'
 // AgentPage.tsx — B57.20: an agent's page, as Pocket's w-agent-research, w-agent-sales and w-agent-ops draw it. Every
 // figure comes from GET /api/agents/{id}/summary, which Lens (B57.12) reads in one transaction, so the balance less what
 // waits is the safe-to-spend figure beside it. The header pauses, resumes or starts every agent again (B57.16) and opens
-// the rules (B61.14: LXC is parked, so nothing moves LXC and its credit balance is not drawn); the card tile freezes and unfreezes the agent's card. What today's agent view has that this
-// page does not draw yet stays below it, as it was, until B57.22 redraws it. B57.21: its Money card, below the others.
+// the rules (B61.14: LXC is parked, so nothing moves LXC and its credit balance is not drawn); the card tile freezes and unfreezes the agent's card.
+// B57.21: its Money card, below the others.
 // B57.111: its spend by day, model and destination, across the page under the statement and the rules.
 // B61.84: its Balance card's Add money and Take back move money between the company's account and the agent's.
 // B28.61: under the Balance card, the agent's low-balance alert for each of its accounts.
 // B28.33: under that, its monthly allowance for each of its pound, euro and dollar accounts.
 // B28.34: under that, its budgets for one task each, until a time; what it did not spend goes back when one ends.
 // B48.44: opened from its wallet_topup_link (?top_up=<move>), above the Balance card, the top-up it asked for.
+// B61.143: at its foot, what only the old agent view had: the claim, its Settings, and once archived, its details.
 
 /** Under BOOK_KEY, so every pause, resume, move and archive that refreshes the book refreshes the page too. */
 export const summaryKey = (id: string) => [...BOOK_KEY, 'summary', id]
@@ -503,6 +504,7 @@ export function AgentSummaryView({ id }: { id: string }) {
               <AgentMoneySection key={s.agent.id} agent={s.agent} />
             </div>
           )}
+          <AgentPageSettings key={`settings-${s.agent.id}`} agent={s.agent} />
         </>
       )}
     </section>

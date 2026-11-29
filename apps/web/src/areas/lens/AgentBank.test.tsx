@@ -2,10 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { primaryActions } from '../../pocketRules'
+import { agentSummaryOf } from '../../test/agentSummary'
 
-// B19.4 — the Agent Bank, walked the way its DONE line reads: create an agent, set its limits, and approve a payment
-// from the inbox. B61.14 — funding an agent and paying one agent from another moved the parked LXC credit wallet and are
-// not drawn; the limits are typed in dollars at Lens's peg. The mock BFF keeps agents, their rules and the approvals.
+// B19.4 — the Agent Bank, walked the way its DONE line reads: create an agent and set its limits. B61.14 — funding an
+// agent and paying one agent from another moved the parked LXC credit wallet and are not drawn; the limits are typed in
+// dollars at Lens's peg. B61.143 — an agent's page is its own screen alone: approving is /approvals' (ApprovalInbox.test).
+// The mock BFF keeps agents and their rules.
 
 const M = 1_000_000
 
@@ -61,6 +63,8 @@ function mockBff() {
         })
       case 'statement':
         return json({ agent_id: agent.id, lines: [] })
+      case 'summary':
+        return json(agentSummaryOf(agent))
     }
     return new Response('null', { status: 404 })
   })
@@ -74,15 +78,12 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-async function createAgent(name: string) {
-  fireEvent.change(screen.getByLabelText('New agent name'), { target: { value: name } })
-  fireEvent.click(screen.getByRole('button', { name: 'Create agent' }))
-  await waitFor(() => expect(screen.getByTestId('agent-open')).toHaveTextContent(name))
-}
+const seed = (bff: ReturnType<typeof mockBff>, ...names: string[]) =>
+  names.forEach((name, i) => bff.agents.push({ id: `agt_${i + 1}`, name, balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T06:00:00Z' }))
 
 /** B57.23 — the open agent's rules, set on their own page: each rule switched on with its amount in dollars (B61.14), then saved. */
 async function saveRules(name: string, rows: [string, string][], switches: string[] = []) {
-  fireEvent.click(await screen.findByRole('link', { name: `Edit ${name}’s rules, see their history or ask whether a request would pass` }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Edit rules' }))
   await screen.findByRole('heading', { level: 1, name: `${name}’s rules` })
   for (const [rule, value] of rows) {
     fireEvent.click(screen.getByRole('switch', { name: rule }))
@@ -91,12 +92,11 @@ async function saveRules(name: string, rows: [string, string][], switches: strin
   for (const rule of switches) fireEvent.click(screen.getByRole('switch', { name: rule }))
   fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
   await screen.findByText(`${name}’s rules are saved`)
-  await waitFor(() => expect(screen.getByTestId('agent-open')).toHaveTextContent(name))
 }
 
 describe('Agent Bank', () => {
-  // B57.19 — with no agents /agents says so, and New agent creates the first: its own page opens, and only then are there
-  // approvals, spending and a forecast to show (B28.271). The plan is not read here, so the form shows and Lens judges.
+  // B57.19 — with no agents /agents says so, and New agent creates the first: its own page opens (B28.271). The plan is
+  // not read here, so the form shows and Lens judges.
   it('shows a workspace with no agents that it has none, and New agent opens the first one’s page', async () => {
     mockBff()
     window.history.pushState({}, '', '/agents')
@@ -116,33 +116,16 @@ describe('Agent Bank', () => {
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'First' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create agent' }))
     await waitFor(() => expect(window.location.pathname).toBe('/agents/agt_1'))
-    await waitFor(() => expect(screen.getByTestId('agent-open')).toHaveTextContent('First'))
-    expect(screen.getByRole('region', { name: 'Approvals' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Spending' })).toBeInTheDocument()
-  })
-
-  // B55.7 — an approval nobody answered within its 24 hours reads Expired on the agent's screen too.
-  it('shows an expired approval as Expired', async () => {
-    const bff = mockBff()
-    bff.agents.push({ id: 'agt_1', name: 'Researcher', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T06:00:00Z' })
-    bff.approvals.push({ id: 'apr_1', agent_id: 'agt_1', amount_ulxc: M, model: 'gpt-5', status: 'expired', created_at: '2026-09-27T06:00:00Z', fp: '' })
-    window.history.pushState({}, '', '/agents/agt_1')
-    render(<App />)
-    const approvals = await screen.findByRole('region', { name: 'Approvals' })
-    expect(await within(approvals).findByText('Expired')).toBeInTheDocument()
-    expect(within(approvals).getByText('Not answered within 24 hours')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'First' })).toBeInTheDocument()
   })
 
   // B61.14 — funding an agent and taking LXC back moved the parked LXC credit wallet: the agent's page draws neither
   // Move LXC nor Pay another agent, and says nothing of LXC. (B17.26's Take back through a restart, under one
   // Idempotency-Key, went with the Move LXC dialog; retryMoveThroughRestart is still used by Chat and by pots.)
   it('draws no Move LXC and no Pay another agent on an agent’s page', async () => {
-    mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    seed(mockBff(), 'Writer', 'South')
+    window.history.pushState({}, '', '/agents/agt_2')
     render(<App />)
-    await screen.findByTestId('agent-first')
-    await createAgent('Writer')
-    await createAgent('South')
     await screen.findByTestId('agent-setting-Scheduled payments')
     expect(screen.queryByRole('button', { name: 'Move LXC' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: /^Move LXC/ })).toBeNull()
@@ -154,11 +137,10 @@ describe('Agent Bank', () => {
   // B59.19 — "Can use Instant transfer" is off by default; turned on and saved, the rules carry it to Lens.
   it('turns on Can use Instant transfer and saves it with the rules', async () => {
     const bff = mockBff()
+    seed(bff, 'Researcher')
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
-    await screen.findByTestId('agent-first')
-    await createAgent('Researcher')
-    fireEvent.click(await screen.findByRole('link', { name: 'Edit Researcher’s rules, see their history or ask whether a request would pass' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Edit rules' }))
     const can = await screen.findByRole('switch', { name: 'Can use Instant transfer' })
     expect(can.getAttribute('aria-checked')).toBe('false')
     fireEvent.click(can)
@@ -168,32 +150,15 @@ describe('Agent Bank', () => {
     expect(bff.rules.agt_1.may_instant_transfer).toBe(true)
   })
 
-  // B61.14 — the walk without the LXC credit wallet: the limits are typed in dollars at Lens's peg and saved in µLXC, and
-  // a payment the agent asked Lens for, held above its approval amount, is approved from the inbox.
-  it('creates an agent, saves its limits typed in dollars, and approves its held payment from the inbox', async () => {
+  // B61.14 — the walk without the LXC credit wallet: the limits are typed in dollars at Lens's peg and saved in the
+  // account's minor units (B61.87), from the agent's own page.
+  it('saves an agent’s limits typed in dollars from its page', async () => {
     const bff = mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    seed(bff, 'Writer', 'Researcher')
+    window.history.pushState({}, '', '/agents/agt_2')
     render(<App />)
-
-    await screen.findByTestId('agent-first')
-    await createAgent('Writer')
-    await createAgent('Researcher')
 
     await saveRules('Researcher', [['At most a day', '0.5'], ['Asks you above', '0.2']])
     expect(bff.rules.agt_2).toMatchObject({ currency: 'USD', daily_limit_minor: 50, approval_above_minor: 20 }) // $0.50 and $0.20, in cents (B61.87)
-
-    // Researcher asks Lens itself for a payment above its approval amount: Lens holds it for the workspace's yes.
-    bff.approvals.push({ id: 'apr_1', agent_id: 'agt_2', amount_ulxc: 3 * M, model: '', status: 'pending', created_at: '2026-09-28T06:05:00Z', fp: 'agt_2>agt_1:3000000:draft',
-      payee: { kind: 'agent', id: 'agt_1', name: 'Writer' }, memo: 'draft' })
-    await queryClient.invalidateQueries()
-    // B27.21: the row reads single-spaced — the figure alone in the figure face, in dollars alone (B61.14).
-    const asks = await screen.findByText(/wants to pay Writer/)
-    expect(asks.textContent).toBe('Researcher wants to pay Writer $0.30 · draft')
-    expect(asks.querySelector('.font-figure')?.textContent).toBe('$0.30')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
-    await waitFor(() => expect(screen.getByText(/^Approved\./)).toHaveTextContent('Approved. Researcher’s next identical request goes through, once.'))
-    expect(bff.approvals.map((a) => a.status)).toEqual(['approved'])
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

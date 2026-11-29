@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
-// B19.20 — the Agent Bank's safety controls, walked the way the DONE line reads: pause every agent with a
-// reason and see it stated, start them again, pause one agent, and read the month-end forecast and an
-// unusual-spend alert. The mock BFF keeps the pause state the way Lens B19.6/B19.7 do and answers the
-// book with all_paused_at and each agent's paused_at.
+// B19.20 — the Agent Bank's safety controls, walked the way the DONE line reads: pause every agent and see it stated,
+// start them again, and pause one agent. The mock BFF keeps the pause state the way Lens B19.6/B19.7 do and answers the
+// book with all_paused_at and each agent's paused_at. B61.143 — the old agent view under the page is gone, and with it
+// its own Pause every agent with a reason, its forecast and its alerts: every agent is paused from the top bar (B57.8),
+// one agent from its page's header; the day it runs out is on Home and on /agents (Home.test, AgentCardSwitch.test).
 
 function mockBff(passkey = false) {
   const posts: Array<{ url: string; body: unknown }> = []
@@ -19,15 +21,17 @@ function mockBff(passkey = false) {
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
     if (url === '/api/money/devices') return json({ devices: [] }) // B55.2: no phone key, so the web decides
     if (url === '/api/lxc/topup-options') return json({ allowed_usd_cents: [1000], billing_enabled: true, usd_per_lxc: 0.1 })
+    const researcher = {
+      id: 'agt_1', name: 'Researcher', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z',
+      ...(researcherPaused ? { paused_at: '2026-09-28T10:00:00Z', paused_reason: 'paused from Agent Wallets' } : {}),
+    }
     if (url === '/api/agents')
       return json({
         workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0,
         ...(allPaused ? { all_paused_at: allPaused.at, all_paused_reason: allPaused.reason } : {}),
-        agents: [{
-          id: 'agt_1', name: 'Researcher', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-09-28T09:00:00Z',
-          ...(researcherPaused ? { paused_at: '2026-09-28T10:00:00Z', paused_reason: 'paused from Agent Wallets' } : {}),
-        }],
+        agents: [researcher],
       })
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(researcher, allPaused ? { all_paused_at: allPaused.at } : {}))
     if (url === '/api/agents/pause-all') { allPaused = { at: '2026-09-28T10:00:00Z', reason: 'audit' }; return json({ all_paused: true }) }
     // B41.8 — Lens B41.108: once the workspace has a passkey, resuming takes an assertion over its own challenge.
     if (url === '/api/agents/resume-all/challenge' || url === '/api/agents/agt_1/resume-challenge')
@@ -86,43 +90,37 @@ afterEach(() => {
   queryClient.clear()
 })
 
-/** B57.8 — the page's own switch: the top bar and the kill banner carry ones with the same names. */
+/** B57.8 — the top bar's switch: the kill banner and the agent's page carry buttons with the same names. */
 async function fleet() {
-  return within(await screen.findByTestId('pause-every-agent'))
+  return within(await screen.findByRole('banner'))
 }
 
 describe('the Agent Bank stops every agent or one, and shows what they are spending', () => {
-  it('pauses every agent with a reason, starts them again, pauses one, and shows the forecast and an alert', async () => {
+  it('pauses every agent, starts them again, and pauses one from its page', async () => {
     const posts = mockBff()
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    // B61.14 — in dollars alone: 3 LXC at $0.10 is $0.30.
-    await waitFor(() => expect(screen.getByTestId('agents-forecast').textContent).toBe('$0.30'))
-    // B28.57 — the day it runs out in its own time zone, not UTC's (moved here from Home by B57.18).
-    const runsOut = screen.getByTestId('runs-out-agt_1')
-    expect(runsOut).toHaveTextContent('runs out on 28 October 2026 (Australia/Sydney)')
-    expect(within(runsOut).getByText('28 October 2026')).toHaveAttribute('dateTime', '2026-10-28')
-    expect(screen.getByText(/spent/, { selector: 'div' }).textContent).toContain('Researcher spent $0.06 in an hour')
+    fireEvent.click(await (await fleet()).findByRole('button', { name: 'Pause every agent' }))
+    expect(await screen.findByTestId('kill-banner')).toHaveTextContent('Every agent is paused.')
+    await waitFor(() => expect(screen.getByTestId('agent-page-state')).toHaveTextContent('Paused with every agent'))
 
-    fireEvent.change(await screen.findByLabelText('Why every agent is paused'), { target: { value: 'audit' } })
-    fireEvent.click((await fleet()).getByRole('button', { name: 'Pause every agent' }))
-    expect((await screen.findByTestId('agents-all-paused')).textContent).toContain('Every agent is paused: audit.')
-
-    fireEvent.click((await fleet()).getByRole('button', { name: 'Start every agent again' }))
+    fireEvent.click(await (await fleet()).findByRole('button', { name: 'Start every agent again' }))
+    const start = await screen.findByRole('dialog', { name: 'Start every agent again?' })
+    fireEvent.click(await within(start).findByRole('button', { name: 'Start every agent again' }))
     await (await fleet()).findByRole('button', { name: 'Pause every agent' })
 
-    // B57.16 — the agent card's switch pauses at once, with no dialog, and says so in its note and its snack.
-    fireEvent.click(await screen.findByRole('switch', { name: 'Pause Researcher' }))
-    expect(await screen.findByText('Paused. Resuming needs your passkey or your phone.')).toBeInTheDocument()
+    // B57.16 — the page's Pause stops the agent at once, with no dialog, and says so in its state and its snack.
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+    await waitFor(() => expect(screen.getByTestId('agent-page-state')).toHaveTextContent(/^Paused/))
     expect(screen.getByText('Researcher is paused')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
 
     expect(posts.map((p) => [p.url, p.body])).toEqual([
-      ['/api/agents/pause-all', { reason: 'audit' }],
+      ['/api/agents/pause-all', { reason: 'paused from the top bar' }],
       ['/api/agents/resume-all/challenge', {}],
       ['/api/agents/resume-all', {}],
-      ['/api/agents/agt_1/pause', { reason: 'paused from its card' }],
+      ['/api/agents/agt_1/pause', { reason: 'paused from its page' }],
     ])
   })
 
@@ -134,9 +132,9 @@ describe('the Agent Bank stops every agent or one, and shows what they are spend
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Pause Researcher' }))
-    // B57.16 — switching on opens Resume, which signs over the agent's resume challenge.
-    fireEvent.click(await screen.findByRole('switch', { name: 'Resume Researcher' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+    // B57.16 — Resume opens its dialog, which signs over the agent's resume challenge.
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
     expect(get).not.toHaveBeenCalled()
     const resume = await screen.findByRole('dialog', { name: 'Resume Researcher?' })
     expect(resume).toHaveTextContent('Its requests and payments are served again, within its rules.')
@@ -148,20 +146,24 @@ describe('the Agent Bank stops every agent or one, and shows what they are spend
     expect(posts.some((p) => p.url === '/api/agents/agt_1/resume')).toBe(false)
 
     fireEvent.click(within(resume).getByRole('button', { name: 'Resume with your passkey' }))
-    await screen.findByRole('switch', { name: 'Pause Researcher' })
+    await screen.findByRole('button', { name: 'Pause' })
     expect(screen.getByText('Researcher is running again')).toBeInTheDocument()
 
     fireEvent.click((await fleet()).getByRole('button', { name: 'Pause every agent' }))
     fireEvent.click(await (await fleet()).findByRole('button', { name: 'Start every agent again' }))
+    // The mock lists no passkey of the workspace's, so the button keeps its plain name; Lens's challenge names one, so
+    // starting them is signed over it all the same (the posts below).
+    const start = await screen.findByRole('dialog', { name: 'Start every agent again?' })
+    fireEvent.click(await within(start).findByRole('button', { name: 'Start every agent again' }))
     await (await fleet()).findByRole('button', { name: 'Pause every agent' })
 
     const assertion = { credential_id: 'AQ', client_data_json: 'Ag', authenticator_data: 'Aw', signature: 'BA' }
     expect(posts.map((p) => [p.url, p.body])).toEqual([
-      ['/api/agents/agt_1/pause', { reason: 'paused from its card' }],
+      ['/api/agents/agt_1/pause', { reason: 'paused from its page' }],
       ['/api/agents/agt_1/resume-challenge', {}],
       ['/api/agents/agt_1/resume-challenge', {}],
       ['/api/agents/agt_1/resume', { assertion }],
-      ['/api/agents/pause-all', { reason: '' }],
+      ['/api/agents/pause-all', { reason: 'paused from the top bar' }],
       ['/api/agents/resume-all/challenge', {}],
       ['/api/agents/resume-all', { assertion }],
     ])
@@ -176,17 +178,20 @@ describe('starting agents again when only the phone holds a key (B55.2)', () => 
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Pause Researcher' }))
-    fireEvent.click(await screen.findByRole('switch', { name: 'Resume Researcher' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
     const resume = await screen.findByRole('dialog', { name: 'Resume Researcher?' })
-    expect(within(resume).getByText('Resume Researcher on your phone with Face ID.')).toBeInTheDocument()
+    expect(await within(resume).findByText('Resume Researcher on your phone with Face ID.')).toBeInTheDocument()
     expect(within(resume).queryByRole('button', { name: 'Resume with your passkey' })).toBeNull()
     fireEvent.click(within(resume).getByRole('button', { name: 'Cancel' }))
 
     fireEvent.click((await fleet()).getByRole('button', { name: 'Pause every agent' }))
-    expect(await screen.findByText('Start your agents again on your phone with Face ID.')).toBeInTheDocument()
-    expect((await fleet()).queryByRole('button', { name: 'Start every agent again' })).toBeNull()
-    expect(screen.getAllByRole('link', { name: 'Add this browser' }).length).toBeGreaterThan(0)
+    fireEvent.click(await (await fleet()).findByRole('button', { name: 'Start every agent again' }))
+    const start = await screen.findByRole('dialog', { name: 'Start every agent again?' })
+    expect(await within(start).findByText('Start your agents again on your phone with Face ID.')).toBeInTheDocument()
+    expect(within(start).queryByRole('button', { name: 'Start every agent again' })).toBeNull()
+    expect(within(start).queryByRole('button', { name: 'Start them with your passkey' })).toBeNull()
+    expect(within(start).getByRole('link', { name: 'Add this browser' })).toBeInTheDocument()
 
     expect(posts.map((p) => p.url)).toEqual(['/api/agents/agt_1/pause', '/api/agents/pause-all'])
   })

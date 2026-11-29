@@ -1,10 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B19.23 — an agent's owner, and whether it is verified, on its page's Settings. The mock BFF keeps the agent the way
 // Lens B19.11 does: owner_user_id is "" while nobody owns it, and verified follows the workspace once somebody does.
-// B61.14 — LXC is parked: the old view's Money card keeps only its Claim; Move LXC is not drawn, so nothing funds it.
+// B61.14 — LXC is parked: the old view's Money card keeps only its Claim, which the page draws (B61.143); Move LXC is not
+// drawn, so nothing funds it.
 
 function mockBff({ owner = '', verified = false }: { owner?: string; verified?: boolean } = {}) {
   const sent: Array<{ method: string; url: string }> = []
@@ -18,6 +20,7 @@ function mockBff({ owner = '', verified = false }: { owner?: string; verified?: 
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
     if (url === '/api/agents')
       return json({ workspace_balance_ulxc: 20_000_000, allocated_ulxc: agent.balance_ulxc, unallocated_ulxc: 20_000_000 - agent.balance_ulxc, spent_ulxc: 0, agents: [agent] })
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agent))
     if (url === '/api/agents/schedules') return json({ schedules: [] })
     if (url === '/api/agents/agt_1/topup') return json({ error: 'the agent has no automatic top-up' }, 404)
     if (url === '/api/agents/forecast') return json({ at: '', month_start: '', month_end: '', spent_ulxc: 0, forecast_ulxc: 0, agents: [] })
@@ -47,7 +50,7 @@ describe("an agent's owner and verified badge on the Agent Bank", () => {
 
     // B57.22 — its Ownership row in Settings.
     expect(await screen.findByTestId('agent-setting-Ownership')).toHaveTextContent('Nobody owns Researcher yet')
-    expect(screen.getByTestId('agent-ownerless')).toHaveTextContent('Researcher has no owner, so it cannot be funded')
+    expect(await screen.findByTestId('agent-ownerless')).toHaveTextContent('Researcher has no owner, so it cannot be funded')
     expect(screen.getByRole('button', { name: 'Claim Researcher' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Move LXC' })).toBeNull()
     expect(sent).toEqual([])

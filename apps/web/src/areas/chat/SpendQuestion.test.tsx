@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B28.349 — "what did my agents spend?" in Chat, answered through Lens's wallet MCP tools. The model calls
 // wallet_agents_spend, the call goes through the BFF (POST /api/chat/tools/call → Lens /mcp), what Lens
@@ -53,6 +54,8 @@ function mockBff() {
     if (url === '/api/agents')
       return json({ workspace_balance_ulxc: 10 * M, allocated_ulxc: 0.77 * M, unallocated_ulxc: 9.23 * M, spent_ulxc: 1.23 * M,
         agents: [{ id: 'agt_1', name: 'Researcher', balance_ulxc: 0.77 * M, spent_ulxc: 1.23 * M, keys: [], created_at: '2026-10-01T09:00:00Z' }] })
+    if (url === '/api/agents/agt_1/summary')
+      return json(agentSummaryOf({ id: 'agt_1', name: 'Researcher', balance_ulxc: 0.77 * M, spent_ulxc: 1.23 * M, keys: [], created_at: '2026-10-01T09:00:00Z' }))
     if (url.split('?')[0] === '/api/agents/agt_1/statement')
       return json({ agent_id: 'agt_1', lines: [
         { entry_id: 'ent_9', kind: 'pay', amount_ulxc: -1.23 * M, counterparty: 'agent:agt_2', ref: 'research', balance_after_ulxc: 0.77 * M, at: '2026-10-05T06:00:00Z' },
@@ -99,7 +102,7 @@ describe('asking what the agents spent (B28.349)', () => {
     expect(link).toHaveAttribute('href', '/agents?agent=agt_1&entry=ent_9')
     fireEvent.click(link)
     // B61.55 — the link opens the agent; its credit statement, where the line was marked, is parked.
-    expect(await screen.findByTestId('agent-open')).toHaveTextContent('Researcher')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Researcher' })).toBeInTheDocument()
     expect(screen.queryByTestId('statement-line-linked')).toBeNull()
   })
 })

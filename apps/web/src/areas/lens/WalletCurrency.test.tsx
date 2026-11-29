@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 import { FIAT_KEY } from './money'
 
 // B28.22 — the DONE line: 12.5 LXC renders with its dollar value, and the model field is a picker, not
@@ -9,6 +10,8 @@ import { FIAT_KEY } from './money'
 // at Lens's peg ($0.10 a LXC here, so $0.50 is 5 LXC). The model, provider and requests-a-minute rules are the parked
 // gateway's: the rules page does not draw them, and a save sends back what Lens holds for them unchanged.
 // B61.55 — nor does the agent's page state them, or draw the agent's credit balance: 12.5 LXC is its month on its card.
+// B61.143 — that card is /agents' (the agent's page draws its own header), and the saved rules are stated on the agent's
+// page's Rules card, which the rules panel closes back to.
 
 const M = 1_000_000
 
@@ -25,14 +28,13 @@ function mockBff(held: Record<string, unknown> = {}) {
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
     // B55.14: Lens judges a change to an agent's rules first; these do not loosen them.
     if (url.endsWith('/rules-challenge')) return json({ looser: false, changes: [], allow_credentials: [] })
+    const agents = [
+      { id: 'agt_1', name: 'Researcher', balance_ulxc: 12.5 * M, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:00:00Z' },
+      { id: 'agt_2', name: 'Writer', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:05:00Z' },
+    ]
     if (url === '/api/agents')
-      return json({
-        workspace_balance_ulxc: 100 * M, allocated_ulxc: 12.5 * M, unallocated_ulxc: 87.5 * M, spent_ulxc: 0,
-        agents: [
-          { id: 'agt_1', name: 'Researcher', balance_ulxc: 12.5 * M, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:00:00Z' },
-          { id: 'agt_2', name: 'Writer', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-10-01T09:05:00Z' },
-        ],
-      })
+      return json({ workspace_balance_ulxc: 100 * M, allocated_ulxc: 12.5 * M, unallocated_ulxc: 87.5 * M, spent_ulxc: 0, agents })
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agents[0]))
     if (url === '/api/lxc/topup-options') return json({ allowed_usd_cents: [1000], billing_enabled: true, usd_per_lxc: 0.1 })
     if (url === '/api/fx') return json({ rate_date: '2026-10-02', usd_per_eur: 1.1672, gbp_per_eur: 0.8354 })
     if (url === '/api/models')
@@ -42,8 +44,14 @@ function mockBff(held: Record<string, unknown> = {}) {
       ])
     if (url === '/api/agents/agt_1/rules') {
       if (init?.method === 'PUT') {
-        rules = JSON.parse(String(init.body)) as Record<string, unknown>
-        saved.push(rules)
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>
+        saved.push(body)
+        // B61.143 — Lens answers the dollar limits it saved with their µLXC worth too ($0.01 is 0.1 LXC at the peg), and
+        // the agent's page states them from those.
+        const worth: Record<string, number> = {}
+        for (const [minor, ulxc] of [['max_per_payment_minor', 'max_per_request_ulxc'], ['daily_limit_minor', 'daily_limit_ulxc'], ['monthly_limit_minor', 'monthly_limit_ulxc'], ['approval_above_minor', 'approval_above_ulxc']])
+          if (typeof body[minor] === 'number') worth[ulxc] = (body[minor] as number) * 0.1 * M
+        rules = { ...body, ...worth }
       }
       return json(rules)
     }
@@ -71,7 +79,8 @@ const balanceRow = () => screen.getByTestId('agent-card-month-agt_1')
 describe('amounts in your own currency and plain-English rules', () => {
   it('shows 12.5 LXC as its dollar value alone, and in pounds once pounds are chosen', async () => {
     mockBff()
-    window.history.pushState({}, '', '/agents/agt_1')
+    // B61.143 — the agent's card, with its month, is on /agents.
+    window.history.pushState({}, '', '/agents')
     render(<App />)
 
     await waitFor(() => expect(balanceRow().textContent).toBe('$1.25'))
@@ -82,21 +91,20 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.click(within(await screen.findByRole('tablist', { name: 'Show amounts in' })).getByRole('tab', { name: 'Pounds' }))
     fireEvent.click(screen.getByRole('link', { name: 'Agents' }))
     // The agent's month on its card, in pounds.
-    fireEvent.click(await screen.findByRole('link', { name: 'Researcher' }))
     // 1.25 USD ÷ 1.1672 USD per EUR × 0.8354 GBP per EUR = £0.8947.
     await waitFor(() => expect(balanceRow().textContent).toBe('£0.89'))
     expect(window.localStorage.getItem(FIAT_KEY)).toBe('GBP')
   })
 
-  // B57.23 — the rules are edited on their own page; today's agent view states them as sentences.
+  // B57.23 — the rules are edited on their own page; B61.143: the agent's page's Rules card states them in dollars.
   it('states the rules as sentences in dollars, and picks the hours and the time zone instead of typing them', async () => {
     const { saved } = mockBff()
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
 
-    const before = await screen.findByTestId('rules-in-words')
-    await waitFor(() => expect(before.textContent).toContain('Researcher may spend at most $2.00 a day.'))
-    expect(before.textContent).toContain('A person must approve any request or payment above $0.50.')
+    const before = await screen.findByTestId('agent-page-rules')
+    await waitFor(() => expect(before.textContent).toContain('At most $2.00 a day'))
+    expect(before.textContent).toContain('Asks you above $0.50')
     expect(before.textContent).not.toMatch(/model|provider/)
 
     await rulesPage()
@@ -109,7 +117,7 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.change(screen.getByLabelText('At most a day for Researcher, in dollars'), { target: { value: '$3.50' } })
     const words = await save(saved, 1)
     expect(saved[0]).toMatchObject({ currency: 'USD', daily_limit_minor: 350, approval_above_minor: 50 })
-    await waitFor(() => expect(words.textContent).toContain('Researcher may spend at most $3.50 a day.'))
+    await waitFor(() => expect(words.textContent).toContain('At most $3.50 a day'))
   })
 
   it('does not draw the parked gateway’s model, provider and requests-a-minute rules, and a save keeps them as Lens holds them', async () => {
@@ -134,7 +142,7 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.change(screen.getByLabelText('At most a day for Researcher, in dollars'), { target: { value: '1' } })
     const words = await save(saved, 1)
     expect(saved[0]).toMatchObject({ currency: 'USD', daily_limit_minor: 100, ...held })
-    await waitFor(() => expect(words.textContent).toContain('Researcher may spend at most $1.00 a day.'))
+    await waitFor(() => expect(words.textContent).toContain('At most $1.00 a day'))
     expect(words.textContent).not.toMatch(/model|provider|a minute/)
   })
 
@@ -151,9 +159,12 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.change(screen.getByLabelText('At most a week for Researcher, in dollars'), { target: { value: '5' } })
     const words = await save(saved, 1)
     expect(saved[0]).toMatchObject({ currency: 'USD', hourly_limit_minor: 10, daily_limit_minor: 200, weekly_limit_minor: 500 })
-    await waitFor(() =>
-      expect(words.textContent).toContain('Researcher may spend at most $0.10 an hour, $2.00 a day and $5.00 a week.'),
-    )
+    await waitFor(() => expect(words.textContent).toContain('At most $2.00 a day'))
+    // B61.143 — the page's Rules card states the daily one; the rules page lists the hourly and weekly ones with theirs.
+    await rulesPage()
+    const set = within(screen.getByTestId('more-rules'))
+    expect(set.getByRole('link', { name: /^At most an hour/ }).textContent).toContain('$0.10')
+    expect(set.getByRole('link', { name: /^At most a week/ }).textContent).toContain('$5.00')
   })
 
   // B28.27 — the owner names who the agent may pay and who it may not: a payee is one or the other, saved
@@ -171,8 +182,8 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Payees Researcher may pay' })).getByRole('button', { name: 'Add' }))
     const words = await save(saved, 1)
     expect(saved[0]).toMatchObject({ allowed_payees: ['ws_acme'], blocked_payees: ['agt_2'] })
-    await waitFor(() => expect(words.textContent).toContain('It may pay only ws_acme.'))
-    expect(words.textContent).toContain('It may never pay Writer.')
+    await waitFor(() => expect(words.textContent).toContain('Never pays Writer'))
+    expect(words.textContent).toContain('Pays only')
 
     // Allowing a blocked payee unblocks it: Lens refuses a payee on both lists.
     await rulesPage()
@@ -197,32 +208,34 @@ describe('amounts in your own currency and plain-English rules', () => {
     fireEvent.change(screen.getByLabelText('A day to one payee from Researcher: merchant_9, in dollars'), { target: { value: '0.2' } })
     const words = await save(saved, 1)
     expect(saved[0].payee_daily_limits_ulxc).toEqual({ agt_2: 0.5 * M, merchant_9: 2 * M })
-    await waitFor(() => expect(words.textContent).toContain('To one payee it may pay at most'))
-    expect(words.textContent).toContain('To one payee it may pay at most $0.05 a day to Writer and $0.20 a day to merchant_9.')
+    await waitFor(() => expect(words.textContent).toContain('At most $2.00 a day'))
 
+    // B61.143 — the page's Rules card does not state a cap on one payee; the rules page reads both back.
     await rulesPage()
     more('At most a day to one payee')
+    expect(screen.getByLabelText('A day to one payee from Researcher: Writer, in dollars')).toHaveValue('0.05')
+    expect(screen.getByLabelText('A day to one payee from Researcher: merchant_9, in dollars')).toHaveValue('0.2')
     fireEvent.click(screen.getByRole('button', { name: 'Take Writer off' }))
     await save(saved, 2)
     expect(saved[1].payee_daily_limits_ulxc).toEqual({ merchant_9: 2 * M })
   })
 })
 
-/** B57.23 — from today's agent view to the agent's rules page. */
+/** B57.23 — from the agent's page to its rules page (B61.143: the page's Edit rules). */
 async function rulesPage() {
-  fireEvent.click(await screen.findByRole('link', { name: 'Edit Researcher’s rules, see their history or ask whether a request would pass' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Edit rules' }))
   await screen.findByRole('heading', { level: 1, name: 'Researcher’s rules' })
 }
 
 const more = (rule: string) => fireEvent.click(within(screen.getByTestId('more-rules')).getByRole('link', { name: new RegExp(`^${rule}`) }))
 
-/** Save rules, and the sentences today's agent view states them in once the page goes back to it. */
+/** Save rules, and the agent's page's Rules card, which states them once the page goes back to it (B61.143). */
 async function save(saved: unknown[], n: number) {
   fireEvent.click(screen.getByRole('button', { name: 'Save rules' }))
   await waitFor(() => expect(saved).toHaveLength(n))
   // B61.121 — the rules are a panel over the agent's page, which a save closes.
   await waitFor(() => expect(screen.queryByTestId('rules-page')).toBeNull())
-  return screen.findByTestId('rules-in-words')
+  return screen.findByTestId('agent-page-rules')
 }
 
 // B35.6 — one failed read of Lens's peg no longer leaves every amount without its dollar figure.
@@ -251,7 +264,8 @@ describe('the dollar figure survives a failed read of the peg', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const peg = failPeg(1)
-      window.history.pushState({}, '', '/agents/agt_1')
+      // B61.143 — the agent's card, with its month, is on /agents.
+      window.history.pushState({}, '', '/agents')
       render(<App />)
 
       await waitFor(() => expect(balanceRow().textContent).toBe('…'))
@@ -268,7 +282,8 @@ describe('the dollar figure survives a failed read of the peg', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const peg = failPeg(Infinity)
-      window.history.pushState({}, '', '/agents/agt_1')
+      // B61.143 — the agent's card, with its month, is on /agents.
+      window.history.pushState({}, '', '/agents')
       render(<App />)
 
       await waitFor(() => expect(balanceRow().textContent).toBe('…'))

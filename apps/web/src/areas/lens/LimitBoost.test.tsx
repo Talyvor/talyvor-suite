@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
+import { agentSummaryOf } from '../../test/agentSummary'
 
 // B28.32 — a limit boost on Agent Wallets. The mock BFF keeps boosts the way Lens B28.308 does: one per limit, raised
 // from the rules' value until a time, listed while in force and ended early by a DELETE on that limit.
@@ -22,6 +23,8 @@ function mockBff(passkey = false, held: Record<string, unknown> = {}) {
     if (method !== 'GET') sent.push({ method, url, body })
     const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
     if (url === '/auth/me') return json({ mode: 'disabled', authenticated: false, user: null })
+    // B61.143 — the agent's page reads its summary; the boost is opened from its Settings row, as before.
+    if (url === '/api/agents/agt_1/summary') return json(agentSummaryOf(agents[0]))
     if (url === '/api/agents') return json({ workspace_balance_ulxc: 20_000_000, allocated_ulxc: 10_000_000, unallocated_ulxc: 10_000_000, spent_ulxc: 0, agents })
     if (url === '/api/agents/agt_1/rules-challenge') {
       return json({ looser: true, changes: ['Daily limit: was 10 LXC, now 50 LXC until 2030-01-01T18:00:00Z'], challenge: 'Y2gx', allow_credentials: passkey ? ['Y3JlZDE'] : [] })
