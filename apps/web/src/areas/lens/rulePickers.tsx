@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Input, Row, focusRing } from '@talyvor/ui'
+import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { fetchModels, pickerCatalog } from '../chat/chatApi'
 import { type AgentRules, formatMinor } from './agentBankApi'
 import { heldIn } from './rulesCurrency'
@@ -21,7 +22,9 @@ interface Option {
 
 /** The models and providers the deployment prices, grouped by provider, from the same read Chat uses. */
 export function useRuleChoices() {
-  const catalog = useQuery({ queryKey: MODELS_KEY, queryFn: fetchModels, retry: false })
+  // B61.149 — the catalog is the old gateway's: without that area nothing is asked, and the models already chosen are kept.
+  const gateway = useWorkspaceAreas().has('gateway')
+  const catalog = useQuery({ queryKey: MODELS_KEY, queryFn: fetchModels, retry: false, enabled: gateway })
   const groups = pickerCatalog(catalog.data ?? []).groups
   return {
     failed: catalog.isError,

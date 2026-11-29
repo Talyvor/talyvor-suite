@@ -20,6 +20,7 @@ import type { FaceColour, FaceShape } from '@talyvor/ui/pocket'
 import { BOOK_KEY, SCHEDULES_KEY, rulesKey, statementKey } from './AgentBank'
 import { cardKey } from './AgentCardPanel'
 import { DESIGN_ATTR } from '../../pocketPending'
+import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { PictureGallery } from '../../cards/HelperPicker'
 import { AGENT_PICTURES, lookFor, pictureOf } from '../../cards/agentPictures'
 import { type Agent, type AgentArchive, agentBankApi, refusalText, useAccount } from './agentBankApi'
@@ -376,9 +377,12 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
     queryKey: SCHEDULES_KEY,
     queryFn: agentBankApi.schedules,
   })
+  // B61.149 — prompt schedules are Chat's: without that area the row is not there and nothing is asked.
+  const chat = useWorkspaceAreas().has('chat')
   const prompts = useQuery({
     queryKey: ['prompt-schedules'],
     queryFn: agentBankApi.promptSchedules,
+    enabled: chat,
   })
   const rules = useQuery({
     queryKey: rulesKey(agent.id),
@@ -430,12 +434,14 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
             line={paying === 0 ? `${n} pays nothing on a schedule` : `${n} makes ${paying} ${paying === 1 ? 'payment' : 'payments'} on a schedule`}
             onOpen={() => setOpen('schedules')}
           />
-          <SettingRow
-            icon="chat"
-            title="Prompt schedules"
-            line={`Prompts asked at a time you set, on ${n}’s wallet. ${asking === 0 ? 'None' : asking}`}
-            onOpen={() => setOpen('prompts')}
-          />
+          {chat ? (
+            <SettingRow
+              icon="chat"
+              title="Prompt schedules"
+              line={`Prompts asked at a time you set, on ${n}’s wallet. ${asking === 0 ? 'None' : asking}`}
+              onOpen={() => setOpen('prompts')}
+            />
+          ) : null}
           <Link to={`/agents/${encodeURIComponent(agent.id)}/rules`} className={rowClass} data-testid="agent-setting-Unusual spend">
             <RowBody
               icon="pause"
@@ -462,9 +468,11 @@ export function AgentSettings({ agent, forms, onArchived }: { agent: Agent; form
           />
         </div>
         {open === 'look' ? <LookDialog agent={agent} open onClose={close} /> : null}
-        <Dialog open={open === 'prompts'} onClose={close} title="Prompt schedules">
-          <PromptSchedules agent={agent} />
-        </Dialog>
+        {chat ? (
+          <Dialog open={open === 'prompts'} onClose={close} title="Prompt schedules">
+            <PromptSchedules agent={agent} />
+          </Dialog>
+        ) : null}
         <ArchiveDialog agent={agent} open={open === 'archive'} onClose={close} onArchived={onArchived} />
       </Card>
       {/* A form is drawn only while its dialog is open, so a key shown once is gone when it closes. */}
