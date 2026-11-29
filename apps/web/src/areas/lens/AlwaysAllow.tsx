@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { Button, Input, focusRing, inlineLink } from '@talyvor/ui'
+import { Button as PocketButton, Input as PocketInput, Select as PocketSelect } from '@talyvor/ui/pocket'
 
 import { type AgentApproval, type PayeeAllowance, agentBankApi, parseLXC, refusalText } from './agentBankApi'
 import { Lxc } from './money'
@@ -10,6 +11,7 @@ import { Lxc } from './money'
 // agent may pay this payee a day or a month without asking; Lens's rule simulator (B28.30) answers what that rule would
 // do to a payment like this one before anything is saved, and approving saves it with the approval (Lens B41.104).
 // Lens's simulator judges payments to an agent, a listing, a company or a card merchant, so only those offer it.
+// B61.153 — Approvals draws it in Pocket's controls (`pocket`); its words, the preview and what it sends are the same.
 
 const PREVIEWABLE = new Set(['agent', 'listing', 'company', 'merchant'])
 
@@ -33,12 +35,14 @@ export function AlwaysAllow({
   disabled,
   signed,
   onApprove,
+  pocket = false,
 }: {
   a: AgentApproval
   agentName: string
   disabled: boolean
   signed: boolean
   onApprove: (allow: PayeeAllowance) => void
+  pocket?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState('')
@@ -69,33 +73,55 @@ export function AlwaysAllow({
   const answer = preview.data
   return (
     <form
-      className="flex flex-col gap-2 rounded-control border border-rule p-3"
+      className={pocket ? 'mt-2 flex flex-col gap-2 rounded-control bg-cloud p-3' : 'flex flex-col gap-2 rounded-control border border-rule p-3'}
       aria-label={`Always allow ${agentName} to pay ${to}`}
       onSubmit={(e) => {
         e.preventDefault()
         if (allow !== null) preview.mutate(allow)
       }}
     >
-      <p className="text-caption text-muted">
+      <p className={`text-caption ${pocket ? 'text-ink-2' : 'text-muted'}`}>
         Let {agentName} pay {to} without asking you, up to an amount. Past it, a payment waits for you again.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-body text-ink">Up to</span>
-        <Input
-          aria-label={`Always allow ${agentName} to pay ${to} up to, in LXC`}
-          inputMode="decimal"
-          placeholder="LXC"
-          className="w-28 font-figure"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-        <select aria-label="Each" className={select} value={per} onChange={(e) => setPer(e.target.value as PayeeAllowance['per'])}>
-          <option value="day">a day</option>
-          <option value="month">a month</option>
-        </select>
-        <Button type="submit" disabled={allow === null || preview.isPending}>
-          {preview.isPending ? 'Checking…' : 'Preview'}
-        </Button>
+        {pocket ? (
+          <>
+            <PocketInput
+              aria-label={`Always allow ${agentName} to pay ${to} up to, in LXC`}
+              inputMode="decimal"
+              unit="LXC"
+              className="w-36"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <PocketSelect aria-label="Each" className="w-36" value={per} onChange={(e) => setPer(e.target.value as PayeeAllowance['per'])}>
+              <option value="day">a day</option>
+              <option value="month">a month</option>
+            </PocketSelect>
+            <PocketButton type="submit" variant="secondary" size="sm" disabled={allow === null || preview.isPending}>
+              {preview.isPending ? 'Checking…' : 'Preview'}
+            </PocketButton>
+          </>
+        ) : (
+          <>
+            <Input
+              aria-label={`Always allow ${agentName} to pay ${to} up to, in LXC`}
+              inputMode="decimal"
+              placeholder="LXC"
+              className="w-28 font-figure"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <select aria-label="Each" className={select} value={per} onChange={(e) => setPer(e.target.value as PayeeAllowance['per'])}>
+              <option value="day">a day</option>
+              <option value="month">a month</option>
+            </select>
+            <Button type="submit" disabled={allow === null || preview.isPending}>
+              {preview.isPending ? 'Checking…' : 'Preview'}
+            </Button>
+          </>
+        )}
       </div>
       {answer && previewed ? (
         <p role="status" className="text-caption text-ink" data-testid="always-allow-preview">
@@ -118,9 +144,15 @@ export function AlwaysAllow({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="primary" disabled={disabled || !previewed} onClick={() => allow && onApprove(allow)}>
-          {signed ? 'Approve and always allow with Face ID' : 'Approve and always allow'}
-        </Button>
+        {pocket ? (
+          <PocketButton type="button" variant="secondary" size="sm" disabled={disabled || !previewed} onClick={() => allow && onApprove(allow)}>
+            {signed ? 'Approve and always allow with Face ID' : 'Approve and always allow'}
+          </PocketButton>
+        ) : (
+          <Button type="button" variant="primary" disabled={disabled || !previewed} onClick={() => allow && onApprove(allow)}>
+            {signed ? 'Approve and always allow with Face ID' : 'Approve and always allow'}
+          </Button>
+        )}
         <button type="button" className={`text-caption ${inlineLink}`} onClick={() => setOpen(false)}>
           Not now
         </button>

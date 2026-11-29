@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 
-// B41.4 — "Approve and always allow this" on Approvals: the rule is previewed in Lens's rule simulator before it can
+// B41.4 — "Approve and always allow this" on Approvals (B61.153: there alone): the rule is previewed in Lens's rule simulator before it can
 // be saved, and approving sends it with the approval. The BFF is stubbed; that the next payment is then not held is
 // proven against Lens by the e2e scenario approve-always-allow.
 // B61.14 — figures read in dollars alone at Lens's peg, $0.10 a LXC here.
@@ -51,12 +51,25 @@ afterEach(() => {
 })
 
 describe('Approve and always allow this (B41.4)', () => {
-  it('previews the rule in the simulator, then approves with it; an outside payee is not offered it', async () => {
-    const sent = mockBff()
+  // B61.153 — an agent's page draws no Approvals region: approving, and always allowing, is Approvals'.
+  it('is not on an agent’s page, which draws no Approvals region', async () => {
+    mockBff()
     window.history.pushState({}, '', '/agents/agt_1')
     render(<App />)
-    const list = within(await screen.findByRole('group', { name: 'Waiting for a person' }))
-    // B57.17 — the inbox with this form is Agent Wallets', which offers it once the keys are read.
+    expect(await screen.findByTestId('agent-page')).toBeInTheDocument()
+    // The approvals are read (the sidebar counts them), and the page still draws none of them.
+    await waitFor(() => expect(queryClient.getQueryState(['agent-approvals'])?.status).toBe('success'))
+    expect(screen.queryByRole('region', { name: 'Approvals' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Waiting for a person' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve and always allow this…' })).toBeNull()
+  })
+
+  it('previews the rule in the simulator, then approves with it; an outside payee is not offered it', async () => {
+    const sent = mockBff()
+    window.history.pushState({}, '', '/approvals')
+    render(<App />)
+    const list = within(await screen.findByRole('group', { name: 'Waiting for you' }))
+    // B61.153 — Approvals offers it once the keys are read.
     expect(await list.findAllByRole('button', { name: 'Approve and always allow this…' })).toHaveLength(1)
 
     fireEvent.click(list.getByRole('button', { name: 'Approve and always allow this…' }))
@@ -85,9 +98,9 @@ describe('Approve and always allow this (B41.4)', () => {
       value: { get: vi.fn(async () => ({ rawId: sig, response: { clientDataJSON: sig, authenticatorData: sig, signature: sig } })), create: vi.fn() },
       configurable: true,
     })
-    window.history.pushState({}, '', '/agents/agt_1')
+    window.history.pushState({}, '', '/approvals')
     render(<App />)
-    const list = within(await screen.findByRole('group', { name: 'Waiting for a person' }))
+    const list = within(await screen.findByRole('group', { name: 'Waiting for you' }))
     fireEvent.click(await list.findByRole('button', { name: 'Approve and always allow this…' }))
     fireEvent.change(list.getByLabelText('Always allow Researcher to pay Acme Hosting up to, in LXC'), { target: { value: '50' } })
     fireEvent.change(list.getByLabelText('Each'), { target: { value: 'day' } })

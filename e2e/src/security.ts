@@ -222,10 +222,9 @@ export const onApprovals: Decide = async (ctx, memo, allowLXC) => {
   try {
     await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
     if (allowLXC === undefined) return await approveRow(page, memo)
-    // B61.83 — "Approve and always allow" is on the agent's own page (AgentBank's Waiting for a person), not on Approvals.
+    // B61.153 — "Approve and always allow" is on Approvals, on the request's own row (B61.83 had it on the agent's page).
     const held = (await ctx.env.lens.agentApprovals(ctx.app.user)).find((x) => x.memo === memo && x.status === 'pending')
     if (held === undefined) throw new Error(`no pending approval in Lens carries "${memo}"`)
-    await page.goto(new URL(`/agents/${encodeURIComponent(held.agent_id)}`, page.url()).toString())
     const row = page.locator(`[data-approval="${held.id}"]`)
     await row.getByRole('button', { name: 'Approve and always allow this…' }).click({ timeout: ACTION_TIMEOUT_MS })
     await row.getByLabel(/^Always allow .* up to, in LXC$/).fill(String(allowLXC))
