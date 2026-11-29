@@ -72,8 +72,8 @@ const PLACEMENTS: [string, string[]][] = [
   // B57.21 — its money features are panels of its Money card, each with its label (AgentMoney.test.tsx, WalletMoney.test.tsx).
   // B57.22 — the card's agent_card chip is inside its Settings row.
   // B61.55 — nor the Statement for every agent card's chip, nor the credit statement's.
-  // B61.143 — nor the old view's Agent Wallets chip: of that view only its Approvals region is drawn under the page.
-  ['/agents/agt_research', ['payments_out', 'pay_another_owner']],
+  // B61.143 — nor the old view's Agent Wallets chip. B61.153 — nor its Approvals region's: those requests are on /approvals.
+  ['/agents/agt_research', []],
   // B57.17 — the agents' requests first, then the prepared payments, as w-approvals lists them.
   ['/approvals', ['pay_another_owner', 'payments_out']],
   // B61.55 — one chip, on the company account's statement, which Statements opens on now the agents' credits are parked.

@@ -17,7 +17,6 @@ import {
   moneyMoved,
 } from '@talyvor/ui/pocket'
 import { Card, pressed } from './walletBrand'
-import { Region, RegionScreen } from '../../components/Region'
 import { useLinked } from '../../components/LinkedItem'
 import { isSessionExpired } from '../../lib/productState'
 import { formatDecided, formatWhen } from './format'
@@ -1570,7 +1569,7 @@ export const DECIDED: Record<AgentApproval['status'], { status: PillStatus; labe
 const CLOSED = { status: 'parked' as const, label: 'Closed' }
 
 /** How far a waiting row is swiped right before it is approved (B41.33). */
-const SWIPE_PX = 96
+export const SWIPE_PX = 96
 
 // Exported because Chat's approval cards (B28.84) sign with the same passkeys.
 export const PASSKEYS_KEY = ['agent-passkeys']
@@ -2206,26 +2205,6 @@ export function Approvals({
         </Card>
       )}
     </div>
-  )
-}
-
-/**
- * B61.143 — the one region of the old agent view still drawn under an agent's page: the workspace's approvals, as they
- * were, because Approve and always allow, deciding several together, the swipe and the filters are drawn nowhere else
- * yet. Every other region of that view is gone from the page.
- */
-export function AgentPageApprovals() {
-  const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
-  const agents = book.data?.agents ?? []
-  const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? 'an agent'
-  // A failed read of the agents is the page's to say; the approvals wait for one that answers.
-  if (book.isError || agents.length === 0) return null
-  return (
-    <RegionScreen>
-      <Region index="01" label="Approvals">
-        <Approvals nameOf={nameOf} held={{}} onSent={() => {}} />
-      </Region>
-    </RegionScreen>
   )
 }
 

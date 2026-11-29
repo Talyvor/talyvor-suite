@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 
 // B57.17 — /approvals in Pocket: what waits (agents' requests and prepared payments, counted as the badge counts them),
-// the newest five decided with their date, how you approve, and each agent's rules. B41.33 — the inbox on Agent Wallets:
-// filters, several approved together, keyboard shortcuts and a swipe. The BFF is stubbed; each decision is the same POST
+// the newest five decided with their date, how you approve, and each agent's rules. B41.33 — the inbox, on Approvals since
+// B61.153: filters, several decided together, keyboard shortcuts and a swipe. The BFF is stubbed; each decision is the same POST
 // the single Approve button sends, and is counted here.
 
 const M = 1_000_000
@@ -86,12 +86,12 @@ function mockBff(
   return { decisions, bodies, challenges, mandateCalls }
 }
 
-// The inbox with its filters lives on Agent Wallets; /approvals decides in the sheet (B57.17).
+// B61.153 — the inbox's filters, several decided together and the swipe are on /approvals, as its keys are (B57.17).
 const inbox = async () => {
-  window.history.pushState({}, '', '/agents/agt_1')
+  window.history.pushState({}, '', '/approvals')
   render(<App />)
-  const list = within(await screen.findByRole('group', { name: 'Waiting for a person' }))
-  // Agent Wallets reads more than Approvals did, so the keys can still be reading when the list is in.
+  const list = within(await screen.findByRole('group', { name: 'Waiting for you' }))
+  // The keys can still be reading when the list is in: nothing is offered to decide until both answer.
   await waitFor(() => ['agent-passkeys', 'money-devices'].forEach((k) => expect(queryClient.getQueryState([k])?.status).toMatch(/success|error/)))
   return list
 }
@@ -118,66 +118,43 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-describe('the approvals inbox on Agent Wallets (B41.33)', () => {
+describe('the approvals inbox on Approvals (B41.33, B61.153)', () => {
   it('narrows the waiting list by agent and by kind', async () => {
     mockBff()
     const list = await inbox()
-    expect(list.getAllByRole('checkbox')).toHaveLength(5)
+    expect(await list.findAllByRole('checkbox')).toHaveLength(5)
     fireEvent.change(screen.getByLabelText('Show approvals for'), { target: { value: 'agt_2' } })
     expect(list.getAllByRole('checkbox')).toHaveLength(3)
     fireEvent.change(screen.getByLabelText('Show which kind'), { target: { value: 'payment' } })
     expect(list.getAllByRole('checkbox')).toHaveLength(2)
     expect(list.getByText(/Bolt Cloud/)).toBeInTheDocument()
     expect(list.queryByText(/Acme Hosting/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Show approvals for'), { target: { value: 'agt_1' } })
+    fireEvent.change(screen.getByLabelText('Show which kind'), { target: { value: 'model' } })
+    expect(list.getAllByRole('checkbox')).toHaveLength(1)
+    expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('5 waiting')
   })
 
-  it('approves five selected together, each decided exactly once', async () => {
+  it('approves five selected together, each decided exactly once and unsigned', async () => {
     const bff = mockBff()
     await inbox()
-    fireEvent.click(screen.getByLabelText('Select all 5'))
+    fireEvent.click(await screen.findByLabelText('Select all 5'))
     fireEvent.click(screen.getByRole('button', { name: 'Approve 5' }))
     expect(await screen.findByText(/^Approved 5\./)).toBeInTheDocument()
     expect(bff.decisions.map((d) => d.id).sort()).toEqual(['apr_1', 'apr_2', 'apr_3', 'apr_4', 'apr_5'])
     expect(bff.decisions.every((d) => d.decision === 'approve')).toBe(true)
+    expect(bff.challenges).toEqual([])
     await waitFor(() => expect(screen.getByText('Nothing is waiting. A request or payment appears here when it is above an agent’s approval amount, or when Chat or an assistant prepares a payment.')).toBeInTheDocument())
   })
 
-  it('moves with j and k and approves with a, declines with d', async () => {
+  it('declines two ticked together, and only those two', async () => {
     const bff = mockBff()
     const list = await inbox()
-    const rows = list.getAllByRole('checkbox').map((c) => c.closest<HTMLElement>('[data-approval]')!)
-    rows[0].focus()
-    fireEvent.keyDown(rows[0], { key: 'j' })
-    expect(document.activeElement).toBe(rows[1])
-    fireEvent.keyDown(rows[1], { key: 'a' })
-    await waitFor(() => expect(bff.decisions).toEqual([{ id: 'apr_2', decision: 'approve' }]))
-    const first = (await list.findAllByRole('checkbox'))[0].closest<HTMLElement>('[data-approval]')!
-    // Agent Wallets reads its book again after a decision; the keys wait until it is in.
-    await waitFor(() => expect(within(first).getByRole('button', { name: 'Decline' })).toBeEnabled())
-    fireEvent.keyDown(first, { key: 'd' })
-    // d opens the decline form on that row, its reason field focused; Decline sends it.
-    expect(document.activeElement).toBe(screen.getByLabelText('Why (optional, the agent sees it)'))
-    expect(bff.decisions).toHaveLength(1)
-    fireEvent.click(within(first).getByRole('button', { name: 'Decline' }))
-    await waitFor(() => expect(bff.decisions).toEqual([{ id: 'apr_2', decision: 'approve' }, { id: 'apr_1', decision: 'deny' }]))
-  })
-
-  // B55.19 — Decline asks why (optional, the agent sees it); the reason goes with the decline, and the note says it holds for 24 hours.
-  it('declines with a reason, cancels without sending, and says what declining does', async () => {
-    const bff = mockBff()
-    const list = await inbox()
-    const row = list.getByText(/Acme Hosting/).closest<HTMLElement>('[data-approval]')!
-    fireEvent.click(within(row).getByRole('button', { name: 'Decline' }))
-    fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }))
-    expect(bff.decisions).toEqual([])
-    fireEvent.click(within(row).getByRole('button', { name: 'Decline' }))
-    fireEvent.change(within(row).getByLabelText('Why (optional, the agent sees it)'), { target: { value: 'not this month' } })
-    fireEvent.click(within(row).getByRole('button', { name: 'Decline' }))
-    expect(await screen.findByText('Declined. Researcher’s payment is refused, and the same request is refused without asking you for 24 hours.')).toBeInTheDocument()
-    expect(bff.decisions).toEqual([{ id: 'apr_1', decision: 'deny' }])
-    expect(bff.bodies).toEqual([{ reason: 'not this month' }])
-    expect(await screen.findByText('Declined')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/Deny|Denied|denies/)
+    fireEvent.click(await list.findByLabelText('Select Researcher’s a request to gpt-5'))
+    fireEvent.click(list.getByLabelText('Select Buyer’s a request to claude'))
+    fireEvent.click(screen.getByRole('button', { name: 'Decline 2' }))
+    expect(await screen.findByText(/^Declined 2\./)).toBeInTheDocument()
+    expect(bff.decisions).toEqual([{ id: 'apr_2', decision: 'deny' }, { id: 'apr_5', decision: 'deny' }])
   })
 
   it('approves a request swiped right, and nothing on a short or leftward swipe', async () => {
@@ -193,6 +170,7 @@ describe('the approvals inbox on Agent Wallets (B41.33)', () => {
     fireEvent.touchMove(row, { touches: [{ clientX: 90, clientY: 12 }] })
     fireEvent.touchEnd(row, { changedTouches: [{ clientX: 140, clientY: 14 }] })
     await waitFor(() => expect(bff.decisions).toEqual([{ id: 'apr_3', decision: 'approve' }]))
+    expect(bff.challenges).toEqual([])
   })
 })
 
@@ -244,56 +222,47 @@ describe('an agent’s mandate request waiting on Approvals (B55.40)', () => {
   })
 })
 
-describe('the approvals inbox on Agent Wallets when only the phone holds a key (B55.2)', () => {
-  it('sends no decision, by button, key or swipe, and says to approve on the phone', async () => {
+describe('the approvals inbox on Approvals when only the phone holds a key (B55.2)', () => {
+  it('sends no decision, by tick, key or swipe, and offers no always allow', async () => {
     const bff = mockBff()
     const posts = onlyThePhoneKey()
     const list = await inbox()
-    expect(await list.findAllByText('Approve this on your phone: it is waiting in Talyvor there.')).toHaveLength(5)
-    expect(list.queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
     expect(list.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Approve|Decline) \d/ })).toBeNull()
+    expect(list.queryByRole('button', { name: 'Approve and always allow this…' })).toBeNull()
     const row = document.querySelector<HTMLElement>('[data-approval="apr_1"]')!
     fireEvent.keyDown(row, { key: 'a' })
-    fireEvent.keyDown(row, { key: 'd' })
     fireEvent.touchStart(row, { touches: [{ clientX: 0, clientY: 0 }] })
     fireEvent.touchEnd(row, { changedTouches: [{ clientX: 200, clientY: 0 }] })
     expect(bff.decisions).toEqual([])
     expect(posts).toEqual([])
-    // Lens refuses a passkey made here unsigned.
-    expect(screen.queryByRole('button', { name: /Add this device|Approve with Face ID from now on/ })).toBeNull()
   })
 
-  // B55.54: and with no key live there is no phone to approve on either, so each row says every key was removed.
-  it('a revoked phone key still counts, as Lens counts it: nothing is sent and each row says every key was removed', async () => {
+  // B55.54: and with no key live there is no phone to approve on either.
+  it('a revoked phone key still counts, as Lens counts it: nothing is sent', async () => {
     const bff = mockBff()
     const posts = onlyThePhoneKey([{ id: 'dk_1', platform: 'ios', name: 'Old iPhone', revoked_at: '2026-10-30T09:00:00Z' }])
     const list = await inbox()
-    expect(await list.findAllByText('Every key of this workspace was removed, so nothing can approve.')).toHaveLength(5)
-    expect(list.queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
-    fireEvent.keyDown(document.querySelector<HTMLElement>('[data-approval="apr_1"]')!, { key: 'a' })
+    expect(list.queryByRole('checkbox')).toBeNull()
+    const row = document.querySelector<HTMLElement>('[data-approval="apr_1"]')!
+    fireEvent.touchStart(row, { touches: [{ clientX: 0, clientY: 0 }] })
+    fireEvent.touchEnd(row, { changedTouches: [{ clientX: 200, clientY: 0 }] })
     expect(bff.decisions).toEqual([])
     expect(posts).toEqual([])
   })
 
-  it('shows no decision and sends nothing while the phone keys cannot be read', async () => {
+  it('offers nothing to tick or swipe while the phone keys cannot be read', async () => {
     const bff = mockBff()
     const posts = onlyThePhoneKey(null)
     const list = await inbox()
     await waitFor(() => expect(queryClient.getQueryState(['money-devices'])?.status).toBe('error'))
-    expect(list.queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
     expect(list.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Add this device|Approve with Face ID from now on/ })).toBeNull()
-    fireEvent.keyDown(document.querySelector<HTMLElement>('[data-approval="apr_1"]')!, { key: 'a' })
+    expect(list.queryByRole('button', { name: 'Approve and always allow this…' })).toBeNull()
+    const row = document.querySelector<HTMLElement>('[data-approval="apr_1"]')!
+    fireEvent.touchStart(row, { touches: [{ clientX: 0, clientY: 0 }] })
+    fireEvent.touchEnd(row, { changedTouches: [{ clientX: 200, clientY: 0 }] })
     expect(bff.decisions).toEqual([])
     expect(posts).toEqual([])
-  })
-
-  it('a workspace with no key at all still approves unsigned', async () => {
-    const bff = mockBff()
-    await inbox()
-    fireEvent.click(await within(document.querySelector<HTMLElement>('[data-approval="apr_1"]')!).findByRole('button', { name: 'Approve' }))
-    await waitFor(() => expect(bff.decisions).toEqual([{ id: 'apr_1', decision: 'approve' }]))
-    expect(bff.challenges).toEqual([])
   })
 })
 

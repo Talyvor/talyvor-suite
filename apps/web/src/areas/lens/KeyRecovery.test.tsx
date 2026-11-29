@@ -133,7 +133,8 @@ describe('Key recovery on the web (B55.54)', () => {
       devices: [{ id: 'dev_1', platform: 'ios', name: 'iPhone', revoked_at: '2026-10-02T09:00:00Z' }],
       approvals: [{ id: 'apr_1', agent_id: 'agt_1', amount_ulxc: 3 * M, model: '', reason: 'October hosting', status: 'pending', created_at: '2026-11-11T06:05:00Z' }],
     })
-    window.history.pushState({}, '', '/agents/agt_1')
+    // B61.153 — the approve control is the approval sheet's, over Approvals.
+    window.history.pushState({}, '', '/approvals?approval=apr_1')
     render(<App />)
     const said = await screen.findAllByTestId('no-live-key')
     expect(said[0]).toHaveTextContent('Every key of this workspace was removed, so nothing can approve.')
