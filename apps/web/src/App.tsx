@@ -40,7 +40,7 @@ import { ApiError, UnreadableError } from './lib/api'
 import { Overview } from './areas/lens/Overview'
 import { Home } from './areas/lens/Home'
 import { AppMoney } from './areas/lens/money'
-import { type Shows, WORKSPACE_NAME_KEY, accountChip, agentBankApi, useAccount, usePersonal } from './areas/lens/agentBankApi'
+import { type Shows, accountChip, agentBankApi, useAccount, usePersonal } from './areas/lens/agentBankApi'
 import { Ledger } from './areas/lens/Ledger'
 import { Earnings, EarningsMoved, ROYALTIES_PATH } from './areas/lens/Earnings'
 import { Keys } from './areas/lens/Keys'
@@ -56,6 +56,7 @@ import { TeamRolesScreen } from './areas/lens/TeamRoles'
 import { SignedInFooter } from './components/HelpLinks'
 import { HelpButton, HelpChatHost } from './components/HelpChat'
 import { YourAccountsHost, withAccountsOpen } from './areas/lens/YourAccounts'
+import { useCurrentAccount, useCurrentAccountWatch } from './areas/lens/accountsApi'
 import { Features } from './areas/lens/Features'
 import { AgentPage, AgentRulesPage } from './areas/lens/AgentPageRoute'
 import { BOOK_KEY } from './areas/lens/AgentBank'
@@ -539,10 +540,10 @@ const under = (pathname: string, ...paths: string[]) =>
 function Sidebar() {
   const { pathname, search } = useLocation()
   const pending = usePendingApprovals()
-  // B46.16 — the name sign-up gave the workspace, under the brand.
-  const workspace = useQuery({ queryKey: WORKSPACE_NAME_KEY, queryFn: agentBankApi.workspaceName, staleTime: 60_000, retry: false })
-  // B55.39 — Lens names a new workspace by its id; the sidebar never shows it.
-  const workspaceLabel = !workspace.data?.name || workspace.data.name === workspace.data.id ? 'Your workspace' : workspace.data.name
+  // B46.16 — the name sign-up gave the workspace, under the brand. B61.151 — of the account the session is in, as
+  // "Your accounts" marks it, never a name read for one it has left. B55.39 — never Lens's id for it.
+  const workspace = useCurrentAccount()
+  const workspaceLabel = workspace.name ?? 'Your workspace'
   // B59.10 — the account's type and kind: its chip under the name.
   const account = useAccount()
   const marker = useNavMarker(pathname)
@@ -557,7 +558,7 @@ function Sidebar() {
       <Link to="/" aria-label="Talyvor, Home" className={cn('flex self-start rounded-tile px-2 pb-3.5 pt-1', pocketFocusRing)}>
         <Logo width={144} />
       </Link>
-      {workspace.isPending ? null : (
+      {!workspace.known ? null : (
         // B61.9 — the account tile opens "Your accounts", over the page it is pressed on.
         <Link
           to={withAccountsOpen(pathname, search)}
@@ -630,6 +631,12 @@ function Sidebar() {
       </div>
     </nav>
   )
+}
+
+/** B61.151 — the shell's watch on which account the session is in (accountsApi.ts), at every width. */
+function CurrentAccountWatch() {
+  useCurrentAccountWatch()
+  return null
 }
 
 /** B57.8 — the avatar opens Settings, where Sign out is. The person's initial, from the address they signed in with. */
@@ -906,6 +913,8 @@ function ConsoleShell() {
       <HelpChatHost pageName={helpPageName} />
       {/* B61.9 — Your accounts, over whichever page ?accounts=open is on. */}
       <YourAccountsHost />
+      {/* B61.151 — every read asked again once the session is in another account than the one they were read for. */}
+      <CurrentAccountWatch />
     </PocketShell>
     {/* B61.38 — Help, on every signed-in page: the chat answered by AI, with our team one press away. B57.175 — at the
         bottom right, as Pocket Live draws it, outside the page's main like the top bar's controls, so it is not the
