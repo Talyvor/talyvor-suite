@@ -130,8 +130,25 @@ describe('Cards on the web', () => {
 
     const researcher = await screen.findByTestId('card-agt_1')
     const limits = await within(researcher).findByRole('list', { name: 'Limits' })
-    expect(within(limits).getByText('Merchants and categories: Software, hosting. Never gambling.')).toBeTruthy()
+    expect(within(limits).getAllByRole('listitem').map((li) => li.textContent)).toContain('Merchants and categoriesSoftware, hosting. Never gambling')
     expect(within(researcher).getByRole('link', { name: 'Change merchants and categories' }).getAttribute('href')).toBe('/agents/agt_1/rules')
+  })
+
+  // B57.249 — in Pocket the line is drawn as the agent page's rules card draws a rule: its tick, the row's name in bold and
+  // what it allows under it, and the link in the card's small link style.
+  it("draws the merchant categories line as the rules card's rule, and its link as the rules card's links", async () => {
+    mockBff({ merchants: { allowed_merchant_categories: ['hosting', 'software'], blocked_merchant_categories: ['gambling'] } })
+    window.history.pushState({}, '', '/cards')
+    render(<App />)
+
+    const researcher = await screen.findByTestId('card-agt_1')
+    const limits = await within(researcher).findByRole('list', { name: 'Limits' })
+    const title = within(limits).getByText('Merchants and categories')
+    expect(title.className).toContain('font-semibold')
+    const line = within(limits).getByText('Software, hosting. Never gambling')
+    expect(line.className).toContain('text-caption')
+    expect(title.closest('li')).toBe(line.closest('li'))
+    expect(within(researcher).getByRole('link', { name: 'Change merchants and categories' }).className).toContain('text-caption')
   })
 
   it('freezes a card, shows it Frozen, and unfreezes it', async () => {
