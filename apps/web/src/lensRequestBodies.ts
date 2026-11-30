@@ -318,6 +318,17 @@ export const LENS_BODIES: LensBody[] = [
       "move := func(fn func(ctx context.Context, workspaceID, agentID string, amount int64) (int64, error)) http.HandlerFunc {",
     subject: "lensAgentMoveBody",
   },
+  // B68.6 — the owner writes to an agent in its thread (Lens B68.2).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/messages",
+    file: "apps/bff/agent_threads.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]string{"body": *in.Body})',
+    upstreamFile: "cmd/lens/agent_thread_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/messages", threadOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensThreadMessageBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",
