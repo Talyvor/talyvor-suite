@@ -161,7 +161,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
   credit: ['cross-company-test-money', 'wallet-loan', 'wallet-loan-default', 'wallet-loan-repay', 'wallet-loans-answered'],
   interest: [],
   'lxc-plans': ['plan-cancel-resume', 'plan-test-card', 'plans-earn-sentence', 'plans-included-usage'],
-  'credit-top-up': ['credits-top-up', 'webhook-replayed', 'webhook-unsigned'],
+  'credit-top-up': ['credits-from-account', 'credits-top-up', 'webhook-replayed', 'webhook-unsigned'],
 }
 
 /** Why a launch-area scenario a launch run cannot play is left out of it (B61.63): each by name, once. */

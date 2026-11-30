@@ -740,6 +740,11 @@ export class Bank {
       { read: d.read, base: d.base, appURL: d.appURL })
     // B56.28 — an account's statement holds its conversions (LaunchDesk) and its other postings (PayeeDesk) alike.
     this.payees.onLine = (id, l) => this.launch.post(id, l)
+    // B30.137 — credits bought from the company's account land on the workspace's ledger as one purchase row naming the entry.
+    this.payees.creditLXC = (ws, ulxc, metadata) => {
+      this.d.credit(ws, ulxc, 'purchase', `bought from the company's ${String(metadata.currency)} account`, metadata)
+      return this.d.workspace(ws)?.balance ?? 0
+    }
     // B30.127 — an agent's payment out from its own account is judged by its rules, at what it is worth in LXC.
     this.payees.judgeAgentPayment = (ws, agentID, ulxc, fingerprint, memo, payee) => {
       const a = this.agents.get(agentID)
