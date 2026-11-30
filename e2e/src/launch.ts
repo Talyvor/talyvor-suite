@@ -72,7 +72,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'agent-approval', 'agent-approval-denied', 'agent-approval-push', 'agent-key-own-approvals', 'approval-decision-record', 'approval-expiry', 'approval-own-request', 'approval-reused', 'approval-stopped-payee', 'approvals-badge',
     'approvals-inbox', 'approve-always-allow', 'batch-approval-pays-once', 'bills-duplicate-changed-details', 'bills-inbox',
     'bills-pay-all-due', 'compliance', 'invoice-pay-link', 'invoices-screen', 'mcp-pay-retried-once', 'mcp-sdk-agent-pay',
-    'monitoring', 'money-tampered', 'outside-payees', 'pay-screen', 'pay-payee-by-name', 'pay-saved-payee-by-name', 'payee-cooling-off', 'payee-details-lock', 'payment-request-batch', 'payments-out', 'bulk-payouts', 'mandate-asked', 'limit-request', 'money-mandates', 'standing-orders', 'agent-allowances', 'agent-card-account',
+    'monitoring', 'money-tampered', 'outside-payees', 'pay-screen', 'pay-payee-by-name', 'pay-saved-payee-by-name', 'payee-cooling-off', 'personal-defaults', 'payee-details-lock', 'payment-request-batch', 'payments-out', 'bulk-payouts', 'mandate-asked', 'limit-request', 'money-mandates', 'standing-orders', 'agent-allowances', 'agent-card-account',
     'permission-mandate', 'screening-travel-rule', 'second-approver', 'subscriptions-view', 'trust-layer', 'wallet-give-back', 'wallet-handle-pause',
     'wallet-recurring', 'wallet-request', 'wallet-request-keyed', 'wallet-requests-answered', 'wallet-schedule-topup-pot', 'wallet-send-refund',
     'xss-shown-back', 'pocket-03', 'pocket-04', 'pocket-05', 'pocket-06', 'pocket-08', 'pocket-13', 'pocket-15', 'pocket-16',
@@ -99,7 +99,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
   ],
   website: [
     'brand-icons', 'brand-logo', 'brand-visual', 'company-line', 'hero-fade', 'honest-pages', 'marketing-board', 'pricing-approved',
-    'pricing-board', 'pricing-truth', 'reading-pages', 'site-truth', 'social-preview', 'waitlist-join', 'wallet-docs', 'wallet-hero',
+    'pricing-board', 'pricing-truth', 'reading-pages', 'site-truth', 'social-preview', 'waitlist-join', 'waitlist-referral', 'wallet-docs', 'wallet-hero',
   ],
   plans: ['billing-return-pages', 'plan-agents-company', 'plan-agents-group', 'plan-change', 'plan-personal', 'plan-solo-free-exchange', 'pricing-studio-agents'],
 

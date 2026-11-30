@@ -145,6 +145,8 @@ import { billsDuplicateChangedDetails, billsInbox, billsPayAllDue } from './bill
 import { payScreen } from './payScreen.ts'
 import { operatorComplianceBoundary } from './operatorCompliance.ts'
 import { waitlistJoin } from './waitlist.ts'
+import { waitlistReferral } from './waitlistReferral.ts'
+import { personalDefaults } from './personalDefaults.ts'
 import { chatFirstMessage } from './chatFirstMessage.ts'
 import { chatPaymentCard } from './chatPaymentCard.ts'
 import { agentWallet } from './agentWallet.ts'
@@ -5694,6 +5696,12 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B44.1 — talyvor.com's waitlist, once a run: a stranger joins on /marketing twice and reads "You’re on the list." both
   // times, Lens holds one row for the address and none for a honeypot bot, and the CSV refuses the stranger 401.
   if (i === 3) list.push(waitlistJoin())
+  // B45.44 — the waitlist's referral link, once a run: a stranger who joins is shown their own link, and a friend who joins through it
+  // counts once for them in Lens, with a code of their own holding nothing of either address.
+  if (i === 3) list.push(waitlistReferral())
+  // B45.44 — a Personal account's defaults, once a run, on a person's workspace of its own: a new payee goes to approval, a payment in
+  // its cooling-off is refused, and an agent's payment above its limit per payment is refused, nothing moving for any of them.
+  if (i === 3) list.push(personalDefaults())
   // B45.3 — Chat's first visit, once a run, on a workspace of its own: a browser that has never opened /chat sends a first
   // message within 10 seconds of landing, at 1440 px and on a 390 px phone, and axe finds nothing on the page unnamed.
   if (i === 2) list.push(chatFirstMessage())
