@@ -25,10 +25,10 @@ afterEach(() => {
   stub = undefined
 })
 
-async function runAgainstStub(broken: string): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
+async function runAgainstStub(broken: string, messages: 'on' | 'off' = 'on'): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
   const port = await freePort()
   stub = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../selftest/stub-lens.ts', import.meta.url).pathname], {
-    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'agent-room-key', STUB_MODERATOR_KEY: 'tlv_mod_agent_room', STUB_BREAK: broken },
+    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'agent-room-key', STUB_MODERATOR_KEY: 'tlv_mod_agent_room', STUB_BREAK: broken, STUB_ROOM_MESSAGES: messages },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise<void>((resolve, reject) => {
@@ -48,6 +48,12 @@ describe('room-agent-mcp (B32.88)', () => {
     expect(verdict.detail).toMatch(/its run of the \$0\.10 prompt paying itself is use use_\w+, the one row for its listing on its owner's bill, billed 1000000 µLXC by agt_\w+, named by the room's one run message; the \$0\.50 run was isError naming its limit per request and paying room isError naming may_spend, neither billed; Lens refused its call after 7 calls and 13 reads at its limit of 20 a minute/)
     expect(verdict.pass).toBe(true)
     expect(evidence.map((e) => `${e.note} ${e.answer ?? ''}`).join('\n')).toMatch(/calls room_run .*"pay":"self".*limit per request is 2 LXC.*"isError":true/)
+  })
+
+  it('passes on a Lens with Room messages off (B17.606): room_post refused with its words, room_messages empty, the run billed and every call counted', async () => {
+    const { verdict } = await runAgainstStub('', 'off')
+    expect(verdict.detail).toMatch(/was refused room_post with "Messages in Rooms come with encrypted groups\." and read no messages, proposed a skill and voted; its run .* billed 1000000 µLXC by agt_\w+; the \$0\.50 run was isError .*Lens refused its call after 7 calls and 13 reads at its limit of 20 a minute/)
+    expect(verdict.pass).toBe(true)
   })
 
   it('FAILs when the run above the agent\'s limit per request is refused and billed anyway', async () => {

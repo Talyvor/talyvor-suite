@@ -12,17 +12,24 @@
 //
 // B32.55 — and the room's settings (roomSettings.ts): an invite link made, joined through and revoked, a member given
 // may_spend, the room's budget refused above the plan's maximum and set within it, and a prize posted.
+//
+// B17.606 — while Lens keeps Room messages off until encrypted groups (B68.12), the composer's post is 403 with Lens's
+// words ("Messages in Rooms come with encrypted groups.", which the app relays without Lens's code) and Lens reads the
+// room no messages; the message from elsewhere is not posted, and the contributions and the settings are checked as
+// always. The app's answer to the composer's post is the switch (roomMessagesLater.ts): anything else, and both messages
+// are checked as they always have been.
 
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Locator, Page } from 'playwright'
 import { ACTION_TIMEOUT_MS, fail } from './bank.ts'
+import { notMessagesLater, roomMessagesSwitch } from './roomMessagesLater.ts'
 import { roomSettingsChecks } from './roomSettings.ts'
 import type { Scenario, ScenarioCtx } from './scenarios.ts'
 
 /** Where a room's text is kept, as its first screen says it (apps/web/src/areas/rooms/roomsApi.ts STORED_NOTICE). */
 export const STORED_NOTICE =
-  'Messages in a room are stored by Talyvor and visible to its members — to everyone, in a public room.'
+  'Messages in a room are stored by Talyvor and visible to its members (to everyone, in a public room).'
 
 /** A screenshot of what the page shows now at `width`×`height`, in the dark theme the brand leads with, for the day's report. */
 async function shoot(ctx: ScenarioCtx, page: Page, name: string, width: number, height: number, note: string): Promise<void> {
@@ -103,17 +110,27 @@ export function roomsPrivate(seed: number): Scenario {
           page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/rooms/${id}/messages`, { timeout: ACTION_TIMEOUT_MS }),
           page.getByRole('button', { name: 'Send', exact: true }).click(),
         ])
-        ctx.evidence.push({ note: `Send "${mine}": POST /api/rooms/${id}/messages answered ${sent.status()}` })
-        if (sent.status() !== 201) return fail(`posting a message from the room screen was answered ${sent.status()}`)
-        if (!(await shown(messages.getByText(mine, { exact: true })))) return fail('the message sent from the composer is not in the conversation')
-        const elsewhere = `Posted from elsewhere ${seed}-${Date.now().toString(36)}`
-        await lens.postRoomMessage(user, id, elsewhere)
-        if (!(await shown(messages.getByText(elsewhere, { exact: true })))) {
-          return fail('a message posted to the room on Lens did not appear on the open room screen without a reload')
+        const sentText = await sent.text().catch(() => '')
+        ctx.evidence.push({ note: `Send "${mine}": POST /api/rooms/${id}/messages answered ${sent.status()} ${sentText.slice(0, 200)}` })
+        const messagesOn = roomMessagesSwitch(sent.status(), sentText) === 'on'
+        if (messagesOn) {
+          if (sent.status() !== 201) return fail(`posting a message from the room screen was answered ${sent.status()}`)
+          if (!(await shown(messages.getByText(mine, { exact: true })))) return fail('the message sent from the composer is not in the conversation')
+          const elsewhere = `Posted from elsewhere ${seed}-${Date.now().toString(36)}`
+          await lens.postRoomMessage(user, id, elsewhere)
+          if (!(await shown(messages.getByText(elsewhere, { exact: true })))) {
+            return fail('a message posted to the room on Lens did not appear on the open room screen without a reload')
+          }
+          const kept = (await lens.roomMessages(user, id)).map((m) => m.body)
+          ctx.evidence.push({ note: `Lens's GET /v1/rooms/${id}/messages: ${kept.length} messages` })
+          if (!kept.includes(mine) || !kept.includes(elsewhere)) return fail(`Lens's messages for room ${id} lack ${!kept.includes(mine) ? 'the composer’s' : 'the one posted elsewhere'}`)
+        } else {
+          const later = notMessagesLater(sent.status(), sentText, 'app')
+          if (later !== undefined) return fail(`while Room messages are off, the composer's post ${later}`)
+          const kept = await lens.roomMessages(user, id)
+          ctx.evidence.push({ note: `Lens's GET /v1/rooms/${id}/messages while Room messages are off: ${kept.length} messages` })
+          if (kept.length > 0) return fail(`while Room messages are off, Lens reads room ${id} ${kept.length} message(s): ${JSON.stringify(kept.map((m) => m.body)).slice(0, 300)}`)
         }
-        const kept = (await lens.roomMessages(user, id)).map((m) => m.body)
-        ctx.evidence.push({ note: `Lens's GET /v1/rooms/${id}/messages: ${kept.length} messages` })
-        if (!kept.includes(mine) || !kept.includes(elsewhere)) return fail(`Lens's messages for room ${id} lack ${!kept.includes(mine) ? 'the composer’s' : 'the one posted elsewhere'}`)
 
         // A contribution proposed, forked and voted on.
         const work = `Pricing prompt ${seed}`
@@ -166,7 +183,7 @@ export function roomsPrivate(seed: number): Scenario {
         const rail = page.getByRole('complementary', { name: 'Conversations' }).getByRole('list', { name: 'Your rooms' })
         if (!(await shown(rail.getByRole('link', { name: title, exact: true })))) return fail('Chat’s rail does not show the room under Rooms')
         await shoot(ctx, page, 'chat-rooms', 1440, 900, 'Chat with the room in its rail at 1440')
-        return { pass: true, detail: `private room ${id} is ${user.workspaceID}'s on Lens, absent from the public list, 404 to another company, and shown in the directory and Chat's rail; its screen posted, streamed a message from elsewhere, proposed, forked and voted; its settings made, revoked and joined through an invite link, gave may_spend, refused a budget past the plan and posted a prize` }
+        return { pass: true, detail: `private room ${id} is ${user.workspaceID}'s on Lens, absent from the public list, 404 to another company, and shown in the directory and Chat's rail; its screen ${messagesOn ? 'posted, streamed a message from elsewhere' : 'was told Room messages come with encrypted groups and Lens read it none'}, proposed, forked and voted; its settings made, revoked and joined through an invite link, gave may_spend, refused a budget past the plan and posted a prize` }
       } finally {
         await page.setViewportSize(viewport)
       }

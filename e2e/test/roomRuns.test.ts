@@ -25,10 +25,10 @@ afterEach(() => {
   stub = undefined
 })
 
-async function runAgainstStub(broken: string): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
+async function runAgainstStub(broken: string, messages: 'on' | 'off' = 'on'): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
   const port = await freePort()
   stub = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../selftest/stub-lens.ts', import.meta.url).pathname], {
-    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'runs-key', STUB_MODERATOR_KEY: 'tlv_mod_runs', STUB_BREAK: broken },
+    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'runs-key', STUB_MODERATOR_KEY: 'tlv_mod_runs', STUB_BREAK: broken, STUB_ROOM_MESSAGES: messages },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise<void>((resolve, reject) => {
@@ -48,6 +48,12 @@ describe('room-runs (B32.86)', () => {
     expect(verdict.detail).toMatch(/billed 1000000 µLXC on the owner's bill by the wallet ag_room_\w+, named by the runner's run message; again past the 1500000 µLXC monthly limit it was 403 naming it and billed nothing; on its own account it was use use_\w+, billed 1000000 µLXC on its own bill; the room's AI answered/)
     expect(verdict.pass).toBe(true)
     expect(evidence.map((e) => e.note).join('\n')).toMatch(/the same run again, pay room: 403 \{"error":"[^"]*of its monthly limit of 1\.5 LXC/)
+  })
+
+  it('passes on a Lens with Room messages off (B17.606): the post 403 ROOM_MESSAGES_LATER, the runs billed as always, the room read empty', async () => {
+    const { verdict } = await runAgainstStub('', 'off')
+    expect(verdict.detail).toMatch(/Room messages are off until encrypted groups: the runner's post was 403 ROOM_MESSAGES_LATER and the room read no messages; .*billed 1000000 µLXC on the owner's bill by the wallet ag_room_\w+; again past the 1500000 µLXC monthly limit it was 403 naming it and billed nothing; on its own account it was use use_\w+, billed 1000000 µLXC on its own bill; the room's AI answered/)
+    expect(verdict.pass).toBe(true)
   })
 
   it('FAILs when the run refused past the monthly limit is billed anyway', async () => {
