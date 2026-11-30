@@ -865,7 +865,8 @@ function ConsoleShell() {
           the content as the page's heading; Chat keeps the whole page, so there it is for a screen
           reader only. */}
       {under(shown, '/money/pay', '/money/invoices') ? <BackToMoney /> : null}
-      <PageHeading className={pathname === '/chat' ? 'sr-only' : 'mb-4.5'}>{page}</PageHeading>
+      {/* B68.8 — Chats draws its own "Chats" over its list, beside New, so here it is for a screen reader only. */}
+      <PageHeading className={pathname === '/chat' || pathname === '/chats' ? 'sr-only' : 'mb-4.5'}>{page}</PageHeading>
       {/* B61.3 — Activity's tabs, and Pay's on a Business: the pages that left the sidebar, under the section they belong to. */}
       <PlaceTabs pathname={shown} />
       {/* B27.12 — a screen that throws while drawing shows "couldn't be read" here, with the shell

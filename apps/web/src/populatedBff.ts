@@ -628,6 +628,14 @@ const BY_PATH: Record<string, unknown> = {
       { id: 'agt_writer', name: 'Writer', balance_ulxc: 2_500_000, spent_ulxc: 0, keys: [], created_at: '2026-09-27T09:05:00Z' },
     ],
   },
+  // B68.8 — the chat list as Lens answers it (B68.5): the agent with a request waiting first, then the newest, Help last.
+  '/api/chats': {
+    chats: [
+      { kind: 'agent', id: 'agt_research', name: 'Researcher', state: 'active', line: 'request', preview: 'Needs your yes · £120.00', at: '2026-10-23T09:00:00Z', waiting: 1, unread: 0 },
+      { kind: 'agent', id: 'agt_writer', name: 'Writer', state: 'new', line: 'new', preview: 'Ready. Add money to start', at: '2026-09-27T09:05:00Z', waiting: 0, unread: 0 },
+      { kind: 'help', id: 'help', name: 'Talyvor Help', line: 'help', preview: 'Ask how anything in Talyvor works', at: null, waiting: 0, unread: 0 },
+    ],
+  },
   // B19.10 — no passkey yet, so approvals are sent unsigned, as B19.4 sends them.
   '/api/agents/passkeys': { passkeys: [] },
   // B61.106 — the person's sign-in keys, for Settings, Security.

@@ -331,6 +331,9 @@ const preset = {
         78: '19.5rem',
         // B68.7 — the rail of four, 84 wide (21), in place of the sidebar.
         21: '5.25rem',
+        // B68.8 — the chat list's rows, 72 high (18), and the picture in a row, 52 round (13).
+        18: '4.5rem',
+        13: '3.25rem',
       },
       // B57.198 — Pocket's ticked choices (pocket.css .pickrow): two to a row where they fit, one where they do not, each
       // at least as wide as "Advertising" with its box; never more than two (half the row less half the 8px gap).
@@ -343,6 +346,8 @@ const preset = {
         'statement-band': '1fr 1fr 1fr 1.12fr',
         'statement-line': '3.25rem minmax(0, 1fr) 5.5rem',
         'statement-line-wide': '4.375rem minmax(0, 1fr) 5.25rem 5.25rem 5.75rem',
+        // B68.8 — Chats on the web: the list 392 wide, then the open chat.
+        chats: '24.5rem minmax(0, 1fr)',
       },
       // Pocket's focus ring is 3px of tangerine (B57.4).
       outlineWidth: { 3: '3px' },
