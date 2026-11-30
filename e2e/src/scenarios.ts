@@ -42,6 +42,7 @@ import { workspaceRoles } from './workspaceRoles.ts'
 import { workspaceRolesLens } from './workspaceRolesLens.ts'
 import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
+import { approvalExpiry } from './approvalExpiry.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
 import { phoneCardReplace } from './phoneCardReplace.ts'
@@ -5599,6 +5600,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // stopped 403 with nothing on the agent's account, its statement or its payments out, and its approval reads back stopped because the
   // payee changed, on Lens and on Approvals' Decided row. A SKIP until Lens lets the testers change the payee (talyvor-lens B62.12).
   if (i === 9) list.push(approvalStoppedPayee())
+  // B17.593 — an approval left unused past its 24 hours (B28.39, Lens B50.18), once a run, on a workspace of its own: Approvals
+  // says until when it lasts; brought to its end, the retry is held for a fresh approval with nothing on either agent's account,
+  // and Approvals says it lapsed. A SKIP until Lens lets the testers bring an approval to its end (talyvor-lens B62.13).
+  if (i === 9) list.push(approvalExpiry())
   // B30.136 — bulk payouts, once a run, on a workspace of its own: a CSV of 50 payouts from the company's GBP account reads 48
   // valid and two invalid with their reasons and moves nothing; approved once, 48 payments out leave the account, its balance
   // down by exactly the total; approved again, nothing is paid twice.

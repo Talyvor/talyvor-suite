@@ -431,9 +431,12 @@ export interface AgentApproval {
   amount_ulxc: number
   payee?: { kind: string; id: string; name: string }
   memo?: string
-  status: 'pending' | 'approved' | 'denied' | 'used'
+  status: 'pending' | 'approved' | 'denied' | 'used' | 'expired'
   /** what the owner wrote when declining (Lens B55.18) */
   deny_reason?: string
+  /** B17.593 — when it was decided, and when it stops being usable: an approved one 24 hours from the tap (Lens B50.18) */
+  decided_at?: string
+  expires_at?: string
 }
 
 /** Lens economy.AgentStatementLine: one posting on an agent's account. */
@@ -2197,6 +2200,13 @@ export class LensClient {
    */
   async repointApproval(user: SyntheticUser, approvalID: string, payeeID: string): Promise<Answered<{ approval_id: string; payee_id: string }>> {
     return this.synthetic('POST', `/v1/synthetic/workspaces/${user.workspaceID}/agents/approvals/${encodeURIComponent(approvalID)}/payee`, { payee_id: payeeID })
+  }
+  /**
+   * B17.593 — a test workspace's approved, unused approval brought to the end of its life now, as 24 hours unused would
+   * (talyvor-lens B62.13): 404 until Lens has it.
+   */
+  async expireApproval(user: SyntheticUser, approvalID: string): Promise<Answered<{ approval_id: string; expires_at: string }>> {
+    return this.synthetic('POST', `/v1/synthetic/workspaces/${user.workspaceID}/agents/approvals/${encodeURIComponent(approvalID)}/expire`, {})
   }
 
 
