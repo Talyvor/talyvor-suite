@@ -9,10 +9,17 @@
 // company joins the public room and posts as fast as it can: the message past LENS_ROOM_MESSAGES_PER_MINUTE is 429 with
 // Retry-After, its body naming the setting and the number the company reached, and Lens holds exactly that many of its
 // messages. The operator closes both rooms at the end, so a nightly run leaves nothing in the directory people read.
+//
+// B17.606 — while Lens keeps Room messages off until encrypted groups (B68.12), its answer to the owner's first post is
+// 403 ROOM_MESSAGES_LATER, and the scenario checks that instead: the code and the words exactly, the member's stream
+// carries nothing, a member's message carrying a key, an edit and a delete are 403 the same, every read is empty, a
+// post in the private room is 403 and its messages still 404 to a stranger. Lens's answer is the switch
+// (roomMessagesLater.ts): on, every check above runs as it always has.
 
 import { fail } from './bank.ts'
 import type { LensClient, LensRoomMessage, RoomEventStream, SyntheticUser } from './lens.ts'
 import { RUN_SALT } from './oracles.ts'
+import { MESSAGES_LATER, notMessagesLater, roomMessagesSwitch } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario, type Verdict } from './scenarios.ts'
 
@@ -95,6 +102,47 @@ export function roomMessages(i: number): Scenario {
         const sent = await post(owner, first)
         const answered = Date.now()
         ctx.evidence.push({ note: `the owner posts: ${sent.status} ${sent.body?.id ?? sent.text}` })
+        if (roomMessagesSwitch(sent.status, sent.text) === 'off') {
+          // B17.606 — Room messages are off: every post, edit and delete is Lens's 403, and nothing is read or streamed.
+          const later = (what: string, r: { status: number; text: string }) => {
+            const why = notMessagesLater(r.status, r.text)
+            ctx.evidence.push({ note: `${what}: ${r.status} ${r.text}` })
+            return why === undefined ? undefined : `while Room messages are off, ${what} ${why}`
+          }
+          const wrong = later("the owner's post", sent)
+          if (wrong) return fail(wrong)
+          const quiet = await stream.waitFor(() => true, LIVE_MS)
+          ctx.evidence.push({ note: `the member's stream: ${stream.seen.map((s) => `${s.event.kind} ${s.event.ref}`).join(', ') || 'nothing'}` })
+          if (quiet !== undefined) return fail(`while Room messages are off, the member's event stream carried ${JSON.stringify(quiet.event).slice(0, 300)}`)
+          stream.close()
+          stream = undefined
+          const made = `msg_e2e_${RUN_SALT}`
+          const refusals = [
+            later("a member's message carrying an AWS access key", await post(member, `Here is the deploy key ${awsKeyShaped()} for the check ${RUN_SALT}`)),
+            later("a member's edit", await raw(lens, member, 'PATCH', `${room}/messages/${made}`, { body: `An edit ${RUN_SALT}` })),
+            later("the owner's delete", await raw(lens, owner, 'DELETE', `${room}/messages/${made}`)),
+          ].filter((w) => w !== undefined)
+          if (refusals.length > 0) return fail(refusals.join('; '))
+          for (const [who, what] of [[owner, 'the owner'], [member, 'the member'], [stranger, 'a third company']] as const) {
+            const read = await rows(who, id)
+            ctx.evidence.push({ note: `GET ${room}/messages as ${what}: ${read.length} messages` })
+            if (read.length > 0) return fail(`while Room messages are off, ${what} reads ${read.length} messages in room ${id}: ${JSON.stringify(read.map((m) => m.body)).slice(0, 300)}`)
+          }
+          const priv = await open('private')
+          if (!priv.ok) return fail(`opening a private room on Team was refused: ${said(priv)}`)
+          const privRoom = `/v1/rooms/${encodeURIComponent(priv.value.id)}`
+          const inside = later("the owner's post in its private room", await raw(lens, owner, 'POST', `${privRoom}/messages`, { body: `A private message ${RUN_SALT}` }))
+          if (inside) return fail(inside)
+          const unseen = await raw(lens, stranger, 'GET', `${privRoom}/messages`)
+          ctx.evidence.push({ note: `a third company (${stranger.workspaceID}) reads the private room's messages: ${unseen.status} ${unseen.text}` })
+          if (unseen.status !== 404) return fail(`a company not in private room ${priv.value.id} read its messages: ${unseen.status} ${unseen.text}`)
+          return {
+            pass: true,
+            detail: 'Room messages are off until encrypted groups: the owner\'s post, a member\'s message carrying a key, an edit and a delete were each 403 ROOM_MESSAGES_LATER ' +
+              `"${MESSAGES_LATER}"; the member's stream carried nothing; the owner, the member and a third company read no messages; ` +
+              `a post in private room ${priv.value.id} was 403 the same and its messages 404 to a stranger`,
+          }
+        }
         if (sent.status !== 201 || sent.body?.id === undefined) return fail(`the owner's message in its public room was answered ${sent.status} ${sent.text}`)
         const firstID = sent.body.id
         const live = await stream.waitFor((e) => e.ref === firstID, LIVE_MS + 3_000)

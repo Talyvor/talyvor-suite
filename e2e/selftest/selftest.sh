@@ -27,6 +27,9 @@
 #                                                         # and keeps the old one; door-security must FAIL (and
 #                                                         # STUB_BREAK=number-change-keeps-old: the old number still
 #                                                         # signs the person in after Change number)
+#   STUB_ROOM_MESSAGES=off pnpm --filter @talyvor/e2e selftest   # B17.606: the stub Lens keeps Room messages off as
+#                                                         # Lens B68.12 does (403 ROOM_MESSAGES_LATER, reads empty);
+#                                                         # the room scenarios take their 403 path and must still pass
 #   E2E_FAULTS=1 pnpm --filter @talyvor/e2e selftest      # B26.18: the run's browser is killed mid-run, then
 #                                                         # Lens; the report and summary must still be written
 #                                                         # and name both

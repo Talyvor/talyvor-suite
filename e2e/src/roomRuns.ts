@@ -14,10 +14,16 @@
 //
 // No read of Lens's returns a market_uses row's room_id or actor_workspace_id, so the room and the runner are read where
 // Lens shows them: the run message in the room, by the runner, whose refs name the use.
+//
+// B17.606 — while Lens keeps Room messages off until encrypted groups (B68.12), the runner's post is 403
+// ROOM_MESSAGES_LATER (the code and the words exactly) and the room reads no messages, so the runs and the ask are
+// checked on the bills and their answers alone, and the room's read stays empty after each. Lens's answer to that post is
+// the switch (roomMessagesLater.ts): on, the run messages are checked as they always have been.
 
 import { fail } from './bank.ts'
 import type { BillLine, LensClient, LensRoomMessage, SyntheticUser } from './lens.ts'
 import { RUN_SALT } from './oracles.ts'
+import { notMessagesLater, roomMessagesSwitch } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario, type Verdict } from './scenarios.ts'
 
@@ -112,8 +118,17 @@ export function roomRuns(i: number): Scenario {
         const given = await lens.act(owner, 'PATCH', `${room}/members/${encodeURIComponent(runner.workspaceID)}`, { may_spend: true })
         ctx.evidence.push({ note: `the owner gives the third company may_spend: ${said(given)}` })
         if (!given.ok) return fail(`the owner giving the third company may_spend was refused: ${said(given)}`)
-        const posted = await lens.act(runner, 'POST', `${room}/messages`, { body: `Let's see what the prompt says about the launch (${RUN_SALT}).` })
-        if (!posted.ok) return fail(`the third company's message to the room was refused: ${said(posted)}`)
+        const posted = await raw<{ id: string }>(lens, runner, 'POST', `${room}/messages`, { body: `Let's see what the prompt says about the launch (${RUN_SALT}).` })
+        ctx.evidence.push({ note: `the third company posts to the room: ${posted.status} ${posted.text}` })
+        const messagesOn = roomMessagesSwitch(posted.status, posted.text) === 'on'
+        const later = messagesOn ? undefined : notMessagesLater(posted.status, posted.text)
+        if (later !== undefined) return fail(`while Room messages are off, the third company's message to the room ${later}`)
+        if (messagesOn && posted.status !== 201) return fail(`the third company's message to the room was refused: ${posted.status} ${posted.text}`)
+        /** B17.606 — while Room messages are off, why the room reads any message after `what`, or undefined. */
+        const unread = async (what: string): Promise<string | undefined> => {
+          const all = await lens.roomMessages(owner, id)
+          return all.length === 0 ? undefined : `while Room messages are off, room ${id} reads ${all.length} message(s) after ${what}: ${JSON.stringify(all.map((m) => m.kind)).slice(0, 200)}`
+        }
 
         /** The bill's rows for the contribution's listing, on `who`'s bill. */
         const rows = async (who: SyntheticUser): Promise<BillLine[]> => ((await lens.marketBill(who)).lines ?? []).filter((l) => l.listing_id === work.listing_id)
@@ -146,8 +161,10 @@ export function roomRuns(i: number): Scenario {
         const told = (await runs()).filter((m) => m.refs?.use_id === use.id)
         ctx.evidence.push({ note: `the room's run messages naming use ${use.id}: ${JSON.stringify(told)}` })
         const m = told[0]
-        if (told.length !== 1 || m.author_workspace_id !== runner.workspaceID || m.refs?.pay !== 'room' || m.refs.payer_workspace_id !== owner.workspaceID ||
-          m.refs.wallet_agent_id !== wallet.agent_id || m.refs.charge !== 'billed' || m.refs.contribution_id !== work.id) {
+        const silent = messagesOn ? undefined : await unread('the run on the room\'s budget')
+        if (silent !== undefined) return fail(silent)
+        if (messagesOn && (told.length !== 1 || m.author_workspace_id !== runner.workspaceID || m.refs?.pay !== 'room' || m.refs.payer_workspace_id !== owner.workspaceID ||
+          m.refs.wallet_agent_id !== wallet.agent_id || m.refs.charge !== 'billed' || m.refs.contribution_id !== work.id)) {
           return fail(`room ${id} holds ${told.length} run message(s) naming use ${use.id}: ${JSON.stringify(told).slice(0, 400)} — not one by the runner ${runner.workspaceID}, ` +
             `paid room by the owner from the wallet ${wallet.agent_id}, billed, for contribution ${work.id}`)
         }
@@ -183,7 +200,7 @@ export function roomRuns(i: number): Scenario {
             `not one billed row of ${PRICE_ULXC} µLXC with no agent`)
         }
         if (ownerAfter.length !== 1) return fail(`a run on the member's own account changed the owner's bill: ${JSON.stringify(ownerAfter)}`)
-        if (!(await runs()).some((x) => x.refs?.use_id === own.id && x.refs.pay === 'self' && x.author_workspace_id === runner.workspaceID)) {
+        if (messagesOn && !(await runs()).some((x) => x.refs?.use_id === own.id && x.refs.pay === 'self' && x.author_workspace_id === runner.workspaceID)) {
           return fail(`room ${id} has no run message by the runner naming its own use ${own.id}, paid self`)
         }
 
@@ -193,6 +210,17 @@ export function roomRuns(i: number): Scenario {
         ctx.evidence.push({ note: `the third company asks the room's AI, pay room: ${asked.status} ${asked.text}` })
         const answer = (asked.body?.answer ?? '').trim()
         if (asked.status !== 200 || answer === '' || asked.body?.pay !== 'room') return fail(`asking the room's AI on the room's budget was answered ${asked.status} ${asked.text}`)
+        if (!messagesOn) {
+          const quiet = await unread('the runs and the ask')
+          if (quiet !== undefined) return fail(quiet)
+          return {
+            pass: true,
+            detail: `in room ${id}, Room messages are off until encrypted groups: the runner's post was 403 ROOM_MESSAGES_LATER and the room read no messages; ` +
+              `a member given may_spend ran contribution ${work.id} on the room's budget: use ${use.id} billed ${PRICE_ULXC} µLXC on the owner's bill by the wallet ` +
+              `${wallet.agent_id}; again past the ${MONTHLY_LIMIT_ULXC} µLXC monthly limit it was 403 naming it and billed nothing; ` +
+              `on its own account it was use ${own.id}, billed ${PRICE_ULXC} µLXC on its own bill; the room's AI answered on the room's budget`,
+          }
+        }
         const posts = (await runs()).filter((x) => x.refs?.run === 'ask' && x.author_workspace_id === runner.workspaceID)
         ctx.evidence.push({ note: `the room's ask messages by the runner: ${JSON.stringify(posts).slice(0, 600)}` })
         if (posts.length !== 1 || !posts[0].body.includes(question) || !posts[0].body.includes(answer.slice(0, 80))) {

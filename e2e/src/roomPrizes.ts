@@ -14,11 +14,17 @@
 //
 // No read of Lens's returns a market_uses row's use_kind, so it is read where Lens shows it: the licence the prize
 // bought is of kind prize, and its use is the bill's row.
+//
+// B17.606 — while Lens keeps Room messages off until encrypted groups (B68.12), the room reads no prize messages. The
+// owner's one post to the room is the switch (roomMessagesLater.ts): 403 ROOM_MESSAGES_LATER (the code and the words
+// exactly) and the prizes, the bill, the licence and the payout are checked as always while the room reads no messages
+// at the end; anything else, and the four prize messages are checked as they always have been.
 
 import { fail } from './bank.ts'
 import { keptOf } from './fees.ts'
 import type { BillLine, LensRoomMessage, LensRoomPrize, MarketLicence } from './lens.ts'
 import { RUN_SALT } from './oracles.ts'
+import { notMessagesLater, probeRoomMessages } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario, type Verdict } from './scenarios.ts'
 import { payBill } from './trade.ts'
@@ -81,6 +87,14 @@ export function roomPrizes(i: number, closesInMs = 30_000): Scenario {
         })
         ctx.evidence.push({ note: `the owner sets the wallet's monthly limit to ${MONTHLY_LIMIT_ULXC} µLXC, approvals above it: ${said(limited)}` })
         if (!limited.ok) return fail(`a monthly limit of ${MONTHLY_LIMIT_ULXC} µLXC on room ${id}'s wallet was refused: ${said(limited)}`)
+
+        // B17.606 — the switch: Lens's answer to the owner's post in its room.
+        const probe = await probeRoomMessages(lens, owner, id, `The prizes check ${RUN_SALT} starts.`)
+        ctx.evidence.push({ note: `the owner posts to the room: ${probe.status} ${probe.text}` })
+        const messagesOn = probe.switch === 'on'
+        const later = messagesOn ? undefined : notMessagesLater(probe.status, probe.text)
+        if (later !== undefined) return fail(`while Room messages are off, the owner's message to the room ${later}`)
+        if (messagesOn && probe.status !== 201) return fail(`the owner's message to its room was answered ${probe.status} ${probe.text}`)
 
         // A second company joins and proposes a prompt.
         const [author] = await lens.createUsers(1)
@@ -185,6 +199,19 @@ export function roomPrizes(i: number, closesInMs = 30_000): Scenario {
             `${JSON.stringify(after)}; licences: ${JSON.stringify(heldAfter)}`)
         }
         if (late.ok || late.status !== 409) return fail(`awarding the $5 prize closed at its deadline was answered ${said(late)}, not 409`)
+
+        if (!messagesOn) {
+          const all = await lens.roomMessages(owner, id)
+          ctx.evidence.push({ note: `the room's messages while Room messages are off: ${all.length}` })
+          if (all.length > 0) return fail(`while Room messages are off, room ${id} reads ${all.length} message(s): ${JSON.stringify(all.map((m) => m.refs)).slice(0, 300)}`)
+          return {
+            pass: true,
+            detail: `in room ${id}, Room messages are off until encrypted groups: the owner's post was 403 ROOM_MESSAGES_LATER and the room read no messages; ` +
+              `a $70 prize was 403 over the $60 budget and kept nowhere; the $50 prize awarded to contribution ${work.id} is use ${lic.use_id}, ` +
+              `the one row for its listing on the owner's bill, billed ${PRIZE_ULXC} µLXC by the wallet ${wallet.agent_id}, with the owner's perpetual commercial prize licence ${lic.id}; ` +
+              `paid, it cleared ${share} µUSD to the author and ${PRIZE_USD_MICROS - share} to Talyvor; the $5 prize closed at its deadline, its award 409 with no row`,
+          }
+        }
 
         // The room: told of the two prizes posted, the one awarded and the one closed.
         const messages = await told()

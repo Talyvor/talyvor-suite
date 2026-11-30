@@ -18,10 +18,16 @@
 // Lens's returns a market_uses row's room_id either, so the room is read where Lens shows it: the run message in the
 // room, whose refs name the use. The operator closes the room at the end, so a nightly run leaves nothing in the
 // directory people read.
+//
+// B17.606 — while Lens keeps Room messages off until encrypted groups (B68.12), room_post is isError with Lens's words
+// ("Messages in Rooms come with encrypted groups.") and room_messages reads an empty page: the post and the run message
+// are not read back, the room reads no messages, and every other check — the runs, the bill, the minute's count of
+// calls, the refused post among them — is the same. The answer to room_post is the switch (roomMessagesLater.ts).
 
 import { fail } from './bank.ts'
 import type { BillLine, LensRoomMessage, SyntheticUser } from './lens.ts'
 import { RUN_SALT } from './oracles.ts'
+import { MESSAGES_LATER, toolSaysMessagesLater } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario, type Verdict } from './scenarios.ts'
 
@@ -146,7 +152,8 @@ export function roomAgentMCP(i: number): Scenario {
         const words = `I can turn these into a checklist (${RUN_SALT}).`
         const posted = await tool('room_post', { body: words })
         const message = valueOf<{ id: string; author_agent_id?: string; author_agent_name?: string; author_workspace_id: string }>(posted)
-        if (!posted.ok || message?.author_agent_id !== agent.id || message.author_agent_name !== agent.name || message.author_workspace_id !== company.workspaceID) {
+        const messagesOn = !toolSaysMessagesLater(posted.refused, posted.text)
+        if (messagesOn && (!posted.ok || message?.author_agent_id !== agent.id || message.author_agent_name !== agent.name || message.author_workspace_id !== company.workspaceID)) {
           return fail(`room_post should be a message by ${agent.name} (${agent.id}) carrying its name, for the third company; Lens answered ${answered(posted)}`)
         }
         const skill = await tool('room_propose', { kind: 'skill', title: `Launch checklist ${RUN_SALT}`, idempotency_key: `e2e-room-agent-skill-${id}`,
@@ -204,15 +211,18 @@ export function roomAgentMCP(i: number): Scenario {
 
         // The room: the agent's post under its name, and one run message, the agent's, naming the use it paid itself.
         const all = await lens.roomMessages(owner, id)
-        const mine = all.find((m) => m.id === message.id)
+        const mine = all.find((m) => m.id === message?.id)
         const runs = all.filter((m) => m.kind === 'run')
         ctx.evidence.push({ note: `the room's run messages: ${JSON.stringify(runs).slice(0, 600)}` })
-        if (mine === undefined || mine.body !== words || mine.author_agent_id !== agent.id || mine.author_agent_name !== agent.name) {
+        if (!messagesOn && all.length > 0) {
+          return fail(`while Room messages are off, room ${id} reads ${all.length} message(s): ${JSON.stringify(all.map((m) => ({ kind: m.kind, by: m.author_agent_id }))).slice(0, 300)}`)
+        }
+        if (messagesOn && (mine === undefined || mine.body !== words || mine.author_agent_id !== agent.id || mine.author_agent_name !== agent.name)) {
           return fail(`the room shows ${agent.name}'s post as ${JSON.stringify(mine)}, not "${words}" by ${agent.id} under the name ${agent.name}`)
         }
         const r = runs[0]
-        if (runs.length !== 1 || r.refs?.use_id !== use.id || r.refs.pay !== 'self' || r.refs.payer_workspace_id !== company.workspaceID ||
-          r.refs.contribution_id !== cheap.id || r.author_agent_id !== agent.id) {
+        if (messagesOn && (runs.length !== 1 || r.refs?.use_id !== use.id || r.refs.pay !== 'self' || r.refs.payer_workspace_id !== company.workspaceID ||
+          r.refs.contribution_id !== cheap.id || r.author_agent_id !== agent.id)) {
           return fail(`room ${id} holds ${runs.length} run message(s), not one by ${agent.name} naming use ${use.id}, paid self by the third company, of contribution ${cheap.id}: ` +
             JSON.stringify(runs.map((m) => ({ by: m.author_agent_id, refs: m.refs }))).slice(0, 400))
         }
@@ -234,8 +244,10 @@ export function roomAgentMCP(i: number): Scenario {
         }
         return {
           pass: true,
-          detail: `in room ${id}, ${agent.name} joined over MCP, posted under its name, proposed a skill and voted; its run of the $0.10 prompt paying itself is use ${use.id}, ` +
-            `the one row for its listing on its owner's bill, billed ${CHEAP_ULXC} µLXC by ${agent.id}, named by the room's one run message; the $0.50 run was isError ` +
+          detail: `in room ${id}, ${agent.name} joined over MCP, ` +
+            (messagesOn ? 'posted under its name, ' : `was refused room_post with "${MESSAGES_LATER}" and read no messages, `) +
+            `proposed a skill and voted; its run of the $0.10 prompt paying itself is use ${use.id}, ` +
+            `the one row for its listing on its owner's bill, billed ${CHEAP_ULXC} µLXC by ${agent.id}` + (messagesOn ? ", named by the room's one run message" : '') + '; the $0.50 run was isError ' +
             `naming its limit per request and paying room isError naming may_spend, neither billed; Lens refused its call after ${CALLS} calls and ${reads} reads at its ` +
             `limit of ${limit} a minute, so each has its agent_tool_calls row`,
         }
