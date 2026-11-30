@@ -46,7 +46,7 @@ export function approvalExpiry(decidedRow: DecidedRow = onScreen): Scenario {
     own: true,
     agents: 2,
     feature: 'Agent Wallets',
-    items: ['B28.39'],
+    items: ['B28.39', 'B28.314'],
     title: "an agent's approved payment left unused past its 24 hours expires: Approvals says until when it lasts, and the retry after " +
       'that is held for a fresh approval with nothing on either agent\'s account',
     run: async (ctx) => {
