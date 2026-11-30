@@ -510,7 +510,11 @@ function BalanceRow({ label, figure, to }: { label: string; figure: React.ReactN
   )
 }
 
-function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
+/**
+ * B68.8 — the workspace's total, as Money draws it and the chat list's money strip repeats it: every open currency account
+ * and agent wallet, in the currency Settings shows amounts in. `total` is null while a rate can't be read.
+ */
+export function useYourTotal(agents: Agent[], shows: Shows) {
   const accounts = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts })
   // An agent's USDC account is its wallet (Lens B46.4): read for each agent where the account's kind holds coins.
   const wallets = useQueries({
@@ -528,6 +532,11 @@ function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
   const coinSum = sumIn(coins, shown)
   const total = fiatSum === null || coinSum === null ? null : fiatSum + coinSum
   const reading = accounts.isPending || wallets.some((w) => w.isPending) || shown.reading
+  return { accounts, wallets, open, fiat, coins, shown, fiatSum, coinSum, total, reading }
+}
+
+function Total({ agents, shows }: { agents: Agent[]; shows: Shows }) {
+  const { accounts, wallets, open, fiat, coins, shown, fiatSum, coinSum, total, reading } = useYourTotal(agents, shows)
   const companyUsd = open.find((a) => a.purpose === 'company' && a.currency === 'USD')
   const hybrid = shows.bankTransfers && shows.onChain
 

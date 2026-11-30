@@ -1,0 +1,4 @@
+[
+ { "route": "/chats" },
+ { "route": "/chats", "dark": true }
+]

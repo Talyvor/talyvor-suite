@@ -36,12 +36,13 @@ describe('the wallet screens in the brand', () => {
   const SCREENS: Array<[string, string[]]> = [
     // B17.477 — the agents' list: New agent is its one primary action, as the design's w-agents draws it; the alert
     // channels' Add channel under the list is secondary. B68.7 — it is Chats with the Agents filter, which /agents opens.
-    ['/chats?filter=agents', ['New agent']],
+    // B68.8 — the chat list beside it: its New and its round Pay (named by its label alone) are ink, as CHAT-DESIGN.md 2 draws them.
+    ['/chats?filter=agents', ['New', '', 'New agent']],
     // B57.20 — the agent's page: Edit rules is its one primary action; Move LXC and Review are secondary, as w-agent-research draws them.
     ['/agents/agt_research', ['Edit rules']],
     // B57.17 — Review is Pocket's secondary button, as w-approvals draws it; Approve is the sheet's. B68.7 — Chats is what
     // waits for your yes over the agents' list, so the list's New agent is the screen's one primary action.
-    ['/chats', ['New agent']],
+    ['/chats', ['New', '', 'New agent']],
     // B61.134 — Statements' Download card: the PDF is the main button (Pocket Live DESIGN.md 16.2), Excel and CSV secondary.
     ['/statements', ['PDFBranded, ready to print or send']],
     ['/statements/royalties', []],

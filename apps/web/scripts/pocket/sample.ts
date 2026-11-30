@@ -98,6 +98,16 @@ const SAMPLE: Record<string, unknown> = {
     spent_ulxc: lxc(28_000),
     agents: AGENTS,
   },
+  // B68.8 — the chat list as Lens answers it (B68.5): the two requests waiting first, then the newest, Talyvor Help last.
+  '/api/chats': {
+    chats: [
+      { kind: 'agent', id: 'agt_research', name: 'Research', state: 'active', line: 'request', preview: 'Needs your yes · $340.00', at: '2026-10-22T08:17:00Z', waiting: 1, unread: 0 },
+      { kind: 'agent', id: 'agt_sales', name: 'Sales', state: 'active', line: 'request', preview: 'Needs your yes · $90.00', at: '2026-10-22T07:41:00Z', waiting: 1, unread: 0 },
+      { kind: 'agent', id: 'agt_ops', name: 'Ops', state: 'active', line: 'message', author: 'agent', preview: 'The print quote is in. Shall I book it?', at: '2026-10-22T07:05:00Z', waiting: 0, unread: 2 },
+      { kind: 'room', id: 'room_launch', name: 'Brochure launch', line: 'room', preview: '3 of 7 tasks taken · $4,000.00 held', at: '2026-10-21T15:40:00Z', waiting: 0, unread: 0 },
+      { kind: 'help', id: 'help', name: 'Talyvor Help', line: 'help', preview: 'Ask how anything in Talyvor works', at: null, waiting: 0, unread: 0 },
+    ],
+  },
   // B57.15 — the workspace's keys, as the sheet reads them: a passkey on this browser and the phone's key, so it signs here.
   '/api/agents/passkeys': { passkeys: [{ credential_id: 'Y3JlZF9tYWM', name: 'This Mac', created_at: '2026-10-03T08:00:00Z' }] },
   '/api/money/devices': { devices: [{ id: 'dk_iphone', name: 'iPhone, Talyvor app', created_at: '2026-10-04T09:00:00Z' }] },

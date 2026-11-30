@@ -103,7 +103,9 @@ describe('Agent Bank', () => {
     render(<App />)
     expect(await screen.findByText('No agents yet')).toBeInTheDocument()
     // B17.477 — the page's New agent is its one filled action; the empty card's is secondary beside it.
-    expect(primaryActions(document.querySelector('main') as HTMLElement)).toEqual(['New agent'])
+    // B68.8 — beside the chat list, whose New is ink (CHAT-DESIGN.md 2); its money strip waits for the account this
+    // mock does not answer.
+    expect(primaryActions(document.querySelector('main') as HTMLElement)).toEqual(['New', 'New agent'])
     // B57.8 — the top bar's Pause every agent is on every page; the page draws none of its own.
     expect(screen.queryByTestId('pause-every-agent')).toBeNull()
     expect(screen.queryByTestId('agents-list')).toBeNull()
