@@ -7,10 +7,17 @@
 // post is 403. The operator closes the room: another member's post and a run paid by the room are 409, and the room
 // wallet's statement has no line it did not have before. Each operator action's operator_audit row names the testers.
 // The room is closed at the end whatever happened, so a nightly run leaves nothing in the directory people read.
+//
+// B17.607 — while Lens keeps Room messages off until encrypted groups (B68.12), every post is 403 ROOM_MESSAGES_LATER
+// (the code and the words exactly), before Lens looks at a ban or a closed room: there is no message to report, so every
+// report is of the room; the members' posts are that 403; the ban is read where it still shows, the banned member's join
+// again refused 403; and the closed room is read on its run, 409, and its wallet's statement. Lens's answer to the
+// owner's first post is the switch (roomMessagesLater.ts): on, every check is today's.
 
 import { fail } from './bank.ts'
 import type { OperatorAuditEntry, SyntheticUser } from './lens.ts'
 import { RUN_SALT } from './oracles.ts'
+import { notMessagesLater, roomMessagesSwitch } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import { CannotTest, type Scenario } from './scenarios.ts'
 
@@ -52,9 +59,31 @@ export function roomsModeration(): Scenario {
           if (!r.ok) throw new Error(`GET /v1/rooms?topic=${topic}: ${said(r)}`)
           return (r.value.rooms ?? []).some((x) => x.id === id)
         }
-        const post = (who: SyntheticUser, body: string) => lens.act<{ id: string }>(who, 'POST', `${room}/messages`, { body })
+        /** `who`'s post as Lens answered it: the status, the body (Lens's code is in it) and the message's id. */
+        const post = async (who: SyntheticUser, body: string): Promise<{ status: number; text: string; id?: string }> => {
+          const r = await lens.as(who.token, 'POST', `${room}/messages`, { body })
+          let id: string | undefined
+          try {
+            id = (JSON.parse(r.text) as { id?: string }).id
+          } catch {
+            id = undefined
+          }
+          return { status: r.status, text: r.text.slice(0, 300), id }
+        }
         const first = await post(owner, `Welcome to the moderation check ${RUN_SALT}.`)
-        if (!first.ok) return fail(`the owner's first message was refused: ${said(first)}`)
+        ctx.evidence.push({ note: `the owner's first message: ${first.status} ${first.text}` })
+        const messagesOn = roomMessagesSwitch(first.status, first.text) === 'on'
+        /** While Room messages are off, why `p` is not exactly Lens's 403 ROOM_MESSAGES_LATER for `what`, or undefined. */
+        const notLater = (what: string, p: { status: number; text: string }): string | undefined => {
+          const why = notMessagesLater(p.status, p.text)
+          return why === undefined ? undefined : `while Room messages are off, ${what} ${why}`
+        }
+        if (!messagesOn) {
+          const why = notLater("the owner's first message", first)
+          if (why !== undefined) return fail(why)
+        } else if (first.status !== 201 || first.id === undefined) {
+          return fail(`the owner's first message was refused: ${first.status} ${first.text}`)
+        }
         if (!(await listed(owner))) return fail(`the new public room ${id} is not in GET /v1/rooms?topic=${topic}`)
 
         // The reports: one of the owner's message, the rest of the room, each from a workspace of its own.
@@ -63,10 +92,11 @@ export function roomsModeration(): Scenario {
         for (const [n, who] of reporters.entries()) {
           const before = await listed(who)
           if (!before) return fail(`after ${n} of ${hideAt} reports, room ${id} is already off GET /v1/rooms`)
-          const rep = n === 0
-            ? await lens.act(who, 'POST', `${room}/messages/${encodeURIComponent(first.value.id)}/reports`, { reason: 'spam', details: 'a nightly test report of a message' })
+          const ofMessage = n === 0 && first.id !== undefined
+          const rep = ofMessage
+            ? await lens.act(who, 'POST', `${room}/messages/${encodeURIComponent(first.id ?? '')}/reports`, { reason: 'spam', details: 'a nightly test report of a message' })
             : await lens.act(who, 'POST', `${room}/reports`, { reason: 'spam', details: 'a nightly test report of the room' })
-          ctx.evidence.push({ note: `report ${n + 1} of ${hideAt}, ${n === 0 ? 'of the message' : 'of the room'}, by ${who.workspaceID}: ${said(rep)}` })
+          ctx.evidence.push({ note: `report ${n + 1} of ${hideAt}, ${ofMessage ? 'of the message' : 'of the room'}, by ${who.workspaceID}: ${said(rep)}` })
           if (rep.status !== 201) return fail(`report ${n + 1} of ${hideAt} by ${who.workspaceID} was answered ${said(rep)}, not 201`)
         }
         if (await listed(owner)) return fail(`reported by ${hideAt} workspaces (LENS_ROOM_REPORTS_HIDE), public room ${id} is still in GET /v1/rooms`)
@@ -100,16 +130,23 @@ export function roomsModeration(): Scenario {
           const j = await join(who)
           if (!j.ok) return fail(`${who.workspaceID} joining the public room was refused: ${said(j)}`)
           const p = await post(who, `Hello from ${who.workspaceID} ${RUN_SALT}`)
-          ctx.evidence.push({ note: `${who.workspaceID} joins (${j.status}) and posts: ${said(p)}` })
-          if (p.status !== 201) return fail(`a member's post in the open room was answered ${said(p)}, not 201`)
+          ctx.evidence.push({ note: `${who.workspaceID} joins (${j.status}) and posts: ${p.status} ${p.text}` })
+          const why = messagesOn ? (p.status === 201 ? undefined : `a member's post in the open room was answered ${p.status} ${p.text}, not 201`) : notLater("a member's post in the open room", p)
+          if (why !== undefined) return fail(why)
         }
         const ban = await lens.act(owner, 'PATCH', `${room}/members/${encodeURIComponent(banned.workspaceID)}`, { banned: true })
         ctx.evidence.push({ note: `the owner bans ${banned.workspaceID}: ${said(ban)}` })
         if (!ban.ok) return fail(`the owner banning ${banned.workspaceID} was refused: ${said(ban)}`)
         const after = `Posted after the ban ${RUN_SALT}`
         const refused = await post(banned, after)
-        ctx.evidence.push({ note: `the banned member posts: ${said(refused)}` })
-        if (refused.status !== 403) return fail(`a banned member's post was answered ${said(refused)}, not 403`)
+        ctx.evidence.push({ note: `the banned member posts: ${refused.status} ${refused.text}` })
+        if (refused.status !== 403) return fail(`a banned member's post was answered ${refused.status} ${refused.text}, not 403`)
+        if (!messagesOn) {
+          // Every post is refused while Room messages are off, so the ban is read on the banned member joining again.
+          const rejoin = await join(banned)
+          ctx.evidence.push({ note: `the banned member joins again: ${said(rejoin)}` })
+          if (rejoin.status !== 403) return fail(`a banned member joining the room again was answered ${said(rejoin)}, not 403`)
+        }
         if ((await lens.roomMessages(owner, id)).some((m) => m.body === after)) return fail(`the banned member's message is in room ${id}`)
 
         // The operator closes the room: a member's post and a run on its wallet are refused, and the wallet's statement is as it was.
@@ -123,8 +160,9 @@ export function roomsModeration(): Scenario {
         if (shut) return fail(shut)
         closed = true
         const late = await post(member, `Posted after the close ${RUN_SALT}`)
-        ctx.evidence.push({ note: `a member posts in the closed room: ${said(late)}` })
-        if (late.status !== 409) return fail(`a member's post in a closed room was answered ${said(late)}, not 409`)
+        ctx.evidence.push({ note: `a member posts in the closed room: ${late.status} ${late.text}` })
+        const lateWhy = messagesOn ? (late.status === 409 ? undefined : `a member's post in a closed room was answered ${late.status} ${late.text}, not 409`) : notLater("a member's post in the closed room", late)
+        if (lateWhy !== undefined) return fail(lateWhy)
         const run = await lens.act(owner, 'POST', `${room}/runs`, { target: work.value.id, input: 'closed', variables: { word: 'closed' }, model: ctx.env.judgeModel, pay: 'room' })
         ctx.evidence.push({ note: `the owner runs the contribution on the closed room's wallet: ${said(run)}` })
         if (run.status !== 409) return fail(`a run paid by a closed room was answered ${said(run)}, not 409`)
@@ -142,6 +180,17 @@ export function roomsModeration(): Scenario {
             if (!(log.value.entries ?? []).some((e) => e.id === a.id && e.action === a.action && e.actor === OPERATOR)) {
               return fail(`the operator audit log for ${id} lacks ${a.action} by ${OPERATOR} (row ${a.id})`)
             }
+          }
+        }
+        if (!messagesOn) {
+          const read = await lens.roomMessages(owner, id)
+          if (read.length > 0) return fail(`while Room messages are off, room ${id} reads ${read.length} message(s): ${JSON.stringify(read.map((m) => m.kind)).slice(0, 200)}`)
+          return {
+            pass: true,
+            detail: `Room messages are off until encrypted groups: every post in public room ${id} was 403 ROOM_MESSAGES_LATER and the room read no messages; ` +
+              `it stayed listed through ${hideAt - 1} report(s) of the room, left GET /v1/rooms and read under_review after ${hideAt}, and was listed again once kept; ` +
+              `the banned member's join again was 403; closed, it refused a run on its wallet with 409 and its statement gained no line; ` +
+              `operator_audit rows ${audits.map((a) => `${a.id} ${a.action}`).join(', ')} by ${OPERATOR}`,
           }
         }
         return {

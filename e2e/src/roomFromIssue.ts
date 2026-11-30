@@ -6,9 +6,15 @@
 // issue's text ending with the line linking back to /track/issues/<id>, and its first message is the issue as Chat attaches
 // it (TrackIssuePicker trackIssueText). The room screen shows the issue's identifier as a link to the issue. The operator
 // closes the room at the end, when the run has a moderator key.
+//
+// B17.607 — while Lens keeps Room messages off until encrypted groups (B68.12), the room screen's post of the issue is
+// 403 with Lens's words (the app relays them without Lens's code) and the room reads no messages; the room still opens
+// with the issue's title and description and links back. The app's answer to that post is the switch
+// (roomMessagesLater.ts): on, the first message is checked as today.
 
 import { ACTION_TIMEOUT_MS, fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { notMessagesLater, roomMessagesSwitch } from './roomMessagesLater.ts'
 import { bff, said } from './routes.ts'
 import type { Scenario, Verdict } from './scenarios.ts'
 
@@ -50,6 +56,9 @@ export function roomFromIssue(i: number): Scenario {
         if ((await title.inputValue()) !== issue.title) {
           return fail(`the new-room form from issue ${issue.identifier} does not start with its title: ${JSON.stringify(await title.inputValue())}`)
         }
+        // The issue as the room's first message, which the form posts once the room is made.
+        const issuePosted = page.waitForResponse((r) => r.request().method() === 'POST' && /^\/api\/rooms\/[^/]+\/messages$/.test(new URL(r.url()).pathname),
+          { timeout: ACTION_TIMEOUT_MS * 2 }).catch(() => null)
         const [create] = await Promise.all([
           page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/rooms', { timeout: ACTION_TIMEOUT_MS }),
           page.getByRole('button', { name: 'Open room', exact: true }).click(),
@@ -69,8 +78,17 @@ export function roomFromIssue(i: number): Scenario {
         if (!room.value.description.includes(word) || !room.value.description.endsWith(line)) {
           return fail(`room ${id}'s description does not carry the issue's text and end with "${line}": ${JSON.stringify(room.value.description).slice(0, 300)}`)
         }
+        const posted = await issuePosted
+        const postedText = posted === null ? '' : await posted.text().catch(() => '')
+        ctx.evidence.push({ note: `the room screen posts the issue: ${posted === null ? 'no POST /api/rooms/{id}/messages' : `${posted.status()} ${postedText.slice(0, 200)}`}` })
+        const messagesOn = posted === null || roomMessagesSwitch(posted.status(), postedText) === 'on'
         const first = (await lens.roomMessages(owner, id)).find((m) => m.author_workspace_id === owner.workspaceID)
-        if (first === undefined || !first.body.startsWith(`# ${issue.identifier} ${issue.title}`) || !first.body.includes(word)) {
+        if (!messagesOn) {
+          const later = notMessagesLater(posted?.status() ?? 0, postedText, 'app')
+          if (later !== undefined) return fail(`while Room messages are off, the room screen's post of the issue ${later}`)
+          const read = await lens.roomMessages(owner, id)
+          if (read.length > 0) return fail(`while Room messages are off, room ${id} reads ${read.length} message(s): ${JSON.stringify(read.map((m) => m.kind)).slice(0, 200)}`)
+        } else if (first === undefined || !first.body.startsWith(`# ${issue.identifier} ${issue.title}`) || !first.body.includes(word)) {
           return fail(`room ${id}'s first message is not the issue: ${JSON.stringify(first?.body ?? null).slice(0, 300)}`)
         }
         const back = await page.getByRole('link', { name: issue.identifier, exact: true }).getAttribute('href', { timeout: ACTION_TIMEOUT_MS }).catch(() => null)
@@ -78,7 +96,8 @@ export function roomFromIssue(i: number): Scenario {
         return {
           pass: true,
           detail: `room ${id}, opened from issue ${issue.identifier}'s screen, has its title, a private room, its description ending with the link back, ` +
-            'the issue as its first message, and the room screen links back to the issue',
+            (messagesOn ? 'the issue as its first message' : 'Room messages off until encrypted groups (its post of the issue 403 with those words, the room read no messages)') +
+            ', and the room screen links back to the issue',
         }
       } finally {
         if (opened !== undefined && lens.canModerate) await lens.moderateRoom(opened, 'close', 'a nightly test room, closed by the testers').catch(() => undefined)
