@@ -51,4 +51,8 @@ describe('card-merchant-categories (B28.48)', () => {
     expect(verdict).toMatchObject({ pass: false })
     expect(verdict.detail).toMatch(/a charge at bet365 on a card whose agent's rules block gambling must be declined/)
   })
+
+  it("names B28.322, Lens's side of B28.48, so the B28 report counts it as tested", () => {
+    expect(cardMerchantCategories().items).toContain('B28.322')
+  })
 })
