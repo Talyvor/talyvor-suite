@@ -96,6 +96,7 @@
 //                 and none for a person, as Lens before B61.57 (B61.61)
 //   personal-as-business — a Personal account's GET …/plan names it a business, so Settings, Plan draws the company ladder
 //                 for a person, as Lens before B61.92 (B17.555)
+//   referral-uncounted — a waitlist join through someone's ?ref= link counts for nobody, as Lens before B45.35 (B45.44)
 //
 // B17.6 adds the Agent Bank and the marketplace (stub-bank.ts): agents with keys of their own, whose
 // requests through the proxy are judged by their rules and spent from their own balance.
@@ -1419,14 +1420,19 @@ createServer(async (req, res) => {
     }
     // talyvor-lens B44.6 — the talyvor.com waitlist: one row per email, written by the BFF, read on the operator read key, as Lens.
     if (p === '/v1/waitlist' && req.method === 'POST') {
+      // B45.35: each row gets its own random ref_code; a join carrying a known code is referred by that row, once, as Lens.
       const w = JSON.parse(await read(req)) as Record<string, string>
       const fresh = !waitlist.has(w.email)
-      if (fresh) waitlist.set(w.email, { email: w.email, created_at: new Date().toISOString(), page: w.page || null, utm_source: w.utm_source || null, utm_medium: w.utm_medium || null, utm_campaign: w.utm_campaign || null })
-      return json(res, 200, { stored: fresh })
+      const ref = (w.ref ?? '').trim().toLowerCase()
+      const by = BREAK === 'referral-uncounted' ? null : [...waitlist.values()].find((r) => ref !== '' && r.ref_code === ref)?.email ?? null
+      const code = Array.from(randomBytes(10), (b) => 'abcdefghijklmnopqrstuvwxyz234567'[b % 32]).join('')
+      if (fresh) waitlist.set(w.email, { email: w.email, created_at: new Date().toISOString(), page: w.page || null, utm_source: w.utm_source || null, utm_medium: w.utm_medium || null, utm_campaign: w.utm_campaign || null, ref_code: code, referred_by: by })
+      return json(res, 200, { stored: fresh, ref_code: waitlist.get(w.email)?.ref_code })
     }
     if (p === '/v1/admin/waitlist') {
       if (bearer === '' || ![process.env.STUB_OPERATOR_READ_KEY, process.env.STUB_ADMIN_KEY].includes(bearer)) return json(res, 401, { error: 'admin credentials required' })
-      return json(res, 200, { signups: [...waitlist.values()] })
+      const rows = [...waitlist.values()]
+      return json(res, 200, { signups: rows.map(({ referred_by: _, ...r }) => ({ ...r, referrals: rows.filter((x) => x.referred_by === r.email).length })) })
     }
     // talyvor-lens B30.11 — the reconciliation runs and the safeguarding view, on the operator read key or the admin key, as Lens.
     if (p === '/v1/admin/reconciliation' || p === '/v1/admin/safeguarding') {
