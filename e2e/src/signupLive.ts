@@ -3,9 +3,9 @@
 //   pnpm --filter @talyvor/e2e signup-live --app https://app.talyvor.com
 // It needs no key: it does what a visitor does.
 //   1. The marketing page: every "Open your account" (and "Open an account") button goes to /signup on the app's origin.
-//   2. /signup, signed out — where those buttons go — shows the door: the phone number field.
+//   2. /signup, signed out — where those buttons go — shows the door: "Sign up" and "Log in" (B61.160).
 //   3. door-join, then door-passcode (door.ts), the testers' own scenarios: a number from the range kept for tests, the
-//      Sandbox code read from the screen, a passcode chosen twice, sign-up's two steps, the session on the account it
+//      Sandbox code read from the screen, a passcode chosen twice, the email's code, sign-up's two steps, the session on the account it
 //      opened; then the same number signs in again with its passcode.
 // It exits 1 when anything fails. A founder's own sign-up by hand is recorded in the queue, never made here.
 
@@ -61,8 +61,9 @@ async function main(): Promise<number> {
     else line('PASS', `all ${ctas.length} of the marketing page's sign-up buttons go to ${origin}/signup`)
 
     await page.goto(`${origin}/signup`, { waitUntil: 'domcontentloaded' })
-    const field = await page.getByLabel('Your phone number').waitFor({ timeout: 30_000 }).then(() => true, () => false)
-    line(field ? 'PASS' : 'FAIL', `signed out, ${origin}/signup lands on ${page.url()}${field ? ', the door asking for a phone number' : ' with no phone number field'}`)
+    const field = await page.getByRole('button', { name: 'Sign up' }).waitFor({ timeout: 30_000 }).then(() => true, () => false)
+      && await page.getByRole('button', { name: 'Log in' }).isVisible().catch(() => false)
+    line(field ? 'PASS' : 'FAIL', `signed out, ${origin}/signup lands on ${page.url()}${field ? ', the door offering Sign up and Log in' : ' without the door’s Sign up and Log in'}`)
     await visitor.close()
 
     // door.ts opens a door of its own from the user's browser and origin; a signed-out page on the app is all it reads.

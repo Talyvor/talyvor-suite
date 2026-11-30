@@ -73,6 +73,10 @@ type session struct {
 	awayAt   time.Time
 	// keyTicket is the ticket of the key sign-in that opened this session, the proof for its next key.
 	keyTicket keyTicket
+	// doorSandbox (B61.160): Lens said the phone's code that opened this session came from its Sandbox sender, so a
+	// sign-up email code may be shown on the screen (signup_email.go). Never sealed: a sign-up session has no account,
+	// so it is never restored from a seal.
+	doorSandbox bool
 	// B28.70 (workspace_roles.go): role is the role this session holds in someone else's account, "" on the person's
 	// own; roleEmail is the proved email the role was given to.
 	role      string

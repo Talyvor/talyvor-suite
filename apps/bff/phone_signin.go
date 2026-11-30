@@ -9,6 +9,8 @@ package main
 //	POST /auth/phone/join    {check, passcode}                a new number: the person, their passcode, a sign-up session
 //	POST /auth/signup/account {account_type, money_kind, name, country?, registration_number?}
 //	                                                          the sign-up session's account: a session like any other
+//	POST /auth/signup/email/code {email}, /auth/signup/email/check {email, code}
+//	                                                          B61.160: sign-up's email, proved by a code (signup_email.go)
 //	POST /auth/passkey/challenge {}                           a key sign-in starts, with no number typed
 //	POST /auth/passkey/finish {the key's answer, account_id?} the key's answer: a session
 //	POST /auth/passkey/register/challenge {kind?}             the key step: one ceremony, the account's approval key and
@@ -118,7 +120,9 @@ type phoneCheck struct {
 	phone     string
 	ticket    string
 	hasPerson bool
-	expires   time.Time
+	// sandbox: Lens's Sandbox sender gave the code this check proved (B61.160).
+	sandbox bool
+	expires time.Time
 }
 
 func (c phoneCheck) expiresAt() time.Time { return c.expires }
@@ -346,6 +350,7 @@ func (a *app) handlePhoneFinish(w http.ResponseWriter, r *http.Request) {
 		Ticket    string `json:"ticket"`
 		ExpiresAt string `json:"expires_at"`
 		HasPerson bool   `json:"has_person"`
+		Sandbox   bool   `json:"sandbox"`
 	}
 	if err := a.lensDoor(r.Context(), "/v1/auth/phone/finish", map[string]string{"phone": in.Phone, "code": in.Code,
 		"caller_address": waitlistClientIP(r)}, &out); err != nil {
@@ -357,7 +362,7 @@ func (a *app) handlePhoneFinish(w http.ResponseWriter, r *http.Request) {
 		writeDoorFailure(w, "phone finish", errors.New("lens gave no ticket"))
 		return
 	}
-	id, err := a.auth.storeCheck(phoneCheck{phone: in.Phone, ticket: out.Ticket, hasPerson: out.HasPerson, expires: expires})
+	id, err := a.auth.storeCheck(phoneCheck{phone: in.Phone, ticket: out.Ticket, hasPerson: out.HasPerson, sandbox: out.Sandbox, expires: expires})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "entropy unavailable"})
 		return
@@ -468,7 +473,7 @@ func (a *app) handlePhoneSignIn(w http.ResponseWriter, r *http.Request) {
 		writeDoorFailure(w, "phone sign-in", err)
 		return
 	}
-	a.landPerson(w, r, p, in.AccountID, keyTicket{}, nil)
+	a.landPerson(w, r, p, in.AccountID, keyTicket{}, nil, c.sandbox)
 }
 
 func (a *app) handlePhoneJoin(w http.ResponseWriter, r *http.Request) {
@@ -499,13 +504,13 @@ func (a *app) handlePhoneJoin(w http.ResponseWriter, r *http.Request) {
 		writeDoorFailure(w, "phone join", err)
 		return
 	}
-	a.landPerson(w, r, p, "", keyTicket{}, nil)
+	a.landPerson(w, r, p, "", keyTicket{}, nil, c.sandbox)
 }
 
 // landPerson signs p in: on the account asked for, or the one they were last on, or their first; with no account yet,
 // a sign-up session (joining) that may only finish sign-up. kt is a key sign-in's ticket, kept in this session alone
-// for its next key. extra joins the answer.
-func (a *app) landPerson(w http.ResponseWriter, r *http.Request, p lensPerson, accountID string, kt keyTicket, extra map[string]any) {
+// for its next key. extra joins the answer. sandbox is whether Lens's Sandbox sender gave the code that let them in.
+func (a *app) landPerson(w http.ResponseWriter, r *http.Request, p lensPerson, accountID string, kt keyTicket, extra map[string]any, sandbox bool) {
 	sub, ok := a.subOf(p.Identity)
 	if !ok {
 		log.Printf("bff: phone sign-in for a person whose identity this BFF did not make (person=%s)", p.ID)
@@ -514,7 +519,7 @@ func (a *app) landPerson(w http.ResponseWriter, r *http.Request, p lensPerson, a
 	}
 	now := time.Now()
 	s := session{sub: sub, expires: now.Add(a.cfg.sessionTTL), personID: p.ID, phone: fromPhone(r), lastSeen: now, signedInAt: now,
-		keyTicket: kt}
+		keyTicket: kt, doorSandbox: sandbox}
 	raw, err := a.provisionPost(r.Context(), p.Identity, provisionAsk{mode: "list"}, nil, signupAccount{})
 	var list struct {
 		Accounts []personAccount `json:"accounts"`
@@ -690,7 +695,7 @@ func (a *app) landPersonWithKey(w http.ResponseWriter, r *http.Request, out keyS
 	// The key's ticket proves the next key for 5 minutes (Lens B61.24), so adding one straight after, in the session
 	// this sign-in opened, asks for nothing.
 	a.landPerson(w, r, out.Person, accountID, keyTicket{ticket: out.Ticket, expires: parseExpiry(out.ExpiresAt)},
-		map[string]any{"phone_check_due": out.PhoneCheckDue})
+		map[string]any{"phone_check_due": out.PhoneCheckDue}, false)
 }
 
 // keyTicket is a key sign-in's ticket from Lens, kept server-side in the session that sign-in opened (never sealed).
@@ -1065,7 +1070,7 @@ func (a *app) lockedOrJoining(w http.ResponseWriter, r *http.Request) bool {
 	}
 	if s.joining {
 		switch r.URL.Path {
-		case signupAccountPath, "/auth/me", "/auth/logout", lockPath:
+		case signupAccountPath, signupEmailCodePath, signupEmailCheckPath, "/auth/me", "/auth/logout", lockPath:
 		default:
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Finish signing up first.", "reason": "signup_unfinished"})
 			return true

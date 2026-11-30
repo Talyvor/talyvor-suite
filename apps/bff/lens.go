@@ -121,6 +121,8 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/auth/phone/signin", a.doorPerIP(a.handlePhoneSignIn))
 	a.mux.HandleFunc("/auth/phone/join", a.doorPerIP(a.handlePhoneJoin))
 	a.mux.HandleFunc("/auth/signup/account", a.handleSignupAccount)
+	a.mux.HandleFunc("/auth/signup/email/code", a.doorPerIP(a.handleSignupEmailCode))   // B61.160 — signup_email.go
+	a.mux.HandleFunc("/auth/signup/email/check", a.doorPerIP(a.handleSignupEmailCheck)) // B61.160
 	a.mux.HandleFunc("/auth/passkey/challenge", a.doorPerIP(a.handleKeySignInChallenge))
 	a.mux.HandleFunc("/auth/passkey/finish", a.doorPerIP(a.handleKeySignInFinish))
 	a.mux.HandleFunc("/auth/passkey/register/challenge", a.handlePasskeyRegisterChallenge)

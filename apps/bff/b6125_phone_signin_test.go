@@ -493,7 +493,7 @@ func TestB6125_LockedPhoneSessionGets423UntilUnlocked(t *testing.T) {
 func TestB6125_DoorRefusesAnotherSite(t *testing.T) {
 	s := startDoorSuite(t, nil)
 	for _, path := range []string{"/auth/phone/start", "/auth/phone/finish", "/auth/phone/signin", "/auth/phone/join",
-		"/auth/signup/account", "/auth/passkey/challenge", "/auth/passkey/finish", "/auth/passkey/register/challenge",
+		"/auth/signup/account", "/auth/signup/email/code", "/auth/signup/email/check", "/auth/passkey/challenge", "/auth/passkey/finish", "/auth/passkey/register/challenge",
 		"/auth/passkey/register", "/auth/lock", "/auth/unlock/challenge", "/auth/unlock", "/auth/passcode/replace"} {
 		req, _ := http.NewRequest(http.MethodPost, s.ts.URL+path, strings.NewReader(`{"phone":"+447700900008"}`))
 		req.Header.Set("Origin", "https://evil.example")

@@ -26,6 +26,8 @@ interface MockOptions {
   /** B61.110 — the countries Lens serves (GET /v1/public/countries, on /api/pricing), and one it refuses */
   served?: string[]
   refuses?: string
+  /** B61.160 — the person's record at Lens (Settings, Profile): the email Sign up proved and the phone number */
+  finding?: { email: string; phone: string }
 }
 
 /** talyvor-lens B61.53's refusal of a country Talyvor does not serve. */
@@ -78,6 +80,7 @@ function mockFetch(o: MockOptions = {}) {
     }
     // B61.140 — no terms left to accept, so a pass opens the account
     if (url === '/api/terms') return json({ terms: [] })
+    if (url === '/api/people/finding' && o.finding) return json({ name: '', ...o.finding, by_name: false, by_phone: false, by_email: false })
     if (url === '/api/agents/passkeys') return json({ passkeys: o.passkeys ?? [] })
     if (url === '/api/money/devices') return json({ devices: o.devices ?? [] })
     return new Response('null', { status: 404 })
@@ -156,6 +159,20 @@ describe('step 1: who is this account for?', () => {
     expect(screen.getByText('Add the company name.')).toBeInTheDocument()
     expect(screen.getByText('Add the registration number.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Who is this account for?')
+  })
+  // B61.160 — the door is drawn on /signup first; once its sign-up session is here, "Your name" is the name given there.
+  it('starts "Your name" with the name given at Sign up, once the door’s sign-up session is here', async () => {
+    mockFetch({ authenticated: false })
+    at('/signup')
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Talyvor' })
+    sessionStorage.setItem('talyvor.signup-name', 'Maya Lind')
+    vi.restoreAllMocks()
+    mockFetch({ joining: true })
+    await queryClient.refetchQueries({ queryKey: ['auth-me'] })
+    await screen.findByRole('heading', { level: 1, name: 'Who is this account for?' })
+    pick(/^Personal/)
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Maya Lind')
+    sessionStorage.clear()
   })
 })
 
@@ -250,7 +267,7 @@ describe('step 3: add a passkey or pair your phone', () => {
   it('asks someone with no session to sign in first, at the door', async () => {
     mockFetch({ authenticated: false })
     at('/signup/key')
-    expect(await screen.findByRole('heading', { level: 1, name: 'What’s your phone number?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to Talyvor' })).toBeInTheDocument()
   })
 })
 
@@ -266,6 +283,27 @@ describe('step 4: confirm who you are (B61.20)', () => {
   }
   const run = () => fireEvent.click(screen.getByRole('button', { name: 'Confirm who I am' }))
   const row = (subject: string) => screen.getByTestId(`identity-${subject}`)
+
+  // B61.160 — the email and phone Sign up proved, and the name given there, start the check's fields.
+  it('starts with the email and phone number Sign up proved and the name given at Sign up', async () => {
+    sessionStorage.setItem('talyvor.signup-name', 'Maya Lind')
+    const sent = mockFetch({ authenticated: true, finding: { email: 'maya@northwind.example', phone: '+447700900123' } })
+    at('/signup/confirm')
+    await screen.findByLabelText('Legal name')
+    await waitFor(() => expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('maya@northwind.example'))
+    expect((screen.getByLabelText('Phone number') as HTMLInputElement).value).toBe('+447700900123')
+    expect((screen.getByLabelText('Legal name') as HTMLInputElement).value).toBe('Maya Lind')
+    type('Date of birth', '1990-04-01')
+    type('Address line 1', '12 Marlborough Road')
+    type('Town or city', 'Twickenham')
+    type('Postcode', 'TW1 3AA')
+    fireEvent.change(screen.getByLabelText('Country you live in'), { target: { value: 'GB' } })
+    run()
+    expect(await screen.findByText('You’re confirmed. Your account is open.')).toBeInTheDocument()
+    expect(sent[0]).toEqual({ url: '/api/verification/contact', body: { email: 'maya@northwind.example', phone: '+447700900123' } })
+    expect((sent[1].body as { name: string }).name).toBe('Maya Lind')
+    sessionStorage.clear()
+  })
 
   it('a Personal sign-up ends on the identity step and opens Home only once the checks pass, uploading nothing', async () => {
     const sent = mockFetch({ authenticated: true })

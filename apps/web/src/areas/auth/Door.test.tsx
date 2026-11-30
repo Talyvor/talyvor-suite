@@ -57,6 +57,7 @@ async function throughPhone() {
 beforeEach(() => {
   queryClient.clear()
   localStorage.clear()
+  sessionStorage.clear()
 })
 afterEach(() => {
   cleanup()
@@ -175,7 +176,7 @@ describe('the passcode', () => {
       '/auth/phone/finish': fresh,
       '/auth/phone/join': () => ({ body: { signed_in: true, signup_unfinished: true, account_id: '' } }),
     })
-    at('/signup')
+    at('/signin')
     await throughPhone()
     paste('The code', '482913')
     await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
@@ -199,7 +200,7 @@ describe('the passcode', () => {
       '/auth/phone/finish': fresh,
       '/auth/phone/join': () => ({ status: 400, body: { error: 'Choose six digits that are not all the same or in a row.', reason: 'weak_passcode' } }),
     })
-    at('/signup')
+    at('/signin')
     await throughPhone()
     paste('The code', '482913')
     await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
@@ -220,7 +221,7 @@ describe('the passcode', () => {
           ? { status: 503, body: { error: "We can't set passcodes just now. Try again in a few minutes.", reason: 'passcode_unavailable' } }
           : { body: { signed_in: true, signup_unfinished: true, account_id: '' } },
     })
-    at('/signup')
+    at('/signin')
     await throughPhone()
     paste('The code', '482913')
     await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
@@ -399,7 +400,7 @@ describe('sign-up’s key step, for a person who joined by phone', () => {
       }
       return new Response('null', { status: 404 })
     })
-    at('/signup')
+    at('/signin')
     await throughPhone()
     paste('The code', '482913')
     await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
@@ -464,5 +465,115 @@ describe('the door, drawn as Pocket Live’s su steps', () => {
     await screen.findByRole('heading', { level: 1, name: 'Type it again' })
     fireEvent.click(within(screen.getByTestId('door-top')).getByRole('button', { name: 'Back' }))
     await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
+  })
+})
+
+// B61.160 — "Sign up" and "Log in" at the door (Nick, 29 Nov): Log in is today's flow; Sign up asks the real name and
+// the email, then the phone and a passcode, then proves the email with its own code, and there is no password anywhere.
+describe('B61.160 — Sign up and Log in at the door', () => {
+  const noPassword = () => expect(screen.queryByLabelText(/password/i)).toBeNull()
+
+  it('the door shows both choices', async () => {
+    mockDoor()
+    at('/signup')
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Talyvor' })
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Your phone number')).toBeNull()
+    noPassword()
+  })
+
+  it('Log in reaches today’s flow unchanged: the number, its code and the passcode sign in, and Back is the door', async () => {
+    const sent = mockDoor({ '/auth/phone/start': START, '/auth/phone/finish': known, '/auth/phone/signin': SIGNED })
+    at('/signup')
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+    await throughPhone()
+    paste('The code', '482913')
+    await screen.findByRole('heading', { level: 1, name: 'Enter your passcode' })
+    typeDigits('Passcode', '271828')
+    await waitFor(() => expect(sent.map((s) => s.url)).toEqual(['/auth/phone/start', '/auth/phone/finish', '/auth/phone/signin']))
+    expect(sent[2].body).toEqual({ check: 'chk_1', passcode: '271828' })
+    cleanup()
+    mockDoor()
+    at('/signup')
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your phone number?' })
+    fireEvent.click(within(screen.getByTestId('door-top')).getByRole('button', { name: 'Back' }))
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Talyvor' })
+  })
+
+  it('Sign up collects the name and an email proved by its code before sign-up’s steps, with no password field', async () => {
+    const sent = mockDoor({
+      '/auth/phone/start': START,
+      '/auth/phone/finish': fresh,
+      '/auth/phone/join': () => ({ body: { signed_in: true, signup_unfinished: true, account_id: '' } }),
+      '/auth/signup/email/code': (b) => ({ body: { sent: false, email: b.email, sandbox: true, sandbox_code: '730215' } }),
+      '/auth/signup/email/check': (b) => ({ body: { email: b.email } }),
+    })
+    at('/signup')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign up' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your name?' })
+    noPassword()
+    expect(screen.getByText('Type your full name.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your full name'), { target: { value: 'Maya Lind' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your email?' })
+    noPassword()
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: 'maya@northwind.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    // Then the phone, as today, with no passkey sign-in offered.
+    await throughPhone()
+    paste('The code', '482913')
+    await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
+    typeDigits('Passcode', '135790')
+    await screen.findByRole('heading', { level: 1, name: 'Type it again' })
+    typeDigits('Passcode', '135790')
+    // The sign-up session is open: the email's code, in Sandbox on the screen.
+    await screen.findByRole('heading', { level: 1, name: 'Check your email' })
+    expect(screen.getByText('We sent a code to maya@northwind.example.')).toBeInTheDocument()
+    expect(screen.getByText('In Sandbox no email is sent. Your code is 730 215.')).toBeInTheDocument()
+    noPassword()
+    expect(window.location.pathname).toBe('/signup')
+    paste('The email code', '730215')
+    await waitFor(() =>
+      expect(sent.map((s) => s.url)).toEqual(['/auth/phone/start', '/auth/phone/finish', '/auth/phone/join', '/auth/signup/email/code', '/auth/signup/email/check']),
+    )
+    expect(sent[3].body).toEqual({ email: 'maya@northwind.example' })
+    expect(sent[4].body).toEqual({ email: 'maya@northwind.example', code: '730215' })
+    // Sign-up's steps start with the name given here.
+    expect(sessionStorage.getItem('talyvor.signup-name')).toBe('Maya Lind')
+  })
+
+  it('a wrong email code says so and stays, and a new email gets its own code', async () => {
+    const sent = mockDoor({
+      '/auth/phone/start': START,
+      '/auth/phone/finish': fresh,
+      '/auth/phone/join': () => ({ body: { signed_in: true, signup_unfinished: true, account_id: '' } }),
+      '/auth/signup/email/code': (b) => ({ body: { sent: true, email: b.email, sandbox: false } }),
+      '/auth/signup/email/check': () => ({ status: 400, body: { error: 'That code isn’t right, or it has run out. Ask for a new one.', reason: 'wrong_code' } }),
+    })
+    at('/signup')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign up' }))
+    fireEvent.change(await screen.findByLabelText('Your full name'), { target: { value: 'Maya Lind' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.change(await screen.findByLabelText('Your email'), { target: { value: 'maya@northwind.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await throughPhone()
+    paste('The code', '482913')
+    await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
+    typeDigits('Passcode', '135790')
+    await screen.findByRole('heading', { level: 1, name: 'Type it again' })
+    typeDigits('Passcode', '135790')
+    await screen.findByRole('heading', { level: 1, name: 'Check your email' })
+    expect(screen.queryByText(/In Sandbox no email is sent/)).toBeNull()
+    paste('The email code', '111111')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That code isn’t right, or it has run out. Ask for a new one.')
+    expect(window.location.pathname).toBe('/signup')
+    fireEvent.click(within(screen.getByTestId('door-top')).getByRole('button', { name: 'Back' }))
+    fireEvent.change(await screen.findByLabelText('Your email'), { target: { value: 'maya.lind@northwind.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('We sent a code to maya.lind@northwind.example.')
+    expect(sent.filter((s) => s.url === '/auth/signup/email/code').map((s) => s.body.email)).toEqual(['maya@northwind.example', 'maya.lind@northwind.example'])
+    expect(sent.filter((s) => s.url === '/auth/phone/join')).toHaveLength(1)
   })
 })
