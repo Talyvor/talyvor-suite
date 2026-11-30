@@ -34,6 +34,9 @@ interface Person {
   phone: string
   passcode: string
   ways: Record<'ticket' | 'lock', Count>
+  /** B61.160 — how the person is found (talyvor-lens B61.32 people_found): the email the BFF confirmed, a Talyvor name
+   *  and the three switches. */
+  found?: { name: string; email: string; by_name: boolean; by_phone: boolean; by_email: boolean }
 }
 
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
@@ -71,7 +74,8 @@ export class StubDoor {
 
   /** Answers one of the door's routes; false for any other path. */
   async route(req: IncomingMessage, res: ServerResponse, p: string, read: (req: IncomingMessage) => Promise<string>): Promise<boolean> {
-    if (!p.startsWith('/v1/auth/phone/') && !p.startsWith('/v1/auth/passkey/') && !p.startsWith('/v1/auth/passcode/')) return false
+    if (!p.startsWith('/v1/auth/phone/') && !p.startsWith('/v1/auth/passkey/') && !p.startsWith('/v1/auth/passcode/') &&
+      p !== '/v1/people/finding' && p !== '/v1/people/finding/change') return false
     if (req.method !== 'POST') return false
     if (this.secret === '' || req.headers['x-gateway-auth'] !== this.secret) {
       this.json(res, 401, { error: 'provisioning credentials required' })
@@ -90,6 +94,35 @@ export class StubDoor {
     }
 
     switch (p) {
+      // talyvor-lens B61.32 (cmd/lens people_handler.go): how the person is found, and a change to it. B61.160's sign-up
+      // gives the email here once its code is right; Lens refuses one another person gave.
+      case '/v1/people/finding':
+      case '/v1/people/finding/change': {
+        const person = this.people.get(s('person_id'))
+        if (person === undefined) return refuse(404, 'no_person', 'No such person.')
+        const f = (person.found ??= { name: '', email: '', by_name: false, by_phone: false, by_email: false })
+        if (p.endsWith('/change')) {
+          const next = { ...f }
+          if (typeof body.email === 'string') next.email = s('email').toLowerCase()
+          if (typeof body.name === 'string') next.name = s('name')
+          for (const k of ['by_name', 'by_phone', 'by_email'] as const) if (typeof body[k] === 'boolean') next[k] = body[k] as boolean
+          if (next.email !== '' && !/^[^\s@]+@[^\s@]+$/.test(next.email)) {
+            this.json(res, 400, { error: `economy: invalid email: "${next.email}" is not one email address` })
+            return true
+          }
+          if (next.email !== '' && [...this.people.values()].some((o) => o.id !== person.id && o.found?.email === next.email)) {
+            this.json(res, 400, { error: 'economy: invalid email: another person on Talyvor gave this email' })
+            return true
+          }
+          if ((next.by_name && next.name === '') || (next.by_email && next.email === '')) {
+            this.json(res, 400, { error: 'economy: invalid finding: give what it is found by first' })
+            return true
+          }
+          person.found = next
+        }
+        const g = person.found
+        return ok({ name: g.name, email: g.email, phone: person.phone, by_name: g.by_name, by_phone: g.by_phone, by_email: g.by_email, receive_account_id: '' })
+      }
       case '/v1/auth/phone/start': {
         const phone = s('phone')
         if (!/^\+\d{8,15}$/.test(phone)) return refuse(400, 'phone', 'That is not a phone number in a country.')

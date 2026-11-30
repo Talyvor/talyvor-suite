@@ -8,6 +8,7 @@ import { useAuthMeReader } from '../../lib/authMe'
 import { WorkspaceStatus } from '../../labels/workspace'
 import { IDENTITY_ERRORS, IDENTITY_WORDS } from '../auth/signupWords'
 import { countryRefusal, useServedCountries } from '../auth/servedCountries'
+import { signupName } from '../auth/doorApi'
 import { CompanyDetailsSection } from './CompanyDetails'
 import { useAccountOpen } from './accountOpen'
 import { MoneySteps } from './MoneySteps'
@@ -213,9 +214,13 @@ export function IdentityChecks({
   const [countrySaid, setCountrySaid] = useState<string | null>(null)
   const countries = useServedCountries()
   const [tried, setTried] = useState(false)
-  // The email starts as the one signed in with, until the person types their own (null: not typed yet).
+  // The email starts as the one signed in with, until the person types their own (null: not typed yet). B61.160: the
+  // email and phone number Sign up proved, and the name given there, start their fields the same way.
   const [typedEmail, setTypedEmail] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Omit<Draft, 'email'>>({ phone: '', name: '', dob: '', line1: '', line2: '', town: '', postcode: '', country: '' })
+  const [typed, setTyped] = useState<Partial<Record<'phone' | 'name', string>>>({})
+  const [draft, setDraft] = useState<Omit<Draft, 'email' | 'phone' | 'name'>>({ dob: '', line1: '', line2: '', town: '', postcode: '', country: '' })
+  const finding = useFinding()
+  const [givenName] = useState(signupName)
   const v = useVerification(returnTo)
   const open = useAccountOpen(returnTo)
   const noEmail = useNoEmail()
@@ -240,11 +245,17 @@ export function IdentityChecks({
   const level = rank(v.data.level)
   const need = neededLevel(type)
   const steps = STEPS.filter((s) => s.level <= need)
-  const d: Draft = { ...draft, email: typedEmail ?? me.data?.user?.email ?? '' }
+  const d: Draft = {
+    ...draft,
+    email: typedEmail ?? (finding.data?.email || me.data?.user?.email || ''),
+    phone: typed.phone ?? finding.data?.phone ?? '',
+    name: typed.name ?? givenName,
+  }
   const errors: Errors = { ...(tried ? missing(d, level) : {}), ...(countrySaid ? { country: countrySaid } : {}) }
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     if (k === 'country') setCountrySaid(null)
     if (k === 'email') setTypedEmail(e.target.value)
+    else if (k === 'phone' || k === 'name') setTyped({ ...typed, [k]: e.target.value })
     else setDraft({ ...draft, [k]: e.target.value })
   }
   const wayIn = done && level < need && running === null ? wayInLine(v.data) : null

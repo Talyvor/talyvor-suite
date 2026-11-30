@@ -81,6 +81,8 @@ type roleCode struct {
 	hash    [32]byte
 	expires time.Time
 	tries   int
+	// shown: a sign-up code answered for the screen in Sandbox (signup_email.go), which proves no address.
+	shown bool
 }
 
 // roleProofs keeps the codes waiting, by sub, the times codes were sent, by "sub:" and "email:" (kept apart from the
@@ -125,6 +127,7 @@ func (p *roleProofs) forget(sub string) {
 	defer p.mu.Unlock()
 	delete(p.proved, sub)
 	delete(p.codes, sub)
+	delete(p.codes, signupCodeKey(sub))
 }
 
 // roleEmailChars are the characters a role's address may hold. A code is mailed to it, so the address is rebuilt from

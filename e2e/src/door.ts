@@ -74,6 +74,11 @@ export function wrongPasscode(phone: string, right: string): string {
 
 /** apps/web Door.tsx DOOR_WORDS: what the screens say. */
 const WORDS = {
+  doorTitle: 'Welcome to Talyvor',
+  signUp: 'Sign up',
+  nameLabel: 'Your full name',
+  emailLabel: 'Your email',
+  emailCodeTitle: 'Check your email',
   passkey: 'Sign in with a passkey',
   codeTitle: 'Enter the code',
   passcodeTitle: 'Enter your passcode',
@@ -96,6 +101,8 @@ const SECURITY = {
 }
 /** Door.tsx DOOR_WORDS.sandboxCode. */
 const SANDBOX_CODE = /In Sandbox no text is sent\. Your code is (\d{3}) (\d{3})\./
+/** Door.tsx DOOR_WORDS.sandboxEmailCode (B61.160). */
+const SANDBOX_EMAIL_CODE = /In Sandbox no email is sent\. Your code is (\d{3}) (\d{3})\./
 /** Lens's refusal of a wrong passcode (cmd/lens phone_signin_routes.go). */
 const WRONG_PASSCODE = 'That passcode is not right.'
 /** phonesignin.PasscodeWait. */
@@ -276,26 +283,43 @@ async function phoneSignIn(ctx: ScenarioCtx, origin: string, p: DoorPerson): Pro
   return signed.body.token
 }
 
+/** B61.160 — the email door-join signs up with: one a run, so Lens never finds it given by another night's person. */
+const doorEmail = (salt: number) => `door-tester+${salt}@talyvor.invalid`
+
+/** B61.160 — /signup's door, "Sign up", then the real name and the email, up to the phone number. */
+async function signUpAs(page: Page, origin: string, name: string, email: string): Promise<void> {
+  await page.goto(`${origin}/signup`, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('heading', { name: WORDS.doorTitle }).waitFor({ timeout: STEP_MS })
+  await page.getByRole('button', { name: WORDS.signUp }).click()
+  await page.getByLabel(WORDS.nameLabel).fill(name, { timeout: STEP_MS })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByLabel(WORDS.emailLabel).fill(email, { timeout: STEP_MS })
+  await page.getByRole('button', { name: 'Continue' }).click()
+}
+
 function doorJoin(run: DoorRun): Scenario {
   return {
     id: 'door-join',
     owner: 'talyvor-suite',
     feature: 'Session and sign-in',
-    items: ['B61.25', 'B61.26', 'B61.28'],
-    title: 'a new test number joins at the door: the code read from the screen under the Sandbox label, a passcode chosen twice, ' +
-      "sign-up's two steps, and the session is on the account it opened; nothing signs in through Google",
+    items: ['B61.25', 'B61.26', 'B61.28', 'B61.160'],
+    title: 'a new test number signs up at the door: "Sign up", the real name and the email, the code read from the screen under ' +
+      'the Sandbox label, a passcode chosen twice, the email proved by its own code from the screen, sign-up\'s two steps ' +
+      'starting with the name, and the session is on the account it opened; no password anywhere, nothing through Google',
     run: async (ctx) => {
       const door = await openDoor(ctx)
       try {
         const page = door.page
+        const name = `Door tester ${RUN_SALT}`
+        const email = doorEmail(RUN_SALT)
         let phone = ''
         for (const candidate of doorPhones(RUN_SALT)) {
+          await signUpAs(page, door.origin, name, email)
           if (!(await codeFromScreen(ctx, page, candidate)).hasPerson) {
             phone = candidate
             break
           }
           ctx.evidence.push({ note: `${candidate} joined on a night before; the next test number is tried` })
-          await page.goto(`${door.origin}/signin`, { waitUntil: 'domcontentloaded' })
         }
         if (phone === '') {
           run.noPerson = 'both test numbers it tried had joined before'
@@ -311,12 +335,31 @@ function doorJoin(run: DoorRun): Scenario {
           run.noPerson = `the join answered ${joined.status()}`
           return fail(`joining ${phone} with a new passcode was answered ${joined.status()} ${JSON.stringify(joinBody)}, not a sign-up session`)
         }
+        // B61.160 — the email's own code, in Sandbox on the screen, proves it before sign-up's steps.
+        await page.getByRole('heading', { name: WORDS.emailCodeTitle }).waitFor({ timeout: STEP_MS })
+        const emailLine = page.getByText(SANDBOX_EMAIL_CODE)
+        if (!(await emailLine.isVisible().catch(() => false))) {
+          run.noPerson = 'this server mails real codes'
+          throw new CannotTest('this server mails real codes, so there is no Sandbox email code on the screen for the testers to read')
+        }
+        const em = SANDBOX_EMAIL_CODE.exec(await emailLine.innerText())
+        if (em === null) throw new Error(`the Sandbox email code line reads "${await emailLine.innerText()}"`)
+        const wrong: string[] = []
+        if (await page.locator('input[type="password"]:not([aria-label^="Passcode"])').count() > 0) wrong.push('sign-up shows a password field')
+        const [proved] = await Promise.all([posted(page, '/auth/signup/email/check'), typeDigits(page, 'The email code', em[1] + em[2])])
+        const provedBody = await bodyOf(proved)
+        ctx.evidence.push({ note: `POST /auth/signup/email/check: ${proved.status()} ${JSON.stringify(provedBody)}` })
+        if (proved.status() !== 200 || provedBody.email !== email) {
+          run.noPerson = `the email check answered ${proved.status()}`
+          return fail(`the email code the screen showed for ${email} was answered ${proved.status()} ${JSON.stringify(provedBody)}`)
+        }
         await page.waitForURL((u) => u.pathname === '/signup', { timeout: STEP_MS })
 
-        // Sign-up's two steps, on the screen: who it is for, then the kind of money.
-        const name = `Door tester ${RUN_SALT}`
+        // Sign-up's two steps, on the screen: who it is for, then the kind of money. The name is the one given at Sign up.
         const pick = (name: string, value: string) => page.locator('label', { has: page.locator(`input[name="${name}"][value="${value}"]`) }).click({ timeout: STEP_MS })
         await pick('account_type', 'personal')
+        const given = await page.getByLabel('Your name').inputValue({ timeout: STEP_MS })
+        if (given !== name) wrong.push(`sign-up's "Your name" starts as "${given}", not the name given at Sign up ("${name}")`)
         await page.getByLabel('Your name').fill(name)
         await page.getByLabel('Country').selectOption('GB')
         await page.getByRole('button', { name: 'Continue' }).click()
@@ -332,11 +375,10 @@ function doorJoin(run: DoorRun): Scenario {
         const me = await whoAmI(page)
         ctx.evidence.push({ note: `after sign-up, /auth/me: ${JSON.stringify(me)}` })
         run.person = { phone, passcode, accountID }
-        const wrong: string[] = []
         if (!me.authenticated || me.workspace_id !== accountID) wrong.push(`after sign-up the session is on ${me.workspace_id ?? 'nothing'}, not the account it opened (${accountID})`)
         if (me.signup_unfinished === true) wrong.push('after sign-up the session still says sign-up is unfinished')
         if (await page.getByRole('link', { name: 'Continue with Google' }).count() > 0) wrong.push('sign-up still offers Continue with Google')
-        return verdictOf(wrong, `${phone} joined: the Sandbox code from the screen, a passcode chosen twice, and sign-up opened ${accountID}, the session's account`)
+        return verdictOf(wrong, `${phone} signed up as ${name} with ${email}, proved by its code from the screen: the Sandbox code, a passcode chosen twice, and sign-up opened ${accountID}, the session's account`)
       } catch (e) {
         run.noPerson ??= e instanceof Error ? e.message.split('\n')[0] : String(e)
         throw e

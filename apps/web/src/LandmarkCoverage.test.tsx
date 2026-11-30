@@ -164,6 +164,9 @@ const NOT_A_PUBLIC_PAGE = ['/*', '*', '/earnings']
 
 /** Text floors: below this a page did not render, and "0 outside" would be vacuous. */
 const FLOOR = 100
+/** B61.160 — the refused card opens on the door's two choices, a short screen (87 characters as drawn): a floor under
+ *  it that an empty page still cannot reach. */
+const DOOR_FLOOR = 60
 
 function mockBff(authenticated: boolean) {
   // ⚠ THIS 404'd EVERYTHING, so this sweep counted landmarks on each screen's EMPTY state
@@ -282,14 +285,14 @@ describe('the refused-session card is a STATE, not an address, and no sweep saw 
       render(<App />)
       // The gate's own words, from the shared SignInCard — proof this is the refused card and not
       // the page, so "0 outside" cannot come from a screen that never appeared.
-      await screen.findByText('What’s your phone number?')
+      await screen.findByText('Welcome to Talyvor')
 
       const { total, outside, samples } = outsideLandmark(document.body)
       expect(
         total,
         `the refused card at ${address} rendered ${total} characters — too few to be the card, so ` +
           'the coverage reading below would be a fact about an empty page',
-      ).toBeGreaterThan(FLOOR)
+      ).toBeGreaterThan(DOOR_FLOOR)
       expect(
         outside === 0 ? [] : samples,
         `the card that replaces ${address} for every person without a session has ${outside} of ` +

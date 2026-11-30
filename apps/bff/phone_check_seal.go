@@ -62,12 +62,13 @@ type sealedCheck struct {
 	Phone     string `json:"ph"`
 	Ticket    string `json:"tk"`
 	HasPerson bool   `json:"hp,omitempty"`
+	Sandbox   bool   `json:"sb,omitempty"`
 }
 
 // seal returns a new check id carrying c.
 func (z *checkSealer) seal(c phoneCheck) (string, error) {
 	p := sealedCheck{Issued: time.Now().UnixNano(), Expires: c.expires.UnixNano(), Phone: c.phone, Ticket: c.ticket,
-		HasPerson: c.hasPerson}
+		HasPerson: c.hasPerson, Sandbox: c.sandbox}
 	plain, err := json.Marshal(p)
 	if err != nil {
 		return "", err
@@ -104,7 +105,7 @@ func (z *checkSealer) open(id string) (phoneCheck, bool) {
 	if ended {
 		return phoneCheck{}, false
 	}
-	return phoneCheck{phone: p.Phone, ticket: p.Ticket, hasPerson: p.HasPerson, expires: expires}, true
+	return phoneCheck{phone: p.Phone, ticket: p.Ticket, hasPerson: p.HasPerson, sandbox: p.Sandbox, expires: expires}, true
 }
 
 // end remembers that id was spent in this process, so its seal cannot bring it back.

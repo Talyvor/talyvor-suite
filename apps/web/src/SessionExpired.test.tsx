@@ -206,7 +206,7 @@ describe('when the BFF session itself is gone, the gate handles it alone', () =>
       return new Response(JSON.stringify({ error: 'authentication required' }), { status: 401 })
     })
     at('/')
-    await screen.findByRole('heading', { name: 'What’s your phone number?' })
+    await screen.findByRole('heading', { name: 'Welcome to Talyvor' })
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })

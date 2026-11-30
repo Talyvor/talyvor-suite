@@ -33,6 +33,9 @@ import { Door } from './Door'
 // B61.26 — THE DOOR IS THE PHONE NUMBER (Door.tsx), on /signin, on /signup and in AuthGate's card: a code, then the
 // passcode for a known number or a new passcode and sign-up's steps for a new one. It is the only way in (B61.29).
 //
+// B61.160 — the door opens on two choices, "Sign up" and "Log in", on /signup and in AuthGate's card. /signin is Log in
+// itself (the website's Log in), with Back to the two choices.
+//
 // B57.49 — BOTH PAGES ARE POCKET'S AUTH CARD (reference w-signup, w-signin): a white card on the cloud page with the
 // logo's streams flowing into it from the left. The streams are the kit's own brand art, decorative.
 
@@ -204,17 +207,17 @@ export function SignIn({ returnTo }: { returnTo?: string } = {}) {
   if (authenticated) return <Navigate to={returnTo ?? '/'} replace />
   return (
     <EntryFrame>
-      <SignInCard returnTo={returnTo} />
+      <SignInCard returnTo={returnTo} start="login" />
     </EntryFrame>
   )
 }
 
 /** The card's words on their own, so AuthGate can render the identical door in its own AuthCard. B61.26 — the door is
  *  the phone number (Door.tsx), the only way in (B61.29). */
-export function SignInCard({ returnTo, foot }: { returnTo?: string; foot?: React.ReactNode }) {
+export function SignInCard({ returnTo, foot, start }: { returnTo?: string; foot?: React.ReactNode; start?: 'door' | 'login' }) {
   return (
     <>
-      <Door returnTo={returnTo} foot={foot} />
+      <Door returnTo={returnTo} foot={foot} start={start} />
       <PrivacyTerms />
     </>
   )
