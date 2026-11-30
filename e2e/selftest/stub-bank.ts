@@ -205,6 +205,11 @@
 // passed: paused, its whole balance back to the workspace as one withdraw, each of its currency accounts back to the company's
 // as one agent_funding_back, and ended_at set. Its defect:
 //   end-date-ignored — the date is kept and nothing happens at it: the agent runs on with what it holds
+//
+// B17.593 adds an approval's life (Lens B50.18): an approved one lasts 24 hours from the tap (expires_at), and a retry after that
+// finds it expired, unused, and files a fresh one, nothing paid. The synthetic key brings a test workspace's approved, unused
+// approval's end to now (POST /v1/synthetic/workspaces/{ws}/agents/approvals/{id}/expire, talyvor-lens B62.13). Its defect:
+//   approval-never-expires — the end is kept and never reached: the approval pays the retry whenever it comes
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -364,6 +369,8 @@ function statementView(st: PeriodStatement, url: URL): PeriodStatement | string 
 interface Posting { posting_id: number; entry_id: string; at: string; ws: string; account: string; kind: string; amount_ulxc: number; counterparty: string; ref?: string; model?: string }
 interface Approval extends TwoApprovals {
   id: string; ws: string; agent_id: string; amount_ulxc: number; model: string; status: string; created_at: string; decided_at?: string; fingerprint: string
+  /** B17.593 — when an approved one stops being usable: 24 hours from the tap (Lens B50.18) */
+  expires_at?: string
   /** Who a payment goes to, and its memo (Lens economy.AgentApproval since B23.5); none for a request to a model. */
   payee?: { kind: string; id: string; name: string }; memo?: string
 }
@@ -1015,6 +1022,14 @@ export class Bank {
     // B28.315 — over the workspace's second-approver line a payment waits for two approvers, whatever the agent's rules ask.
     const overLine = req.payment === true && this.second.over(agent.ws, amount)
     if ((r.approval_above_ulxc > 0 && amount > r.approval_above_ulxc) || overLine) {
+      // B17.593 — Lens B50.18: one past its life is expired, unused, and the request asks again.
+      let lapsed = false
+      for (const x of this.approvals) {
+        if (x.agent_id !== agent.id || x.fingerprint !== req.fingerprint || x.status !== 'approved' || x.expires_at === undefined) continue
+        if (Date.parse(x.expires_at) > Date.now() || this.broken('approval-never-expires')) continue
+        x.status = 'expired'
+        lapsed = true
+      }
       const ok = this.approvals.find((a) => a.agent_id === agent.id && a.fingerprint === req.fingerprint && a.status === 'approved')
       if (ok !== undefined) {
         // B17.558 — Lens B62.1: not the payment the owner was shown, so nothing is sent and the approval stays approved; B62.9 keeps why.
@@ -1043,6 +1058,10 @@ export class Bank {
         ...(overLine ? { over_second_approver_line: true } : {}) }
       this.approvals.unshift(a)
       if (req.sent !== undefined) this.shownPayee.set(a.id, req.sent)
+      if (lapsed) {
+        return { status: 403, error: `the approval expired, ask again: this request would cost up to ${lxc(amount)} LXC, and approval ${a.id}, a fresh one, must be approved by the workspace's owner before it is retried`,
+          approval_id: a.id }
+      }
       return { status: 403, error: `economy: this request would cost up to ${lxc(amount)} LXC, above the agent's approval amount — approval ${a.id} must be approved by the workspace's owner before it is retried`,
         approval_id: a.id }
     }
@@ -2158,6 +2177,15 @@ export class Bank {
       a.fingerprint = parts.join('\0')
       return json(res, 200, { approval_id: a.id, payee_id: to.id }), true
     }
+    // B17.593 — talyvor-lens B62.13: a test workspace's approved, unused approval brought to the end of its life now.
+    m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/agents\/approvals\/([^/]+)\/expire$/.exec(path)
+    if (m !== null && req.method === 'POST') {
+      const a = this.approvals.find((x) => x.id === m?.[2] && x.ws === m[1])
+      if (a === undefined) return json(res, 404, { error: 'no approval of this test workspace has that id' }), true
+      if (a.status !== 'approved') return json(res, 409, { error: `the approval is ${a.status}, not approved and unused` }), true
+      a.expires_at = now
+      return json(res, 200, { approval_id: a.id, expires_at: a.expires_at }), true
+    }
     m = /^\/v1\/synthetic\/workspaces\/([^/]+)\/loans\/([^/]+)\/due$/.exec(path)
     if (m !== null) {
       const l = this.loans.find((x) => x.id === m?.[2] && (x.lender_workspace_id === m[1] || x.borrower_workspace_id === m[1]) && (x.status === 'active' || x.status === 'late'))
@@ -3063,6 +3091,8 @@ export class Bank {
       if (!(m[2] === 'approve' && this.broken('approval-signed-unkept'))) {
         a.status = m[2] === 'approve' ? 'approved' : 'denied'
         a.decided_at = now
+        // B17.593 — an approved one lasts 24 hours from the tap (Lens B50.18).
+        if (m[2] === 'approve') a.expires_at = new Date(Date.parse(now) + 24 * 3_600_000).toISOString()
       }
       // B45.28 — the owner's signed approval is kept as an AP2 v0.2 closed Payment Mandate.
       if (m[2] === 'approve' && assertion !== undefined) {
