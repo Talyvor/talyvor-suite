@@ -159,6 +159,16 @@ describe('An agent’s page (B57.20)', () => {
     expect(rules).toHaveTextContent('Merchants and categoriesSoftware, hosting, freight. Never gambling')
   })
 
+  // B57.246 — and its country and currency rules, in the same words as the Rules page's row.
+  it('says its countries and currencies on its rules card', async () => {
+    await open(summary(), { payee_countries: { GB: 'allow', '*': 'ask', EU: 'allow' }, payee_currencies: { USD: 'block' } })
+    const rules = screen.getByTestId('agent-page-rules')
+    await within(rules).findByText('Countries and currencies')
+    expect(rules).toHaveTextContent(
+      'Countries and currenciesAllows payees in United Kingdom and in the EU. Asks you about payees in any other country. Blocks payees paid in dollars',
+    )
+  })
+
   // B57.111 — its spend by day, model and destination is the page's own card, and today's view under it no longer repeats it.
   it('draws its spend by day, model and destination once, on the page', async () => {
     await open(summary())

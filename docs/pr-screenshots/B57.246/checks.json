@@ -1,0 +1,4 @@
+[
+  { "route": "/agents/agt_sales/rules", "screen": "w-rules-sales" },
+  { "route": "/agents/agt_sales", "screen": "w-agent-sales" }
+]

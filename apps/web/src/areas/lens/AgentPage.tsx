@@ -28,6 +28,7 @@ import { useMoney } from './money'
 import { useDecisionRecord } from './decisionRecord'
 import { formatDecided } from './format'
 import { merchantCategoriesText } from './merchantCategories'
+import { placesText } from './payeePlaces'
 
 // AgentPage.tsx — B57.20: an agent's page, as Pocket's w-agent-research, w-agent-sales and w-agent-ops draw it. Every
 // figure comes from GET /api/agents/{id}/summary, which Lens (B57.12) reads in one transaction, so the balance less what
@@ -114,6 +115,9 @@ export function rulesInWords(
     const only = shops.length > 0 ? merchantCategoriesText(shops) : 'Any merchant'
     out.push({ title: 'Merchants and categories', line: neverShops.length > 0 ? `${only}. Never ${merchantCategoriesText(neverShops).toLowerCase()}` : only })
   }
+  // B57.246 — its country and currency rules (Lens B41.110), as the Rules page's row says them.
+  const places = placesText(r.payee_countries, r.payee_currencies)
+  if (places) out.push({ title: 'Countries and currencies', line: places })
   const allowed = r.allowed_payees ?? []
   if (allowed.length > 0) out.push({ title: `Pays only ${andList(allowed.map(payeeName))}`, line: 'Any other payee is refused, card shops included' })
   const blocked = r.blocked_payees ?? []

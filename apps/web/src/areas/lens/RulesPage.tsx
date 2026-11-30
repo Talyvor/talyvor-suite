@@ -13,7 +13,7 @@ import { RULE_TEMPLATES, type RuleTemplate } from './ruleTemplates'
 import { usePanelName } from '../../lib/pagePanel'
 import { FX_KEY, fetchFX, pegQuery, useLensWords, useMoney, useMoneyFigures, type FXRates } from './money'
 import { MERCHANT_CATEGORIES, merchantCategoriesText, merchantCategoryName } from './merchantCategories'
-import { COUNTRIES } from '../auth/signupWords'
+import { PLACE_ACTIONS, type PlaceAction, PLACES, placeName, placesText, placeWords } from './payeePlaces'
 import { CURRENCY_WORDS, type MinorLimit, agentCurrency, convertDown, heldIn, parseRuleAmount, ruleAmountText } from './rulesCurrency'
 import {
   type Agent,
@@ -65,29 +65,6 @@ const MORE_LIMITS = [
 ] as const
 type LimitField = MinorLimit
 type Switched = LimitField | 'hours' | 'quiet' | 'payees' | 'allow' | 'models' | 'listings' | 'rate' | 'merchants' | 'places'
-
-/** B41.10 — what a country or currency rule does with a payment to a payee it names (Lens B41.110). */
-type PlaceAction = 'allow' | 'ask' | 'block'
-const PLACE_ACTIONS: [PlaceAction, string][] = [
-  ['allow', 'Allow'],
-  ['ask', 'Ask you'],
-  ['block', 'Block'],
-]
-/** Each country and currency a rule may name, "country:GB" or "currency:USD", with its words after "Payees …". */
-const PLACES: [string, string][] = [
-  ['country:*', 'in any other country'],
-  ['country:EU', 'in the EU'],
-  ...COUNTRIES.map(([code, name]) => [`country:${code}`, `in ${name}`] as [string, string]),
-  ...['GBP', 'EUR', 'USD', 'USDC'].map((c) => [`currency:${c}`, `paid in ${CURRENCY_WORDS[c]}`] as [string, string]),
-  ['currency:*', 'paid in any other currency'],
-]
-/** "in United Kingdom" for "country:GB"; a code Lens holds that the list does not name reads as itself. */
-const placeWords = (place: string) => PLACES.find(([p]) => p === place)?.[1] ?? (place.startsWith('currency:') ? `paid in ${place.slice(9)}` : `in ${place.slice(8)}`)
-/** "United Kingdom", "The EU" or "Paid in dollars": a rule's line, short enough for the phone. */
-const placeName = (place: string) => {
-  const w = placeWords(place).replace(/^in /, '')
-  return w.charAt(0).toUpperCase() + w.slice(1)
-}
 
 /** Each limit's µLXC form, which a Lens older than B61.12 names alone: dollars at the peg. */
 const ULXC_OF: Record<LimitField, keyof AgentRules> = {
@@ -637,7 +614,7 @@ function RulesEditor({
           </RuleRow>
           <RuleRow
             title="Countries and currencies"
-            line="Block, or ask you about, payees by their country or the currency they’re paid in"
+            line={placesLine(d)}
             on={d.on.places}
             onSwitch={(on) => turn('places', on)}
             below
@@ -694,6 +671,12 @@ function convertedLine(was: Draft, f: LimitField, inMoney: (minor: number, curre
 function merchantsLine(d: Draft): string {
   const allowed = d.on.merchants && d.merchants.length > 0 ? merchantCategoriesText(d.merchants) : 'Any merchant'
   return d.blockedMerchants.length > 0 ? `${allowed}. Never ${merchantCategoriesText(d.blockedMerchants).toLowerCase()}` : allowed
+}
+
+/** B57.246 — what the Countries and currencies row says: what its rules do once on, as the merchants row says its categories. */
+function placesLine(d: Draft): string {
+  const { payee_countries, payee_currencies } = placeMaps(d)
+  return placesText(payee_countries, payee_currencies) || 'Block, or ask you about, payees by their country or the currency they’re paid in'
 }
 
 /** B61.64 — the merchant categories as Pocket's ticked choices (B57.198), each ticked to allow it; a code Lens holds that is not one of them is a choice too. */
