@@ -78,7 +78,7 @@ export function agentEndDate(open: (ctx: ScenarioCtx, agentID: string) => Promis
     own: true,
     agents: 2,
     feature: 'Agent wallets',
-    items: ['B28.35'],
+    items: ['B28.35', 'B28.311'],
     title: "an agent given an end date on its page is ended at it: one withdraw sweeps its balance back, its USD account goes back to the " +
       "company's once on both statements, and its next payment is refused with nothing posted",
     run: async (ctx) => {
