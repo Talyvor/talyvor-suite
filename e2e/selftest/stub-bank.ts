@@ -222,6 +222,10 @@
 // the agent once, its fund posting's ref the request's key, and a decline moves nothing. A key cannot decide one. Its defect:
 //   fund-request-unfunded — approving marks the request approved and funds nothing
 //
+// B17.604 adds Lens B50.67's signed approval of a fund request (the app's side B28.478): once the workspace holds a passkey or a
+// phone key, its challenge lists the passkeys and Approve is refused 403 unless it carries an assertion by one of them. Its defect:
+//   fund-request-unsigned — a keyed workspace's fund request is approved unsigned, and its challenge lists no passkey, as before B50.67
+//
 // B17.603 adds what an agent's own key reads of the approvals (Lens B28.476): its own agent's, and those of an agent it is the
 // approver for, in the list and its CSV; another agent's approval and its evidence are 404. Its defect:
 //   agent-key-all-approvals — an agent's key reads every approval in its workspace, as Lens did before B28.476
@@ -3120,8 +3124,12 @@ export class Bank {
     if (!signedIn) return json(res, 403, { error: 'a person signed in to the workspace decides a fund request, from its approval link: a key cannot' }), true
     const now = new Date().toISOString()
     const account = `agent:${r.agent_id}`
+    // B17.604 — Lens B50.67: once the workspace holds a key, Approve is signed over a fresh challenge listing its passkeys.
+    const keys = this.broken('fund-request-unsigned') ? [] : (this.passkeys.get(ws.id) ?? [])
+    const keyed = keys.length > 0 || (!this.broken('fund-request-unsigned') && this.devices.any(ws.id))
     if (m[2] === '/challenge') {
-      return json(res, 200, { challenge: randomBytes(32).toString('base64url'), allow_credentials: null, user_verification: 'required', fund_request: out(r) }), true
+      const allow = keys.length > 0 ? keys.map((k) => k.credential_id) : null
+      return json(res, 200, { challenge: randomBytes(32).toString('base64url'), allow_credentials: allow, user_verification: 'required', fund_request: out(r) }), true
     }
     if (m[2] === '/decline') {
       if (r.status !== 'pending') return json(res, 409, { error: `economy: the fund request was already decided: it is ${r.status}` }), true
@@ -3129,6 +3137,13 @@ export class Bank {
       return json(res, 200, out(r)), true
     }
     if (r.status === 'declined') return json(res, 409, { error: 'economy: the fund request was already decided: it was declined' }), true
+    const { assertion } = await this.body<{ assertion?: { credential_id?: string; device_id?: string; challenge?: string; signature?: string } }>(req)
+    if (assertion?.device_id !== undefined && keyed) {
+      const refused = this.devices.refused(ws.id, assertion)
+      if (refused !== undefined) return json(res, 403, { error: refused }), true
+    } else if (keyed && !keys.some((k) => k.credential_id === assertion?.credential_id)) {
+      return json(res, 403, { error: 'economy: this workspace signs its approvals: sign this fund request\'s challenge with a passkey or the phone app' }), true
+    }
     // As Lens's FundAgent under the request's key: a key already posted moves nothing again.
     const posted = this.postings.some((p) => p.account === account && p.kind === 'fund' && p.ref === r.idempotency_key)
     if (!posted && !this.broken('fund-request-unfunded')) {
