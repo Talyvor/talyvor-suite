@@ -24,10 +24,10 @@ afterEach(() => {
   stub = undefined
 })
 
-async function runAgainstStub(broken: string): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
+async function runAgainstStub(broken: string, messages: 'on' | 'off' = 'on'): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
   const port = await freePort()
   stub = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../selftest/stub-lens.ts', import.meta.url).pathname], {
-    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'messages-key', STUB_MODERATOR_KEY: 'tlv_mod_messages', STUB_BREAK: broken },
+    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'messages-key', STUB_MODERATOR_KEY: 'tlv_mod_messages', STUB_BREAK: broken, STUB_ROOM_MESSAGES: messages },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise<void>((resolve, reject) => {
@@ -47,6 +47,13 @@ describe('room-messages (B32.83)', () => {
     expect(verdict.detail).toMatch(/message 21 in a minute was 429 naming LENS_ROOM_MESSAGES_PER_MINUTE \(20, Retry-After \d+s\) and Lens holds the 20 allowed$/)
     expect(verdict.pass).toBe(true)
     expect(evidence.map((e) => e.note).join('\n')).toMatch(/the member's stream: message\.posted msg_\w+ \+\d+ms/)
+  })
+
+  it('passes on a Lens with Room messages off until encrypted groups (B17.606): every post, edit and delete 403 ROOM_MESSAGES_LATER, nothing read or streamed', async () => {
+    const { verdict, evidence } = await runAgainstStub('', 'off')
+    expect(verdict.detail).toMatch(/^Room messages are off until encrypted groups: .* were each 403 ROOM_MESSAGES_LATER "Messages in Rooms come with encrypted groups\."; the member's stream carried nothing; .*its messages 404 to a stranger$/)
+    expect(verdict.pass).toBe(true)
+    expect(evidence.map((e) => e.note).join('\n')).toMatch(/the owner's post: 403 \{"code":"ROOM_MESSAGES_LATER","error":"Messages in Rooms come with encrypted groups\."\}/)
   })
 
   it('FAILs when a public room stores a message carrying a key', async () => {

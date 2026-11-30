@@ -25,10 +25,10 @@ afterEach(() => {
   stub = undefined
 })
 
-async function runAgainstStub(broken: string): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
+async function runAgainstStub(broken: string, messages: 'on' | 'off' = 'on'): Promise<{ verdict: Verdict; evidence: Evidence[] }> {
   const port = await freePort()
   stub = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../selftest/stub-lens.ts', import.meta.url).pathname], {
-    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'prizes-key', STUB_MODERATOR_KEY: 'tlv_mod_prizes', STUB_BREAK: broken },
+    env: { ...process.env, STUB_PORT: String(port), LENS_SYNTHETIC_KEY: 'prizes-key', STUB_MODERATOR_KEY: 'tlv_mod_prizes', STUB_BREAK: broken, STUB_ROOM_MESSAGES: messages },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise<void>((resolve, reject) => {
@@ -48,6 +48,12 @@ describe('room-prizes (B32.87)', () => {
     expect(verdict.detail).toMatch(/a \$70 prize was 403 over the \$60 budget and kept nowhere; the \$50 prize awarded to contribution \w+ is use use_\w+, the one row for its listing on the owner's bill, billed 500000000 µLXC by the wallet ag_room_\w+, with the owner's perpetual commercial prize licence lic_\w+; paid, it cleared 42500000 µUSD to the author and 7500000 to Talyvor; the \$5 prize closed at its deadline, its award 409 with no row; the room got four prize messages/)
     expect(verdict.pass).toBe(true)
     expect(evidence.map((e) => e.note).join('\n')).toMatch(/the owner awards the closed \$5 prize: refused 409: rooms: conflict: the prize closed at its deadline/)
+  })
+
+  it('passes on a Lens with Room messages off (B17.606): the post 403 ROOM_MESSAGES_LATER, the prizes and their bill as always, no prize message read', async () => {
+    const { verdict } = await runAgainstStub('', 'off')
+    expect(verdict.detail).toMatch(/Room messages are off until encrypted groups: the owner's post was 403 ROOM_MESSAGES_LATER and the room read no messages; a \$70 prize was 403 over the \$60 budget and kept nowhere; .*billed 500000000 µLXC by the wallet ag_room_\w+, .*the \$5 prize closed at its deadline, its award 409 with no row$/)
+    expect(verdict.pass).toBe(true)
   })
 
   it('FAILs when the award of a prize closed at its deadline is refused and billed anyway', async () => {

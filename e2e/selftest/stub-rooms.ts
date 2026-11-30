@@ -72,6 +72,11 @@
 //
 // STUB_BREAK=room-secret stores a public room's message carrying a key — a defect room-messages must FAIL on.
 //
+// B17.606 — STUB_ROOM_MESSAGES=off answers as Lens does while LENS_ROOM_MESSAGES is off (B68.12): a post, edit or delete
+// is 403 {"code":"ROOM_MESSAGES_LATER","error":"Messages in Rooms come with encrypted groups."}, a read is an empty page,
+// the stream sends nothing, room_post is refused with those words and room_messages is empty, and the room's AI reads no
+// messages. Messages Lens writes itself (runs, prizes, contributions) are still kept, unread.
+//
 // B32.84 — and a contribution's listing and a fork's lineage (Lens B32.31), as room-contributions reads them:
 //
 //   GET    /v1/marketplace/listings/{l}          a contribution's listing with its artifact and one per_use offer, at the
@@ -225,6 +230,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 
 const BREAK = process.env.STUB_BREAK ?? ''
+/** B17.606 — Lens's LENS_ROOM_MESSAGES: on unless STUB_ROOM_MESSAGES=off. */
+const MESSAGES_ON = process.env.STUB_ROOM_MESSAGES !== 'off'
+const messagesLater = { code: 'ROOM_MESSAGES_LATER', error: 'Messages in Rooms come with encrypted groups.' }
+/** A room's messages as Lens reads them: none while Room messages are off. */
+const readable = (roomID: string): Msg[] => (MESSAGES_ON ? messages.get(roomID) ?? [] : [])
 
 /** rooms_plan_limits' proposed values (Lens LENS_ROOMS_PLAN_LIMITS): public and private rooms a workspace opens. -1 is unlimited. */
 const LIMITS: Record<string, { public_rooms: number; private_rooms: number; members_per_room: number; agents_per_room: number; room_budget_max_usd: number }> = {
@@ -390,7 +400,7 @@ function stream(req: IncomingMessage, res: ServerResponse, roomID: string, after
   res.write('retry: 1000\n\n')
   let last = after
   const send = () => {
-    if (BREAK === 'room-stream') return
+    if (BREAK === 'room-stream' || !MESSAGES_ON) return
     for (const e of (events.get(roomID) ?? []).filter((x) => x.cursor > last)) {
       res.write(`id: ${e.cursor}\ndata: ${JSON.stringify(e)}\n\n`)
       last = e.cursor
@@ -408,7 +418,10 @@ async function roomScreen(req: IncomingMessage, res: ServerResponse, p: string, 
   if (sub === null || (sub[2] !== undefined && sub[1] === 'events') || (sub[3] !== undefined && sub[1] !== 'contributions')) return false
   const [, what, cid, act] = sub
   if (what === 'messages' && req.method === 'GET') {
-    return json(res, 200, { messages: messages.get(r.id) ?? [], more: false, events_cursor: cursor }), true
+    return json(res, 200, { messages: readable(r.id), more: false, events_cursor: cursor }), true
+  }
+  if (what === 'messages' && !MESSAGES_ON && (req.method === 'POST' || (cid !== undefined && (req.method === 'PATCH' || req.method === 'DELETE')))) {
+    return json(res, 403, messagesLater), true
   }
   if (req.method !== 'GET' && r.status === 'closed') return json(res, 409, closedRoom), true
   if (what === 'messages' && req.method === 'POST') {
@@ -1325,7 +1338,7 @@ function agentTool(name: string, a: Record<string, unknown>, ws: string, agent: 
   }
   if (name === 'room_messages') {
     const limit = Math.min(Number(a.limit) > 0 ? Number(a.limit) : 50, 200)
-    return yes({ messages: (messages.get(r.id) ?? []).slice(-limit), more: false, events_cursor: cursor })
+    return yes({ messages: readable(r.id).slice(-limit), more: false, events_cursor: cursor })
   }
   if (me === undefined || !(r.agents ?? []).some((x) => x.agent_id === agent.id && x.workspace_id === ws)) {
     return no('rooms: not allowed: this agent is not in the room: join it with room_join first')
@@ -1334,6 +1347,7 @@ function agentTool(name: string, a: Record<string, unknown>, ws: string, agent: 
   const list = contributions.get(r.id) ?? []
   switch (name) {
     case 'room_post': {
+      if (!MESSAGES_ON) return no(`rooms: not allowed: ${messagesLater.error}`)
       const text = String(a.body ?? '')
       if (text.trim() === '') return no('rooms: invalid request: a message needs a body')
       const secret = secretIn(r, text)
@@ -1388,7 +1402,7 @@ async function roomAsk(req: IncomingMessage, res: ServerResponse, p: string, ws:
   const over = pay === 'room' ? pastMonthly(r, MODEL_CALL_ULXC, 'request') : undefined
   if (over !== undefined) return json(res, 403, { error: over }), true
   if (pay === 'room') spendWallet(r, `ask:${model}`)
-  const latest = (messages.get(r.id) ?? []).filter((m) => m.deleted_at === undefined).slice(-CONTEXT_MESSAGES)
+  const latest = readable(r.id).filter((m) => m.deleted_at === undefined).slice(-CONTEXT_MESSAGES)
   const answer = latest.length === 0 ? 'Nothing has been said in this room yet.'
     : `This room has ${latest.length} recent message(s); the latest say: ${latest.map((m) => m.body).join(' / ').slice(-1000)}`
   const buyer = pay === 'room' ? r.owner_workspace_id : ws
