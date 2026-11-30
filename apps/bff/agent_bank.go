@@ -1424,6 +1424,9 @@ func (a *app) handleResumeChallenge(all bool) func(http.ResponseWriter, *http.Re
 //	                                               next_run_at, end_at}, an absent field kept (Lens: PATCH …/agents/schedules/{sid})
 //	POST /api/agents/schedules/{sid}/pause         B28.77: no tick runs and nothing is paid until it is resumed
 //	POST /api/agents/schedules/{sid}/resume        B28.77: from its next tick still to come; the missed ones are not paid
+//	POST /api/agents/{id}/schedule-challenge       B28.477: once the workspace has a passkey or the phone's key, creating
+//	POST /api/agents/schedules/{sid}/edit-challenge   a schedule, an edit that lets it pay more and resuming one carry
+//	POST /api/agents/schedules/{sid}/resume-challenge {"assertion"} over the challenge for that same body (Lens …/challenge)
 //	GET, PUT, DELETE /api/agents/{id}/topup        {below_ulxc, to_ulxc}; GET is Lens's 404 when there is none
 
 // handleAgentSchedules — GET /api/agents/schedules.
@@ -1446,26 +1449,56 @@ func (a *app) handleAgentSchedule(w http.ResponseWriter, r *http.Request, t tena
 	if !ok {
 		return
 	}
-	// B30.96: to_payee_id is a standing order to a saved outside payee (Lens B30.18): amount_minor of currency a tick until end_at.
+	if body, ok := scheduleCreateBody(w, r, true); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+	}
+}
+
+// handleAgentScheduleChallenge — POST /api/agents/{id}/schedule-challenge (Lens: …/schedules/challenge, B28.477): the
+// challenge creating exactly this schedule is signed over, and the passkeys that may sign it. The body is the one
+// POST /api/agents/{id}/schedules is then sent, without its assertion.
+func (a *app) handleAgentScheduleChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "schedules/challenge")
+	if !ok {
+		return
+	}
+	if body, ok := scheduleCreateBody(w, r, false); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+	}
+}
+
+// scheduleCreateBody rebuilds a new schedule field by field, as creating it and its challenge both send it, so the two
+// sign alike. B30.96: to_payee_id is a standing order to a saved outside payee (Lens B30.18): amount_minor of currency a
+// tick until end_at. B28.477: once the workspace has a key, creating it carries {"assertion"} over the challenge for this
+// same body; the challenge never carries one.
+func scheduleCreateBody(w http.ResponseWriter, r *http.Request, signed bool) ([]byte, bool) {
 	var in struct {
-		ToAgentID   string  `json:"to_agent_id"`
-		ToListingID string  `json:"to_listing_id"`
-		ToPayeeID   string  `json:"to_payee_id"`
-		AmountULXC  int64   `json:"amount_ulxc"`
-		AmountMinor int64   `json:"amount_minor"`
-		Currency    string  `json:"currency"`
-		Memo        string  `json:"memo"`
-		Every       string  `json:"every"`
-		FirstRunAt  *string `json:"first_run_at"`
-		EndAt       *string `json:"end_at"`
+		ToAgentID   string            `json:"to_agent_id"`
+		ToListingID string            `json:"to_listing_id"`
+		ToPayeeID   string            `json:"to_payee_id"`
+		AmountULXC  int64             `json:"amount_ulxc"`
+		AmountMinor int64             `json:"amount_minor"`
+		Currency    string            `json:"currency"`
+		Memo        string            `json:"memo"`
+		Every       string            `json:"every"`
+		FirstRunAt  *string           `json:"first_run_at"`
+		EndAt       *string           `json:"end_at"`
+		Assertion   *passkeyAssertion `json:"assertion,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
-		return
+		return nil, false
+	}
+	if !signed {
+		in.Assertion = nil
 	}
 	// UPSTREAM-BINDS-ONLY lensAgentScheduleBody: none
 	body, _ := json.Marshal(in)
-	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+	return body, true
 }
 
 // scheduleSuffix is the Lens suffix for one of this workspace's schedules, or false having answered 400.
@@ -1510,23 +1543,53 @@ func (a *app) handleAgentScheduleEdit(w http.ResponseWriter, r *http.Request, t 
 	if !ok {
 		return
 	}
+	if body, ok := scheduleEditBody(w, r, true); ok {
+		a.agentBankRelay(w, r, t, http.MethodPatch, suffix, body)
+	}
+}
+
+// handleAgentScheduleEditChallenge — POST /api/agents/schedules/{sid}/edit-challenge (Lens: …/schedules/{sid}/challenge,
+// B28.477): the challenge an edit that lets the schedule pay more is signed over, for exactly the edit
+// POST …/edit is then sent, without its assertion.
+func (a *app) handleAgentScheduleEditChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := scheduleSuffix(w, r)
+	if !ok {
+		return
+	}
+	if body, ok := scheduleEditBody(w, r, false); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix+"/challenge", body)
+	}
+}
+
+// scheduleEditBody rebuilds an edit with only the fields sent, as the edit and its challenge both send it. B28.477: an
+// edit that changes the payee, raises the amount, makes the cadence faster, brings the next tick forward or moves the end
+// later carries {"assertion"} once the workspace has a key; the challenge never carries one.
+func scheduleEditBody(w http.ResponseWriter, r *http.Request, signed bool) ([]byte, bool) {
 	var in struct {
-		ToAgentID   *string `json:"to_agent_id,omitempty"`
-		ToPayeeID   *string `json:"to_payee_id,omitempty"`
-		AmountULXC  *int64  `json:"amount_ulxc,omitempty"`
-		AmountMinor *int64  `json:"amount_minor,omitempty"`
-		Memo        *string `json:"memo,omitempty"`
-		Every       *string `json:"every,omitempty"`
-		NextRunAt   *string `json:"next_run_at,omitempty"`
-		EndAt       *string `json:"end_at,omitempty"`
+		ToAgentID   *string           `json:"to_agent_id,omitempty"`
+		ToPayeeID   *string           `json:"to_payee_id,omitempty"`
+		AmountULXC  *int64            `json:"amount_ulxc,omitempty"`
+		AmountMinor *int64            `json:"amount_minor,omitempty"`
+		Memo        *string           `json:"memo,omitempty"`
+		Every       *string           `json:"every,omitempty"`
+		NextRunAt   *string           `json:"next_run_at,omitempty"`
+		EndAt       *string           `json:"end_at,omitempty"`
+		Assertion   *passkeyAssertion `json:"assertion,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
-		return
+		return nil, false
+	}
+	if !signed {
+		in.Assertion = nil
 	}
 	// UPSTREAM-BINDS-ONLY lensAgentScheduleEditBody: none
 	body, _ := json.Marshal(in)
-	a.agentBankRelay(w, r, t, http.MethodPatch, suffix, body)
+	return body, true
 }
 
 // handleAgentSchedulePause — POST /api/agents/schedules/{sid}/pause and …/resume (Lens B28.347).
@@ -1536,9 +1599,31 @@ func (a *app) handleAgentSchedulePause(action string) func(http.ResponseWriter, 
 			methodNotAllowed(w, http.MethodPost)
 			return
 		}
-		if suffix, ok := scheduleSuffix(w, r); ok {
-			a.agentBankRelay(w, r, t, http.MethodPost, suffix+"/"+action, nil)
+		suffix, ok := scheduleSuffix(w, r)
+		if !ok {
+			return
 		}
+		// B28.477: resuming carries {"assertion"} over …/resume-challenge's challenge once the workspace has a key, as
+		// resuming an agent does; pausing never does.
+		var body []byte
+		if action == "resume" {
+			if body, ok = resumeBody(w, r); !ok {
+				return
+			}
+		}
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix+"/"+action, body)
+	}
+}
+
+// handleAgentScheduleResumeChallenge — POST /api/agents/schedules/{sid}/resume-challenge (Lens: …/resume/challenge,
+// B28.477): the challenge resuming the schedule is signed over. No body goes up.
+func (a *app) handleAgentScheduleResumeChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	if suffix, ok := scheduleSuffix(w, r); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix+"/resume/challenge", nil)
 	}
 }
 

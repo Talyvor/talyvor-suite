@@ -1585,13 +1585,24 @@ export const agentBankApi = {
   approvals: () => getJSON<{ approvals: AgentApproval[] | null }>('/api/agents/approvals', { approvals: 'list' }),
   // B19.21 — scheduled payments and automatic top-ups.
   schedules: () => getJSON<{ schedules: AgentSchedule[] | null }>('/api/agents/schedules', { schedules: 'list' }),
-  schedule: (id: string, body: ScheduleRequest) => send<AgentSchedule>('POST', `/api/agents/${e(id)}/schedules`, body),
+  /** B28.480: once the workspace has a key, creating one carries the assertion over scheduleChallenge's (Lens B28.477). */
+  schedule: (id: string, body: ScheduleRequest, assertion?: PasskeyAssertion) =>
+    send<AgentSchedule>('POST', `/api/agents/${e(id)}/schedules`, assertion ? { ...body, assertion } : body),
+  scheduleChallenge: (id: string, body: ScheduleRequest) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/${e(id)}/schedule-challenge`, body),
   scheduleRuns: (sid: string) => getJSON<{ runs: AgentScheduleRun[] | null }>(`/api/agents/schedules/${e(sid)}/runs`, { runs: 'list' }),
   stopSchedule: (sid: string) => send<{ active: boolean }>('POST', `/api/agents/schedules/${e(sid)}/stop`),
   // B28.77 — a schedule edited, paused and resumed (Lens B28.347).
-  editSchedule: (sid: string, body: ScheduleEdit) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/edit`, body),
+  // B28.480 — an edit that lets it pay more, and resuming, carry the assertion once the workspace has a key (Lens B28.477).
+  editSchedule: (sid: string, body: ScheduleEdit, assertion?: PasskeyAssertion) =>
+    send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/edit`, assertion ? { ...body, assertion } : body),
+  scheduleEditChallenge: (sid: string, body: ScheduleEdit) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/schedules/${e(sid)}/edit-challenge`, body),
   pauseSchedule: (sid: string) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/pause`),
-  resumeSchedule: (sid: string) => send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/resume`),
+  resumeSchedule: (sid: string, assertion?: PasskeyAssertion) =>
+    send<AgentSchedule>('POST', `/api/agents/schedules/${e(sid)}/resume`, assertion ? { assertion } : undefined),
+  scheduleResumeChallenge: (sid: string) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/schedules/${e(sid)}/resume-challenge`),
   // B28.377 — prompts scheduled from Chat, each asked at its time on an agent's wallet.
   promptSchedules: () => getJSON<{ schedules: PromptSchedule[] | null }>('/api/agents/prompt-schedules', { schedules: 'list' }),
   schedulePrompt: (id: string, body: { prompt: string; provider: string; model: string; every: PromptSchedule['every']; first_run_at: string }) =>

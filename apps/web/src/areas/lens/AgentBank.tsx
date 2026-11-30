@@ -23,7 +23,7 @@ import { isSessionExpired } from '../../lib/productState'
 import { formatDecided, formatWhen } from './format'
 import { kindLabel, marketApi, priceText } from '../marketplace/marketApi'
 import { CATALOG_KEY } from '../marketplace/parts'
-import { approveMandateSigned, assertOver, signApproval } from './passkeys'
+import { approveMandateSigned, assertOver, createScheduleSigned, editScheduleSigned, resumeScheduleSigned, scheduleEditLoosens, scheduleRefusal, signApproval } from './passkeys'
 import { NoLiveKey } from './KeyRecovery'
 import { PageLinks } from '../../components/PageLinks'
 import { AgentCardPanel } from './AgentCardPanel'
@@ -166,14 +166,11 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
   const typed = parseDollars(amount, peg)
   // B28.479 — unlike creating one, an edit never reads 0 as the listing's price now (Lens refuses it), so empty waits.
   const micros = typed !== null && typed > 0 ? typed : null
+  const change = { ...(toListing ? {} : { to_agent_id: to }), amount_ulxc: micros ?? 0, every, memo: memo.trim() }
+  // B28.480 — an edit that lets it pay more is signed (Lens B28.477); with only the phone's key it is not sent from here.
+  const onThePhone = useKeys().onlyThePhone && micros !== null && scheduleEditLoosens(sc, change)
   const edit = useMutation({
-    mutationFn: () =>
-      agentBankApi.editSchedule(sc.id, {
-        ...(toListing ? {} : { to_agent_id: to }),
-        amount_ulxc: micros ?? 0,
-        every,
-        memo: memo.trim(),
-      }),
+    mutationFn: () => editScheduleSigned(sc, change),
     onSuccess: done,
     onSettled: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
   })
@@ -183,7 +180,7 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
       data-testid={`schedule-edit-${sc.id}`}
       onSubmit={(e) => {
         e.preventDefault()
-        if (micros !== null && !edit.isPending) edit.mutate()
+        if (micros !== null && !onThePhone && !edit.isPending) edit.mutate()
       }}
     >
       {toListing ? null : (
@@ -218,13 +215,14 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
         </PocketButton>
         <PocketButton
           type="submit"
-          disabled={edit.isPending}
+          disabled={edit.isPending || onThePhone}
           disabledReason={micros !== null ? undefined : toListing && amount.trim() === '' ? 'Type the most a use may cost' : 'Type an amount in dollars first.'}
         >
           Save
         </PocketButton>
       </div>
-      {edit.isError ? <Note ok={false}>{refusalText(edit.error)}</Note> : null}
+      {onThePhone ? <OnThePhone>This change lets it pay more. Save it with a passkey on this browser: add this browser first.</OnThePhone> : null}
+      {edit.isError ? <Note ok={false}>{scheduleRefusal(edit.error)}</Note> : null}
     </form>
   )
 }
@@ -253,9 +251,11 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
   const typed = parseDollars(amount, peg)
   const micros = toListing && amount.trim() === '' ? 0 : typed !== null && typed > 0 ? typed : null
   const invalidate = () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY })
+  // B28.480 — creating and resuming a schedule are signed (Lens B28.477); with only the phone's key neither is sent from here.
+  const { onlyThePhone } = useKeys()
   const create = useMutation({
     mutationFn: () =>
-      agentBankApi.schedule(agent.id, {
+      createScheduleSigned(agent.id, {
         to_agent_id: toListing ? '' : payee.slice('agent:'.length),
         to_listing_id: toListing ? payee.slice('listing:'.length) : '',
         amount_ulxc: micros ?? 0,
@@ -271,7 +271,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
   const stop = useMutation({ mutationFn: (sid: string) => agentBankApi.stopSchedule(sid), onSettled: invalidate })
   // B28.77 — paused, no tick runs and nothing is paid; resumed, it pays again from its next tick still to come.
   const pause = useMutation({
-    mutationFn: (sc: AgentSchedule) => (sc.paused ? agentBankApi.resumeSchedule(sc.id) : agentBankApi.pauseSchedule(sc.id)),
+    mutationFn: (sc: AgentSchedule) => (sc.paused ? resumeScheduleSigned(sc.id) : agentBankApi.pauseSchedule(sc.id)),
     onSettled: invalidate,
   })
   const mine = (list.data?.schedules ?? []).filter((sc) => sc.from_agent_id === agent.id && sc.active)
@@ -315,15 +315,18 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
                     <PocketButton variant="secondary" size="sm" aria-pressed={editing === sc.id} onClick={() => setEditing(editing === sc.id ? null : sc.id)}>
                       Edit
                     </PocketButton>
-                    <PocketButton variant="secondary" size="sm" disabled={pause.isPending} onClick={() => pause.mutate(sc)}>
-                      {sc.paused ? 'Resume' : 'Pause'}
-                    </PocketButton>
+                    {sc.paused && onlyThePhone ? null : (
+                      <PocketButton variant="secondary" size="sm" disabled={pause.isPending} onClick={() => pause.mutate(sc)}>
+                        {sc.paused ? 'Resume' : 'Pause'}
+                      </PocketButton>
+                    )}
                     <PocketButton variant="secondary" size="sm" disabled={stop.isPending} onClick={() => stop.mutate(sc.id)}>
                       Stop
                     </PocketButton>
                   </>
                 }
               />
+              {sc.paused && onlyThePhone ? <OnThePhone>Resume this schedule with a passkey on this browser: add this browser first.</OnThePhone> : null}
               {editing === sc.id ? <ScheduleEditForm sc={sc} others={others} peg={peg} done={() => setEditing(null)} /> : null}
               {shown === sc.id ? <ScheduleRuns sid={sc.id} /> : null}
             </div>
@@ -336,7 +339,7 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
         className="grid gap-3.5 border-t border-line pt-3.5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (payee !== '' && micros !== null && !create.isPending) create.mutate()
+          if (payee !== '' && micros !== null && !onlyThePhone && !create.isPending) create.mutate()
         }}
       >
         <Field label={`Who ${agent.name} pays on a schedule`}>
@@ -374,18 +377,22 @@ function Schedules({ agent, agents, nameOf }: { agent: Agent; agents: Agent[]; n
         <Field label={`Memo for ${agent.name}’s scheduled payment`}>
           <PocketInput placeholder="Memo" value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
-        <div className="flex justify-end">
-          <PocketButton
-            type="submit"
-            disabled={create.isPending}
-            disabledReason={payee === '' ? 'Pick who it pays first.' : micros === null ? 'Type an amount in dollars first.' : undefined}
-          >
-            Schedule
-          </PocketButton>
-        </div>
-        {create.isError ? <Note ok={false}>{refusalText(create.error)}</Note> : null}
+        {onlyThePhone ? (
+          <OnThePhone>Set up this scheduled payment with a passkey on this browser: add this browser first.</OnThePhone>
+        ) : (
+          <div className="flex justify-end">
+            <PocketButton
+              type="submit"
+              disabled={create.isPending}
+              disabledReason={payee === '' ? 'Pick who it pays first.' : micros === null ? 'Type an amount in dollars first.' : undefined}
+            >
+              Schedule
+            </PocketButton>
+          </div>
+        )}
+        {create.isError ? <Note ok={false}>{scheduleRefusal(create.error)}</Note> : null}
         {stop.isError ? <Note ok={false}>{refusalText(stop.error)}</Note> : null}
-        {pause.isError ? <Note ok={false}>{refusalText(pause.error)}</Note> : null}
+        {pause.isError ? <Note ok={false}>{scheduleRefusal(pause.error)}</Note> : null}
       </form>
     </div>
   )

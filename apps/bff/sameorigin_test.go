@@ -247,9 +247,12 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/workspace/account/money-kind/challenge", body: `{"money_kind":"hybrid"}`},
 		{method: http.MethodPost, path: "/api/agents/x1/schedules", body: `{"to_agent_id":"agt_2","amount_ulxc":1,"every":"day"}`},
 		{method: http.MethodPost, path: "/api/agents/schedules/x1/stop", body: `{}`},
-		{method: http.MethodPost, path: "/api/agents/schedules/x1/edit", body: `{}`},   // B28.77
-		{method: http.MethodPost, path: "/api/agents/schedules/x1/pause", body: `{}`},  // B28.77
-		{method: http.MethodPost, path: "/api/agents/schedules/x1/resume", body: `{}`}, // B28.77
+		{method: http.MethodPost, path: "/api/agents/schedules/x1/edit", body: `{}`},             // B28.77
+		{method: http.MethodPost, path: "/api/agents/schedules/x1/pause", body: `{}`},            // B28.77
+		{method: http.MethodPost, path: "/api/agents/schedules/x1/resume", body: `{}`},           // B28.77
+		{method: http.MethodPost, path: "/api/agents/x1/schedule-challenge", body: `{}`},         // B28.480
+		{method: http.MethodPost, path: "/api/agents/schedules/x1/edit-challenge", body: `{}`},   // B28.480
+		{method: http.MethodPost, path: "/api/agents/schedules/x1/resume-challenge", body: `{}`}, // B28.480
 		{method: http.MethodPut, path: "/api/agents/x1/topup", body: `{"below_ulxc":1,"to_ulxc":2}`},
 		// B20.12 — the operator's review queue. This fixture's session is an operator (see sameOriginAppRecording).
 		{method: http.MethodPost, path: "/api/admin/marketplace/listings/x1/approve", body: `{}`},

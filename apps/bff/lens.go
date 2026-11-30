@@ -631,6 +631,10 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/schedules/{sid}/edit", a.requireTenant(a.handleAgentScheduleEdit))              // B28.77
 	a.mux.HandleFunc("/api/agents/schedules/{sid}/pause", a.requireTenant(a.handleAgentSchedulePause("pause")))   // B28.77
 	a.mux.HandleFunc("/api/agents/schedules/{sid}/resume", a.requireTenant(a.handleAgentSchedulePause("resume"))) // B28.77
+	// B28.477 — creating a schedule, an edit that lets it pay more and resuming one are signed once the workspace has a key.
+	a.mux.HandleFunc("/api/agents/{id}/schedule-challenge", a.requireTenant(a.handleAgentScheduleChallenge))
+	a.mux.HandleFunc("/api/agents/schedules/{sid}/edit-challenge", a.requireTenant(a.handleAgentScheduleEditChallenge))
+	a.mux.HandleFunc("/api/agents/schedules/{sid}/resume-challenge", a.requireTenant(a.handleAgentScheduleResumeChallenge))
 	// B28.377 — prompts scheduled from Chat, asked at their time on an agent's wallet (prompt_schedules.go).
 	a.mux.HandleFunc("/api/agents/prompt-schedules", a.requireTenant(a.handlePromptSchedules))
 	a.mux.HandleFunc("/api/agents/{id}/prompt-schedules", a.requireTenant(a.handlePromptSchedule))

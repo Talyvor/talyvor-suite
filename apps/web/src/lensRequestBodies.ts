@@ -448,12 +448,13 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/pause", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensAgentPauseBody",
   },
-  // B19.21 — a scheduled payment, and an automatic top-up.
+  // B19.21 — a scheduled payment, and an automatic top-up. B28.480: built once for the schedule and its challenge, with the
+  // assertion Lens B28.477 asks for once the workspace has a key.
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/schedules",
     file: "apps/bff/agent_bank.go",
     kind: "anon-struct",
-    fn: "func (a *app) handleAgentSchedule(",
+    fn: "func scheduleCreateBody(",
     anchor: "var in struct {",
     upstreamFile: "cmd/lens/agent_accounts_handler.go",
     upstreamAnchor:
@@ -465,9 +466,9 @@ export const LENS_BODIES: LensBody[] = [
     route: "PATCH /v1/workspaces/{wsID}/agents/schedules/{scheduleID}",
     file: "apps/bff/agent_bank.go",
     kind: "anon-struct",
-    fn: "func (a *app) handleAgentScheduleEdit(",
+    fn: "func scheduleEditBody(",
     anchor: "var in struct {",
-    // Lens decodes the body into economy.ScheduleEdit, so its keys are bound there, not in the handler.
+    // Lens decodes the body into economy.ScheduleEdit, so its keys are bound there; the handler adds only the assertion (B28.477).
     upstreamFile: "internal/economy/agent_schedules.go",
     upstreamAnchor: "type ScheduleEdit struct",
     subject: "lensAgentScheduleEditBody",
