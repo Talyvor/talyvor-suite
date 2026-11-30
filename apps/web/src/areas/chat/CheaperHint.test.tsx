@@ -50,7 +50,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('a cheaper-model hint (B28.364)', () => {

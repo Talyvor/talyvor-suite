@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../App'
 import { pressEverything } from '../test/pressEverything'
 
-// B61.38 — Help is a chat on every signed-in page (B57.175: at its bottom right, as Pocket Live draws it) and on Settings, Help: a question the help pages
+// B61.38 — Help is a chat over every signed-in page (?help=open; B68.7 took away B57.175's floating button, so Settings, Help
+// opens it) and on Settings, Help: a question the help pages
 // answer gets its answer and its page, one they do not gets "I don't know that" and "Send to our team", which files
 // the chat so far and opens the person's own email to Talyvor with the question; the day's limit is said in words.
 
@@ -49,8 +50,8 @@ function open(path: string) {
   render(<App />)
 }
 
+/** Asks in the panel the address opened (`?help=open`): B68.7 draws no Help button on the page to press. */
 async function ask(q: string) {
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Help' }))[0])
   const panel = within(await screen.findByTestId('help-chat'))
   fireEvent.change(panel.getByLabelText('Your question'), { target: { value: q } })
   fireEvent.click(panel.getByRole('button', { name: 'Ask' }))
@@ -64,15 +65,17 @@ afterEach(() => {
 })
 
 describe('the Help chat (B61.38)', () => {
-  it('B57.175: Help floats at the bottom right, greets, and asks one of its three questions with a press', async () => {
+  it('B68.7: no Help floats over the page; ?help=open opens the panel, which greets and asks one of its three questions with a press', async () => {
     const { sent } = mockBff(() => ({ reply: { by: 'ai', text: 'A payment outside its rules waits for your yes.', at } }))
-    open('/approvals')
-    const help = await screen.findByRole('button', { name: 'Help' })
-    // Pocket Live: not in the top bar, but at the bottom right of the page.
-    expect(help.closest('header')).toBeNull()
-    expect(help.className).toContain('fixed')
-    fireEvent.click(help)
+    // /approvals opens Chats and keeps what the address asked for, the Help panel with it.
+    open('/approvals?help=open')
     const panel = within(await screen.findByTestId('help-chat'))
+    // The page under the panel is Chats once the redirect has drawn it, and the question is asked from there.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chats' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/chats')
+    // B68.7 — the floating Help button (B57.175) is gone from the shell: nothing named Help outside the panel.
+    expect(screen.queryAllByRole('button', { name: 'Help' }).filter((b) => !b.closest('[data-testid="help-chat"]'))).toEqual([])
+    expect(screen.queryByRole('complementary', { name: 'Help' })).toBeNull()
     expect(within(panel.getByTestId('help-hello')).getByText('Hi. Ask me how anything in Talyvor works.')).toBeTruthy()
     // Our team gets the chat only once it has a question in it, as the BFF requires.
     expect(panel.getByRole('button', { name: 'Send it to our team' })).toHaveProperty('disabled', true)
@@ -80,7 +83,7 @@ describe('the Help chat (B61.38)', () => {
 
     fireEvent.click(panel.getByRole('button', { name: 'How do approvals work?' }))
     expect(await panel.findByText('A payment outside its rules waits for your yes.')).toBeTruthy()
-    expect(sent.find((s) => s.path === '/api/help/ask')?.body).toEqual({ question: 'How do approvals work?', page: '/approvals' })
+    expect(sent.find((s) => s.path === '/api/help/ask')?.body).toEqual({ question: 'How do approvals work?', page: '/chats' })
     expect(panel.queryByRole('button', { name: 'How do I add money?' })).toBeNull()
     expect(panel.getByRole('button', { name: 'Send it to our team' })).toHaveProperty('disabled', false)
   })
@@ -88,16 +91,17 @@ describe('the Help chat (B61.38)', () => {
 
   it('answers from the help pages with the page to open, and says who wrote each line', async () => {
     const { sent } = mockBff(() => ({ reply: { by: 'ai', text: 'Open Agents and press Create agent.', page: '/agents', at } }))
-    open('/approvals')
+    open('/chats?help=open')
     const panel = await ask('How do I make an agent?')
 
     expect(await panel.findByText('Open Agents and press Create agent.')).toBeTruthy()
     expect(panel.getByText('Answers are written by AI.')).toBeTruthy()
     expect(within(panel.getByTestId('help-you')).getByText('You')).toBeTruthy()
     expect(within(panel.getByTestId('help-ai')).getByText('Talyvor AI')).toBeTruthy()
-    expect(panel.getByRole('link', { name: 'Open Agents' }).getAttribute('href')).toBe('/agents')
+    // B68.7 — /agents is titled Chats (it opens Chats with the Agents filter), so the answer's page is named by that title.
+    expect(panel.getByRole('link', { name: 'Open Chats' }).getAttribute('href')).toBe('/agents')
     expect(panel.queryByText('We answer by email.')).toBeNull()
-    expect(sent.find((s) => s.path === '/api/help/ask')?.body).toEqual({ question: 'How do I make an agent?', page: '/approvals' })
+    expect(sent.find((s) => s.path === '/api/help/ask')?.body).toEqual({ question: 'How do I make an agent?', page: '/chats' })
   })
 
   it('does not know, and Send to our team files the chat and opens the email with the question', async () => {
@@ -105,7 +109,7 @@ describe('the Help chat (B61.38)', () => {
       reply: { by: 'ai', text: "I don't know that. Our team can help: send it to them and we answer by email.", team: true, at },
     }))
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
-    open('/')
+    open('/money?help=open')
     const panel = await ask('When does my statement close?')
 
     expect(await panel.findByText(/^I don't know that\./)).toBeTruthy()
@@ -122,7 +126,7 @@ describe('the Help chat (B61.38)', () => {
 
   it('a complaint goes to the complaints form', async () => {
     mockBff(() => ({ reply: { by: 'ai', text: 'A complaint goes to our complaints form.', team: true, topic: 'complaint', page: '/settings/help', at } }))
-    open('/')
+    open('/money?help=open')
     const panel = await ask('I want to complain')
     fireEvent.click(await panel.findByRole('link', { name: 'Make a complaint' }))
     expect(await screen.findByLabelText('What is it?')).toHaveProperty('value', 'complaint')
@@ -130,7 +134,7 @@ describe('the Help chat (B61.38)', () => {
 
   it('says the day’s limit in words, and offers the team', async () => {
     mockBff(() => ({ status: 429, error: 'You have asked 20 questions today, the most for one day. Ask again tomorrow, or send this to our team.' }))
-    open('/')
+    open('/money?help=open')
     const panel = await ask('One more?')
     expect((await panel.findByRole('alert')).textContent).toBe(
       'You have asked 20 questions today, the most for one day. Ask again tomorrow, or send this to our team.',

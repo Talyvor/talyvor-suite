@@ -128,6 +128,69 @@ function useActivity() {
   return { rows, agents, accounts: list, error: failed, pending }
 }
 
+/** One payment, led by its kind: who over what, whose account and when, and the amount over its state. It opens that payment. */
+function ActivityLink({ row: r, agents, now }: { row: ActivityRow; agents: readonly Agent[]; now: Date }) {
+  return (
+    <Link to={r.href} data-testid="activity-row" className={cn('block rounded-control', pocketFocusRing)}>
+      <Row
+        className="border-t-0"
+        leading={<RoomBadge icon={<Icon name={KIND_ICON[r.kind]} className={KIND_TURN[r.kind]} />} />}
+        title={r.who}
+        line={<span data-testid="activity-line">{[r.what, accountOwner(r.account, agents), lineWhen(r.at, now)].join(' · ')}</span>}
+        amount={
+          <span className="grid justify-items-end gap-1" data-testid="activity-figure">
+            <Money minor={r.amount_minor} currency={r.account.currency} signed className={r.amount_minor > 0 ? 'text-success' : ''} />
+            <Chip tone={r.tone}>{r.state}</Chip>
+          </span>
+        }
+      />
+    </Link>
+  )
+}
+
+/** B68.7 — Money's Latest: the three newest payments, and See all, which opens Activity (it left the rail). */
+export function LatestActivity() {
+  const { rows, agents, error, pending } = useActivity()
+  const now = new Date()
+  return (
+    <Card tone="white" aria-labelledby="money-latest" data-testid="money-latest">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 id="money-latest" className="font-display text-head font-bold text-ink">
+          Latest
+        </h3>
+        <Link to="/activity" className={cn(inlineLink, 'text-body')}>
+          See all
+        </Link>
+      </div>
+      {error ? (
+        <p className="mt-3 text-body text-ink-2">{readFailure(error, 'Your payments')}</p>
+      ) : pending && rows.length === 0 ? (
+        <Shapes rows={3} />
+      ) : rows.length === 0 ? (
+        <p className="mt-3 text-body text-ink-2">
+          No payments yet. Payments in on{' '}
+          <Link className={`text-ink ${inlineLink}`} to="/money/invoices">
+            Invoices
+          </Link>{' '}
+          and out on{' '}
+          <Link className={`text-ink ${inlineLink}`} to="/money/pay">
+            Pay
+          </Link>{' '}
+          show here.
+        </p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line">
+          {rows.slice(0, 3).map((r) => (
+            <li key={r.key}>
+              <ActivityLink row={r} agents={agents} now={now} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
 /** B61.2 — /activity: every payment in and out, newest first. */
 export function ActivityScreen() {
   const read = useActivity()
@@ -216,20 +279,7 @@ export function ActivityScreen() {
           <ul className="divide-y divide-line" data-testid="activity">
             {shown.map((r) => (
               <li key={r.key} className={cn(landed(r.key) && 'animate-land')} data-landed={landed(r.key) ? '' : undefined}>
-                <Link to={r.href} data-testid="activity-row" className={cn('block rounded-control', pocketFocusRing)}>
-                  <Row
-                    className="border-t-0"
-                    leading={<RoomBadge icon={<Icon name={KIND_ICON[r.kind]} className={KIND_TURN[r.kind]} />} />}
-                    title={r.who}
-                    line={<span data-testid="activity-line">{[r.what, accountOwner(r.account, agents), lineWhen(r.at, now)].join(' · ')}</span>}
-                    amount={
-                      <span className="grid justify-items-end gap-1" data-testid="activity-figure">
-                        <Money minor={r.amount_minor} currency={r.account.currency} signed className={r.amount_minor > 0 ? 'text-success' : ''} />
-                        <Chip tone={r.tone}>{r.state}</Chip>
-                      </span>
-                    }
-                  />
-                </Link>
+                <ActivityLink row={r} agents={agents} now={now} />
               </li>
             ))}
           </ul>

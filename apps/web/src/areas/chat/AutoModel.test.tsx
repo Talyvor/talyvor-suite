@@ -45,7 +45,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('Auto (cheapest good) (B28.363)', () => {

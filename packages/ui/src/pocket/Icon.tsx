@@ -61,6 +61,14 @@ const ICONS = {
     </>
   ),
   chat: <path d="M5 6.5h14v9.5H11l-4 3.5v-3.5H5z" />,
+  // B68.7 — Money on the rail of four (talyvor-chat src/chat.js wallet).
+  wallet: (
+    <>
+      <path d="M4 8.5v-1A2.5 2.5 0 0 1 6.5 5H16a2 2 0 0 1 2 2v1.5" />
+      <rect x="4" y="8.5" width="16.5" height="11" rx="2.5" />
+      <path d="M16 14h.6" />
+    </>
+  ),
   scan: (
     <>
       <path d="M5 19V5" />

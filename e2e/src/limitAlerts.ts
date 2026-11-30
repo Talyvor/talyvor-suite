@@ -77,7 +77,8 @@ export function limitAlerts({ screen = true }: { screen?: boolean } = {}): Scena
       if (!screen || eighty === undefined) return { pass: true, detail: `GBP 8.00 of a GBP 10.00 monthly budget: ${counts.join('; ')}` }
 
       // 3. In the app: the Agent Bank's Limit alerts card shows it.
-      const page = await ctx.app.tab('/agents')
+      // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+      const page = await ctx.app.tab('/chats?filter=agents')
       try {
         const row = page.locator(`[data-testid="limit-alert-${eighty.id}"]`)
         const shown = await row.waitFor({ timeout: TIMEOUT_MS }).then(async () => ((await row.textContent()) ?? '').replace(/\s+/g, ' '), () => '')

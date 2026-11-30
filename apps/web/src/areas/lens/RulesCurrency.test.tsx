@@ -56,7 +56,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('an agent’s rules in the account’s own currency', () => {

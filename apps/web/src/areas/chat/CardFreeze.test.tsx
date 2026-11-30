@@ -62,7 +62,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('Freeze or unfreeze an agent’s card from Chat (B28.360)', () => {

@@ -100,7 +100,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 async function openSheet(path: string) {
@@ -112,9 +112,9 @@ async function openSheet(path: string) {
 describe('the approval sheet', () => {
   it('opens over Home from ?approval=<id> with every fact, and approves signed with the passkey', async () => {
     const { decisions, get } = mockBff()
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     // Home is still the page under it, and its waiting row opens this same sheet over it.
-    expect(within(await screen.findByTestId('home-approvals')).getByRole('link', { name: /Research/ })).toHaveAttribute('href', '/?approval=apr_A')
+    expect(within(await screen.findByTestId('home-approvals')).getByRole('link', { name: /Research/ })).toHaveAttribute('href', '/money?approval=apr_A')
     expect(sheet).toHaveTextContent('Research wants to pay')
     expect(sheet).toHaveTextContent('October hosting invoice')
     expect(sheet).toHaveTextContent('to Acme Hosting')
@@ -146,14 +146,14 @@ describe('the approval sheet', () => {
     ['the agent’s card', { paid_from: { kind: 'card', account_id: 'crd_1', name: 'Research’s card', currency: 'USD', amount_minor: 34_000, balance_minor: null } }, 'Research wants to pay', 'Paid fromResearch’s card'],
   ])('says what pays: %s', async (_, over, title, paid) => {
     mockBff({ approvals: [acme(over as Partial<Approval>)] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(sheet).toHaveTextContent(title)
     expect(sheet.querySelector('dl')).toHaveTextContent(paid)
   })
 
   it('names no “Paid from” for a request the agent’s LXC pays: the LXC balance is not drawn (B61.14)', async () => {
     mockBff({ approvals: [acme({ paid_from: { kind: 'lxc', account_id: 'agt_1', name: 'Research’s LXC balance', currency: 'LXC', amount_minor: 3_400 * M, balance_minor: 4_000 * M } })] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(sheet).toHaveTextContent('Research wants to pay')
     const facts = sheet.querySelector('dl')!
     expect(facts).toHaveTextContent('Why it’s askingIt asks you above $250.00')
@@ -180,7 +180,7 @@ describe('the approval sheet', () => {
 
   it('over a Business’s second approver line, says why it asks and that the first approval waits for a second approver', async () => {
     const { decisions } = mockBff({ approvals: [acme({ over_second_approver_line: true })] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(sheet.querySelector('dl')).toHaveTextContent('Why it’s askingOver the second approver line')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with your passkey' }))
     expect(await screen.findByText('Approved by you. Waiting for a second approver.')).toBeInTheDocument()
@@ -191,21 +191,21 @@ describe('the approval sheet', () => {
 
   it('says a payment started in the agent’s quiet hours asks for that, and names no approval amount (B41.9)', async () => {
     mockBff({ approvals: [acme({ in_quiet_hours: true, rule: 'quiet_hours', asks_above_ulxc: null })] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(sheet.querySelector('dl')).toHaveTextContent('Why it’s askingStarted in its quiet hours')
     expect(sheet.querySelector('dl')).not.toHaveTextContent('It asks you above')
   })
 
   it('says a payment held for its payee’s country or currency asks for that, and names no approval amount (B41.10)', async () => {
     mockBff({ approvals: [acme({ payee_country_asked: true, rule: 'payee_country', asks_above_ulxc: null })] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(sheet.querySelector('dl')).toHaveTextContent('Why it’s askingIts payee’s country')
     expect(sheet.querySelector('dl')).not.toHaveTextContent('It asks you above')
   })
 
   it('refuses the same person’s second approval over the line in words', async () => {
     mockBff({ approvals: [acme({ over_second_approver_line: true, waiting_for_second_approver: true })] })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(within(sheet).getByTestId('approval-sheet-second')).toHaveTextContent('Approved once. Waiting for a second approver.')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with your passkey' }))
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Approved by you. Waiting for a second approver.')
@@ -213,7 +213,7 @@ describe('the approval sheet', () => {
 
   it('says a paused agent’s approval waits until it runs again', async () => {
     mockBff({ paused: true })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(await within(sheet).findByText('Research is paused: nothing goes through until it runs again. An approval lasts 24 hours.')).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with your passkey' }))
     expect(await screen.findByText('Research is paused: it goes through once Research runs again and sends it, within 24 hours.')).toBeInTheDocument()
@@ -221,7 +221,7 @@ describe('the approval sheet', () => {
 
   it('says an expired request and one already decided in words, with nothing to approve', async () => {
     mockBff({ approvals: [acme({ status: 'expired' }), acme({ id: 'apr_B', status: 'denied' })] })
-    let sheet = await openSheet('/?approval=apr_A')
+    let sheet = await openSheet('/money?approval=apr_A')
     expect(sheet).toHaveTextContent('This request expired. If Research asks again, it waits for you again.')
     expect(within(sheet).queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
     cleanup()
@@ -239,7 +239,7 @@ describe('the approval sheet', () => {
         acme({ id: 'apr_B', status: 'expired', decided_at: '2026-11-13T09:20:00Z', expires_at: '2026-11-14T09:20:00Z' }),
       ],
     })
-    let sheet = await openSheet('/approvals?approval=apr_A')
+    let sheet = await openSheet('/chats?approval=apr_A')
     expect(within(sheet).getByTestId('approval-sheet-ends')).toHaveTextContent(
       /^Not used yet: it goes through the next time Research sends it, once, until tomorrow at 09:17\. After that it expires and Research asks you again\.$/,
     )
@@ -251,7 +251,7 @@ describe('the approval sheet', () => {
     expect(within(lapsed).getByText('Expired')).toBeInTheDocument()
     expect(within(lapsed).queryByTestId('decided-ends')).toBeNull()
     cleanup()
-    sheet = await openSheet('/approvals?approval=apr_B')
+    sheet = await openSheet('/chats?approval=apr_B')
     expect(within(sheet).getByTestId('approval-sheet-state')).toHaveTextContent(
       /^This approval expired: Research did not use it within 24 hours, so nothing was paid\. If Research asks again, it waits for you again\.$/,
     )
@@ -267,13 +267,13 @@ describe('the approval sheet', () => {
         acme({ id: 'apr_B', status: 'expired', decided_at: '2026-11-13T09:20:00Z', expires_at: '2026-11-14T09:20:00Z' }),
       ],
     })
-    let sheet = await openSheet('/approvals?approval=apr_A')
+    let sheet = await openSheet('/chats?approval=apr_A')
     const ends = within(sheet).getByTestId('approval-sheet-ends')
     expect(ends.parentElement?.querySelector('svg')).not.toBeNull()
     expect(ends.compareDocumentPosition(within(sheet).getByTestId('approval-sheet-state')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(sheet).getByText('Expires').nextElementSibling).toHaveTextContent('Tomorrow at 09:17')
     cleanup()
-    sheet = await openSheet('/approvals?approval=apr_B')
+    sheet = await openSheet('/chats?approval=apr_B')
     expect(within(sheet).queryByText('Expires')).toBeNull()
     expect(within(sheet).getByText('Expired').nextElementSibling).toHaveTextContent('14 Nov at')
   })
@@ -281,7 +281,7 @@ describe('the approval sheet', () => {
   // B28.42 — who approved or declined, and an optional note for the record (Lens B28.317's decided_by and decision_note).
   it('sends a note for the record with the approval, and a decided one names who decided it and shows the note', async () => {
     const { decisions } = mockBff()
-    let sheet = await openSheet('/approvals?approval=apr_A')
+    let sheet = await openSheet('/chats?approval=apr_A')
     fireEvent.change(within(sheet).getByLabelText('Note for the record (optional, the agent does not see it)'), { target: { value: '  agreed on the call ' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with your passkey' }))
     await waitFor(() => expect(decisions).toHaveLength(1))
@@ -298,7 +298,7 @@ describe('the approval sheet', () => {
       ],
       given: [{ email: 'ada@northwind.example', role: 'approver', signed_in: true, granted_at: '2026-11-01T09:00:00Z', user_id: 'pada' }],
     })
-    sheet = await openSheet('/approvals?approval=apr_B')
+    sheet = await openSheet('/chats?approval=apr_B')
     expect(await within(sheet).findByTestId('approval-sheet-record')).toHaveTextContent(/^Declined by ada@northwind\.example\.Note: “over budget for Q4”$/)
     const rows = await screen.findByTestId('approvals-decided')
     const mine = rows.querySelector<HTMLElement>('[data-decided="apr_A"]')!
@@ -312,7 +312,7 @@ describe('the approval sheet', () => {
 
   it('sends nothing from a workspace whose only key is the phone’s', async () => {
     const { decisions } = mockBff({ phoneOnly: true })
-    const sheet = await openSheet('/?approval=apr_A')
+    const sheet = await openSheet('/money?approval=apr_A')
     expect(await within(sheet).findByText('Approve this on your phone: it is waiting in Talyvor there.')).toBeInTheDocument()
     expect(within(sheet).getByRole('link', { name: 'Add this browser' })).toHaveAttribute('href', '/settings/devices')
     expect(within(sheet).queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
@@ -325,7 +325,7 @@ describe('the approval sheet', () => {
     expect(sheet).toHaveTextContent('Research wants to pay')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(window.location.pathname).toBe('/approvals')
+    expect(window.location.pathname).toBe('/chats')
     expect(window.location.hash).toBe('')
   })
 
@@ -333,14 +333,14 @@ describe('the approval sheet', () => {
   it.each(['payee', 'amount', 'currency', 'agent'])('says in one sentence why a payment it approved was stopped: the %s', async (changed) => {
     const sentence = `Stopped: the ${changed} changed after you approved.`
     mockBff({ approvals: [acme({ status: 'approved', decided_at: '2026-11-13T09:20:00Z', stopped: { changed, at: '2026-11-13T09:30:00Z' } })] })
-    const sheet = await openSheet('/approvals?approval=apr_A')
+    const sheet = await openSheet('/chats?approval=apr_A')
     expect(within(sheet).getByTestId('approval-stopped')).toHaveTextContent(new RegExp(`^${sentence}$`))
     expect(within(await screen.findByTestId('approvals-decided')).getByTestId('decided-stopped')).toHaveTextContent(new RegExp(`^${sentence}$`))
   })
 
   it('says nothing was stopped for an approval Lens kept no stop for', async () => {
     mockBff({ approvals: [acme({ status: 'approved', decided_at: '2026-11-13T09:20:00Z', stopped: null })] })
-    const sheet = await openSheet('/approvals?approval=apr_A')
+    const sheet = await openSheet('/chats?approval=apr_A')
     expect(sheet).toHaveTextContent('Already decided: approved.')
     expect(within(sheet).queryByTestId('approval-stopped')).toBeNull()
     expect(within(await screen.findByTestId('approvals-decided')).queryByTestId('decided-stopped')).toBeNull()
@@ -374,7 +374,7 @@ describe('the approval sheet', () => {
   })
 
   it('pressEverything finds no dead control with the sheet open over Approvals', async () => {
-    const report = await pressEverything('/approvals?approval=apr_1')
+    const report = await pressEverything('/chats?approval=apr_1')
     expect(report.pressed).toBeGreaterThan(0)
     expect(report.dead).toEqual([])
   }, 300_000)

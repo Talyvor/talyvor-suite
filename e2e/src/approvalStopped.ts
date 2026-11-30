@@ -33,9 +33,12 @@ interface Approval { id: string; agent_id: string; status: string; stopped?: { c
 /** The Decided row of approval `id` on Approvals, as its text reads; '' when there is none. */
 export type DecidedRow = (ctx: ScenarioCtx, id: string) => Promise<string>
 
-/** On Approvals in a tab of the owner's own: the Decided row of the approval, once it is drawn. */
+/**
+ * On Approvals in a tab of the owner's own: the Decided row of the approval, once it is drawn. B68.7 — Approvals' list,
+ * decided rows and all, is on Chats now (/approvals only redirects there).
+ */
 async function onScreen(ctx: ScenarioCtx, id: string): Promise<string> {
-  const page = await ctx.app.tab('/approvals')
+  const page = await ctx.app.tab('/chats')
   try {
     const row = page.locator(`[data-decided="${id}"]`)
     await row.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS }).catch(() => undefined)

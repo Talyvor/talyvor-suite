@@ -31,9 +31,12 @@ export type Decide = (ctx: ScenarioCtx, id: string, decision: 'approve' | 'deny'
 /** The Decided row of approval `id` on Approvals: its text, '' when there is none. */
 export type DecidedRow = (ctx: ScenarioCtx, id: string) => Promise<string>
 
-/** On approval `id`'s sheet over Approvals, in a tab of the owner's own: the note written, then Approve, or Decline and Decline. */
+/**
+ * On approval `id`'s sheet over Approvals, in a tab of the owner's own: the note written, then Approve, or Decline and
+ * Decline. B68.7 — over Chats now, at /chats?approval=<id> (/approvals only redirects there).
+ */
 async function onSheet(ctx: ScenarioCtx, id: string, decision: 'approve' | 'deny', note: string): Promise<string> {
-  const page = await ctx.app.tab(`/approvals?approval=${encodeURIComponent(id)}`)
+  const page = await ctx.app.tab(`/chats?approval=${encodeURIComponent(id)}`)
   try {
     const sheet = page.getByRole('dialog', { name: /wants to pay/ })
     const approve = sheet.getByRole('button', { name: 'Approve', exact: true })
@@ -58,9 +61,12 @@ async function onSheet(ctx: ScenarioCtx, id: string, decision: 'approve' | 'deny
   }
 }
 
-/** On Approvals in a tab of the owner's own: the Decided row of the approval, once it is drawn. */
+/**
+ * On Approvals in a tab of the owner's own: the Decided row of the approval, once it is drawn. B68.7 — Approvals' list,
+ * decided rows and all, is on Chats now (/approvals only redirects there).
+ */
 async function onScreen(ctx: ScenarioCtx, id: string): Promise<string> {
-  const page = await ctx.app.tab('/approvals')
+  const page = await ctx.app.tab('/chats')
   try {
     const row = page.locator(`[data-decided="${id}"]`)
     await row.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS }).catch(() => undefined)

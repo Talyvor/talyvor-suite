@@ -148,8 +148,15 @@ const EMPTY_BRANCH = /\.length\s*===\s*0/g
  */
 const DECL = /^(?:export\s+)?(?:default\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*[:=])/gm
 
-/** A failure state being read. `PanelFailure`/`Failed` are handed `q.error`, so both are covered. */
-const ERROR_TESTED = /\.isError\b|\.error\b/
+/**
+ * A failure state being read. `PanelFailure`/`Failed` are handed `q.error`, so both are covered.
+ *
+ * B68.7 — and a failure DESTRUCTURED out of a read and then branched on: `const { rows, error } = useActivity()` and
+ * `{error ? <failure/> : rows.length === 0 ? …}` (Activity.tsx's LatestActivity, Money's Latest card). Only a bare
+ * `error` that a ternary or `&&` TESTS counts — not one merely passed along (`readFailure(error, …)`), not a string
+ * (`tone="error"`), not `error ?? x` or `error?.message`. The control below pins each direction.
+ */
+const ERROR_TESTED = /\.isError\b|\.error\b|(?<![\w.$'"-])error\s*(?:\?(?![.?])|&&)/
 
 export type Branch = { file: string; line: number; scope: string; guarded: boolean }
 
@@ -257,6 +264,18 @@ describe('an empty state must not be what a refused read looks like', () => {
       })
       .filter((f) => f.raw !== f.seen)
     expect(eaten, 'the comment stripper blanked a live empty branch').toEqual([])
+  })
+
+  // B68.7 — the destructured arm, both directions: a bare `error` branched on guards; one only passed along, a string
+  // and a nullish fallback do not.
+  it('counts a destructured failure only where it is branched on', () => {
+    const guarded = (body: string) => findEmptyBranches(`export function P() {\n  const { rows, error } = useRead()\n  return (<div>${body}</div>)\n}\n`)[0].guarded
+    expect(guarded('{error ? <Failed /> : rows.length === 0 ? <Empty /> : <List />}')).toBe(true)
+    expect(guarded('{error && <Failed />}{rows.length === 0 ? <Empty /> : <List />}')).toBe(false)
+    expect(guarded('{rows.length === 0 ? <Empty /> : <List />}')).toBe(false)
+    expect(guarded('<Chip tone="error" />{show(error)}{rows.length === 0 ? <Empty /> : <List />}')).toBe(false)
+    const fallback = findEmptyBranches('export function P() {\n  const { rows, error } = useRead()\n  const why = error ?? null\n  return rows.length === 0 ? <Empty why={why} /> : <List />\n}\n')
+    expect(fallback.map((b) => b.guarded)).toEqual([false])
   })
 
   it('every empty-collection branch has a failure state tested before it', () => {

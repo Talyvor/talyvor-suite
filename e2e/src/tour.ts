@@ -4,7 +4,8 @@
 //   every-screen  every screen a customer can open, opened as a person does: the console's own heading
 //                 names it (a page in the right panel, its panel; a public page shows a heading), nothing
 //                 says "Nothing at this address", and while it loads the browser sees no page error and the
-//                 BFF answers no 5xx. A screen of an area the workspace does not have goes Home (B59.2).
+//                 BFF answers no 5xx. A screen of an area the workspace does not have goes Home (B59.2): to /, which
+//                 since B68.7 opens Chats.
 //   lens-reads    every read of the Lens API a customer's key can make (GET, no parameter but the
 //                 workspace) answers within 15 s and never with a server error.
 //
@@ -39,6 +40,9 @@ export const SWITCHED_OFF: Readonly<Record<string, { to: string; heading: string
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
+/** B68.7 — where / (Home, until then) lands: Chats, at /chats, under its heading. */
+export const FIRST_SCREEN = { path: '/chats', heading: 'Chats' } as const
+
 /** B17.529 — the web app's AREA_PATHS (apps/web/src/lib/workspaceAreas.tsx): each address and the area it belongs to. */
 export function areaPathsFrom(src: string): { path: string; area: string }[] {
   return [...src.matchAll(/\{\s*path:\s*'([^']+)',\s*area:\s*'([^']+)'\s*\}/g)].map((m) => ({ path: m[1], area: m[2] }))
@@ -51,7 +55,8 @@ export function areaOf(path: string, areaPaths: readonly { path: string; area: s
 }
 
 /**
- * B17.529 — whether a screen's area is off for this workspace: then its address goes to Home by design (B59.2). Read
+ * B17.529 — whether a screen's area is off for this workspace: then its address goes to Home by design (B59.2) — to /,
+ * which opens Chats since B68.7 (FIRST_SCREEN). Read
  * once a run from the BFF, as the console reads it; undefined while it is not known, so nothing is excused.
  */
 interface OffArea {
@@ -84,19 +89,21 @@ async function visit(ctx: ScenarioCtx, page: Page, origin: string, path: string,
     const h1 = (name: string) => page.getByRole('heading', { level: 1, name, exact: true })
     const named = screen.panel === undefined ? h1(screen.feature) : h1(screen.feature).or(page.getByRole('dialog', { name: screen.feature, exact: true }))
     const switched = SWITCHED_OFF[screen.path]
-    // The heading a screen may show instead: where its switch sends a person, or Home for an area that may be off.
-    const instead = switched?.heading ?? (areaOf(screen.path, offArea.paths) === undefined ? undefined : 'Home')
+    // The heading a screen may show instead: where its switch sends a person, or the first screen (Chats, B68.7) for an
+    // area that may be off.
+    const instead = switched?.heading ?? (areaOf(screen.path, offArea.paths) === undefined ? undefined : FIRST_SCREEN.heading)
     const heading = screen.public === true
       ? page.getByRole('heading').first()
       : instead === undefined ? named.first() : named.or(h1(instead)).first()
     let shown = await heading.waitFor({ state: 'visible', timeout: HEADING_TIMEOUT_MS }).then(() => true, () => false)
     await page.waitForLoadState('networkidle', { timeout: SETTLE_TIMEOUT_MS }).catch(() => undefined)
     if (shown && instead !== undefined && (await named.count()) === 0) {
-      // The other heading showed: right only on the screen the switch sends a person to, or Home when the area is off.
+      // The other heading showed: right only on the screen the switch sends a person to, or the first screen when the
+      // area is off.
       const at = new URL(page.url()).pathname
-      const area = switched === undefined && at === '/' ? await offArea.off(screen) : undefined
+      const area = switched === undefined && at === FIRST_SCREEN.path ? await offArea.off(screen) : undefined
       if (switched !== undefined && at === switched.to) off = `switched off, so it lands on ${switched.to} — ${switched.why}`
-      else if (area !== undefined) off = `its area, ${area}, is off for this workspace, so it lands on Home (B59.2)`
+      else if (area !== undefined) off = `its area, ${area}, is off for this workspace, so it lands on ${FIRST_SCREEN.heading} (B59.2, B68.7)`
       else shown = false
     }
     if (!shown) {
@@ -229,7 +236,8 @@ export function brandPlanes(): Scenario {
     items: ['B29.2', 'B58.16', 'B17.475', 'B17.567'],
     title: 'in the dark theme the page canvas is Pocket’s page and the sidebar is its glass, set apart by its hairline',
     run: async (ctx) => {
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen is Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab(FIRST_SCREEN.path)
       try {
         await page.locator('aside[aria-label="Primary"]').waitFor({ state: 'attached', timeout: HEADING_TIMEOUT_MS })
         // The theme a person picks is the attribute on <html>; setting it here leaves their stored choice alone.
@@ -251,7 +259,7 @@ export function brandPlanes(): Scenario {
         if (!seen.blur.includes(SIDEBAR_BLUR)) wrong.push(`the sidebar's glass is ${seen.blur}, not over a ${SIDEBAR_BLUR}`)
         return wrong.length === 0
           ? { pass: true, detail: `dark canvas ${seen.canvas} and the sidebar's glass ${seen.sidebar} over ${seen.blur} with its hairline ${seen.hairline}, as Pocket Live draws them` }
-          : { pass: false, detail: wrong.join('; '), where: ['/'] }
+          : { pass: false, detail: wrong.join('; '), where: [FIRST_SCREEN.path] }
       } finally {
         await page.close()
       }
@@ -265,28 +273,36 @@ export function brandPlanes(): Scenario {
  * bar holds the search that opens ⌘K, Pause every agent and the avatar to Settings, with no page title or Sign out.
  * B17.520 — the cloud is the row's own, or (B61.74) the sliding marker's while it sits under the row. B17.568 — the
  * cloud and the ink are read in the sidebar, where the row sits, so on the glass they are the glass's.
+ * B68.7 — the rail of four: each entry's icon is 22px over its word, the selected entry on /chats is Chats (its count of
+ * what waits is not part of its name), and the top bar has lost the avatar: Settings is the rail's own entry.
  */
+export const RAIL_ICON_PX = 22
+
+/** B68.7 — an entry's words without the count of what waits drawn at its top ("Chats2 waiting" is Chats). */
+export const entryName = (text: string): string => text.replace(/\s*\d+ waiting$/, '').trim()
+
 export function appShell(): Scenario {
   return {
     id: 'app-shell',
     owner: 'talyvor-suite',
     items: ['B29.7', 'B57.8'],
-    title: 'every sidebar row carries its icon, the selected row is ink on the cloud, and the top bar is search, Pause every agent and the avatar',
+    title: 'every rail entry carries its icon, the selected entry is ink on the cloud, and the top bar is search and Pause every agent, with no avatar',
     run: async (ctx) => {
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen is Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab(FIRST_SCREEN.path)
       try {
         const nav = page.getByRole('navigation', { name: 'Sections' })
         await nav.locator('a[aria-current="page"]').waitFor({ timeout: HEADING_TIMEOUT_MS })
         await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
         await page.waitForTimeout(400)
-        const seen = await page.evaluate(() => {
+        const seen = await page.evaluate((iconPx) => {
           const nav = document.querySelector('nav[aria-label="Sections"]')!
           // The logo is named, not a row; Privacy and Terms are the two policy links at the foot, with no icon.
           const rows = Array.from(nav.querySelectorAll('a[href]:not([aria-label])')).filter((a) => !['/privacy', '/terms'].includes(a.getAttribute('href') ?? ''))
           const bare = rows
             .filter((a) => {
               const svg = a.querySelector('svg[data-icon]')
-              return svg === null || svg.getBoundingClientRect().width !== 20
+              return svg === null || svg.getBoundingClientRect().width !== iconPx
             })
             .map((a) => (a.textContent ?? '').trim())
           const active = nav.querySelector('a[aria-current="page"]')
@@ -326,14 +342,15 @@ export function appShell(): Scenario {
             links: named('a[href]'),
             title: bar?.querySelector('h1')?.textContent ?? null,
           }
-        })
+        }, RAIL_ICON_PX)
+        seen.active = seen.active === null ? null : entryName(seen.active)
         ctx.evidence.push({
           note: `${seen.rows} sidebar rows, ${seen.bare.length} without an icon; selected "${seen.active}" ${seen.activeInk} on ${seen.activeBg === 'rgba(0, 0, 0, 0)' && seen.marker?.under ? `its marker ${seen.marker.bg}` : seen.activeBg}; top bar: ${[...seen.buttons, ...seen.links].join(' · ')}`,
         })
         const wrong: string[] = []
         if (seen.rows === 0) wrong.push('the sidebar has no rows')
-        if (seen.bare.length > 0) wrong.push(`no 20px icon on ${seen.bare.join(', ')}`)
-        if (seen.active !== 'Home') wrong.push(`on / the selected row is ${seen.active ?? 'nothing'}, not Home`)
+        if (seen.bare.length > 0) wrong.push(`no ${RAIL_ICON_PX}px icon on ${seen.bare.join(', ')}`)
+        if (seen.active !== FIRST_SCREEN.heading) wrong.push(`on ${FIRST_SCREEN.path} the selected row is ${seen.active ?? 'nothing'}, not ${FIRST_SCREEN.heading}`)
         const m = seen.marker
         const onMarker = m !== null && m.under && m.opacity === '1' && m.bg === seen.cloud
         if (seen.activeBg !== seen.cloud && !onMarker) {
@@ -343,12 +360,13 @@ export function appShell(): Scenario {
         if (seen.activeInk !== seen.ink) wrong.push(`the selected row is ${seen.activeInk}, not the ink ${seen.ink}`)
         if (!seen.buttons.some((b) => b.startsWith('Search agents, payees, bills'))) wrong.push('the top bar has no search')
         if (!seen.buttons.includes('Pause every agent') && !seen.buttons.includes('Start every agent again')) wrong.push('the top bar has no Pause every agent')
-        if (!seen.links.includes('Settings and sign out')) wrong.push('the top bar has no avatar to Settings')
+        // B68.7 — the avatar left the top bar: Settings is the rail's own entry.
+        if (seen.links.includes('Settings and sign out')) wrong.push('the top bar still carries the avatar to Settings')
         if (seen.buttons.includes('Sign out')) wrong.push('Sign out is still in the top bar')
         if (seen.title !== null) wrong.push(`the top bar still carries the title "${seen.title}"`)
         return wrong.length === 0
-          ? { pass: true, detail: `all ${seen.rows} sidebar rows carry an icon; Home is ink on the cloud; the top bar is search, Pause every agent and the avatar` }
-          : { pass: false, detail: wrong.join('; '), where: ['/'] }
+          ? { pass: true, detail: `all ${seen.rows} rail entries carry a ${RAIL_ICON_PX}px icon; ${FIRST_SCREEN.heading} is ink on the cloud; the top bar is search and Pause every agent, with no avatar` }
+          : { pass: false, detail: wrong.join('; '), where: [FIRST_SCREEN.path] }
       } finally {
         await page.close()
       }
@@ -357,29 +375,38 @@ export function appShell(): Scenario {
 }
 
 /**
+ * B68.7 — Home is Money now, unchanged, at /money, with a Latest card whose See all opens Activity (which left the
+ * sidebar). Agents' See all still links /agents, which lands on the agents list: Chats with its Agents filter.
+ *
  * B29.8 — each link Home offers opens its own screen. B57.18: Home is the launch pack's W2 — the greeting, then the total
  * with Add money and Pay, the agents with See all and the plan, and the cards — so the links clicked are those; the products
  * are in the sidebar. B61.80: Add money (was Top up) opens Wallets at its sheet. Each is clicked from a freshly opened Home, as a person does, and must land on its route with the
  * console's own heading naming the page there — not the catch-all's "Not found".
  */
-export const HOME_CARDS: readonly { title: string; path: string; heading: string; href?: string }[] = [
+export const HOME_CARDS: readonly { title: string; path: string; heading: string; href?: string; search?: string }[] = [
   { title: 'Add money', path: '/money/wallets', heading: 'Wallets', href: '/money/wallets?do=top-up' },
   { title: 'Pay', path: '/money/pay', heading: 'Pay' },
-  { title: 'See all', path: '/agents', heading: 'Agents' },
+  // B68.7 — /agents lands on Chats with its Agents filter.
+  { title: 'See all', path: '/chats', search: '?filter=agents', heading: 'Chats', href: '/agents' },
   // B17.492 — the Cards card's See all opens the Cards tab, as design/pocket-live draws it.
   { title: 'See all', path: '/cards', heading: 'Cards' },
+  // B68.7 — Latest's See all opens Activity, which left the sidebar for Money.
+  { title: 'See all', path: '/activity', heading: 'Activity' },
 ]
+
+/** B68.7 — Home's content is Money's, at /money. */
+export const HOME_PATH = '/money'
 
 export function homeCards(): Scenario {
   return {
     id: 'home-cards',
     owner: 'talyvor-suite',
-    title: 'Home greets the person and each of its links opens its own screen',
+    title: 'Money (Home until B68.7) greets the person and each of its links opens its own screen',
     run: async (ctx) => {
       const wrong: string[] = []
       const landed: string[] = []
       for (const card of HOME_CARDS) {
-        const page = await ctx.app.tab('/')
+        const page = await ctx.app.tab(HOME_PATH)
         try {
           await page.getByRole('heading', { level: 2, name: /^Good (morning|afternoon|evening)/ }).waitFor({ timeout: HEADING_TIMEOUT_MS })
           const link = page.locator(`main a[href="${card.href ?? card.path}"]`).filter({ hasText: card.title })
@@ -387,14 +414,17 @@ export function homeCards(): Scenario {
           // the agents and the account are read. Counting the link straight after the greeting found none of them.
           await link.first().waitFor({ timeout: HEADING_TIMEOUT_MS }).catch(() => undefined)
           if ((await link.count()) < 1) {
-            wrong.push(`Home has no "${card.title}" link to ${card.path}`)
+            wrong.push(`Money has no "${card.title}" link to ${card.href ?? card.path}`)
             continue
           }
           await link.first().click()
-          await page.waitForURL((u) => u.pathname === card.path, { timeout: HEADING_TIMEOUT_MS }).catch(() => undefined)
-          const at = new URL(page.url()).pathname
-          if (at !== card.path) {
-            wrong.push(`the ${card.title} card opened ${at}, not ${card.path}`)
+          const want = card.path + (card.search ?? '')
+          const reached = (u: URL) => u.pathname === card.path && (card.search === undefined || u.search === card.search)
+          await page.waitForURL(reached, { timeout: HEADING_TIMEOUT_MS }).catch(() => undefined)
+          const url = new URL(page.url())
+          const at = card.search === undefined ? url.pathname : url.pathname + url.search
+          if (!reached(url)) {
+            wrong.push(`the ${card.title} card opened ${at}, not ${want}`)
             continue
           }
           const title = page.locator('main h1')
@@ -409,7 +439,7 @@ export function homeCards(): Scenario {
       ctx.evidence.push({ note: `Home's cards: ${landed.join(', ') || 'none landed'}` })
       return wrong.length === 0
         ? { pass: true, detail: `all ${HOME_CARDS.length} Home links open their screen: ${landed.join(', ')}` }
-        : { pass: false, detail: wrong.join('; '), where: ['/'] }
+        : { pass: false, detail: wrong.join('; '), where: [HOME_PATH] }
     },
   }
 }
@@ -433,12 +463,15 @@ export function homeCards(): Scenario {
  * - Royalties, the Ledger and Spend and routing are LXC's and the old gateway's (B61.17, B61.3): a workspace without
  *   the gateway area is sent Home from them, so they are not wallet screens at launch.
  */
-export const WALLET_SCREENS = [
-  { path: '/agents', title: 'Agents', filled: 'New agent' },
-  { path: '/approvals', title: 'Approvals', filled: null },
+export const WALLET_SCREENS: readonly { path: string; title: string; filled: string | null; approvals: boolean }[] = [
+  // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+  { path: '/chats?filter=agents', title: 'Chats', filled: 'New agent', approvals: false },
+  // B68.7 — Approvals is Chats: what waits (Approvals filled nothing), then the agents list, whose New agent is the one
+  // filled action on the page; every waiting request still carries its Review.
+  { path: '/chats', title: 'Chats', filled: 'New agent', approvals: true },
   // B57.24 — Statements' two downloads are Pocket's secondary buttons, as w-stmt-research draws them: nothing is filled.
-  { path: '/statements', title: 'Statements', filled: null },
-] as const
+  { path: '/statements', title: 'Statements', filled: null, approvals: false },
+]
 
 export function walletBrand(): Scenario {
   return {
@@ -467,7 +500,8 @@ export function walletBrand(): Scenario {
           await page
             .waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'), undefined, { timeout: SETTLE_TIMEOUT_MS })
             .catch(() => undefined)
-          const at = new URL(page.url()).pathname
+          // B68.7 — the address with its query: Chats with the Agents filter is not Chats.
+          const at = ((u) => u.pathname + u.search)(new URL(page.url()))
           const seen = await page.evaluate(() => {
             const main = document.querySelector('main')
             if (!main) return null
@@ -521,9 +555,9 @@ export function walletBrand(): Scenario {
           else if (seen.unread === 'Reading…') wrong.push(`${screen.path} still says "Reading…" after ${HEADING_TIMEOUT_MS / 1000}s`)
           if (seen.offPlane.length > 0) wrong.push(`${screen.path}: ${seen.offPlane.length} card(s) neither cloud nor the page with its shadow: ${seen.offPlane.join(', ')}`)
           if (seen.notFigure.length > 0) wrong.push(`${screen.path}: amounts off the figure face: ${seen.notFigure.slice(0, 3).join('; ')}`)
-          if (screen.path === '/approvals') {
-            if (seen.reviewed !== seen.waiting) wrong.push(`Approvals: ${seen.waiting - seen.reviewed} waiting request(s) without a Review`)
-            if (pending > 0 && seen.waiting === 0) wrong.push(`Lens has ${pending} approval(s) pending; Approvals shows none waiting`)
+          if (screen.approvals) {
+            if (seen.reviewed !== seen.waiting) wrong.push(`${screen.path}: ${seen.waiting - seen.reviewed} waiting request(s) without a Review`)
+            if (pending > 0 && seen.waiting === 0) wrong.push(`Lens has ${pending} approval(s) pending; ${screen.path} shows none waiting`)
           }
         } finally {
           await page.close()

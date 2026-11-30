@@ -8,8 +8,11 @@ import { areaSource } from './lib/workspaceAreas'
 // left it opens from where a person looks for it: Activity's tabs, Pay's Invoices tab on a Business, and Settings' Plan
 // and (on a Business) Developers rows. Spend and routing and the Try pages are the old gateway's. B57.171 — the rows in
 // Pocket Live's words: Activity's All first, Pay's every page the account has, Plan's line and Developer tools.
+//
+// B68.7 — the seven became the rail of four, Chats first (talyvor-chat CHAT-DESIGN.md 1): Agents and Approvals are in
+// Chats, Pay and Activity open from Money. The file keeps its name; the list it pins is the four.
 
-const SEVEN = ['Home', 'Agents', 'Cards', 'Pay', 'Approvals', 'Activity', 'Settings']
+const FOUR = ['Chats', 'Money', 'Cards', 'Settings']
 
 async function at(address: string, account_type: 'business' | 'personal') {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -39,9 +42,9 @@ afterEach(() => {
 describe.each(['business', 'personal'] as const)('a %s account', (type) => {
   const business = type === 'business'
 
-  it('the sidebar is exactly the seven, in order', async () => {
-    const { nav } = await at('/', type)
-    expect(rows(nav)).toEqual(SEVEN)
+  it('the sidebar is exactly the four, in order', async () => {
+    const { nav } = await at('/chats', type)
+    expect(rows(nav)).toEqual(FOUR)
   })
 
   it('Activity opens Spending, Budgets, Subscriptions and Statements as its tabs, All first', async () => {
@@ -95,7 +98,7 @@ describe.each(['business', 'personal'] as const)('a %s account', (type) => {
   })
 
   it('the command palette finds each moved page under its new place', async () => {
-    await at('/', type)
+    await at('/chats', type)
     fireEvent.click(screen.getByRole('button', { name: 'Search agents, payees, bills… or type a command' }))
     const options = within(screen.getByRole('listbox', { name: 'Commands' }))
       .queryAllByRole('option')
@@ -108,12 +111,13 @@ describe.each(['business', 'personal'] as const)('a %s account', (type) => {
 })
 
 describe('the old gateway (B61.3)', () => {
-  it('Spend and routing and the Try pages open Home, with nothing linking them', async () => {
+  // B68.7 — the first screen is Chats, so the area redirect's "/" ends there.
+  it('Spend and routing and the Try pages open Chats, with nothing linking them', async () => {
     areaSource.read = () => Promise.resolve([])
     areaSource.initial = []
     for (const path of ['/spend', '/features/try/tare', '/features/try/conversion']) {
       const { nav } = await at(path, 'business')
-      await waitFor(() => expect(window.location.pathname).toBe('/'))
+      await waitFor(() => expect(window.location.pathname).toBe('/chats'))
       expect(within(nav).queryAllByRole('link').map((a) => a.getAttribute('href'))).not.toContain('/spend')
       cleanup()
       queryClient.clear()

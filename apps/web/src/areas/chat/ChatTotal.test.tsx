@@ -50,7 +50,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('a running total for the conversation (B28.101)', () => {

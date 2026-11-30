@@ -60,7 +60,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 async function openProfile() {
@@ -194,7 +194,7 @@ describe('the end of sign-up', () => {
     return render(<App />)
   }
 
-  it('asks once with nothing picked, and Yes then Open my account turns on being found by phone number and opens Home', async () => {
+  it('asks once with nothing picked, and Yes then Open my account turns on being found by phone number and opens Chats (B68.7: the first screen)', async () => {
     await openEnd()
     expect(await screen.findByRole('heading', { name: QUESTION })).toBeInTheDocument()
     expect(screen.getByText('So people can pay you by your name or phone number.')).toBeInTheDocument()
@@ -203,15 +203,15 @@ describe('the end of sign-up', () => {
     for (const r of screen.getAllByRole('radio')) expect(r).not.toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /Yes, find me/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Open my account' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     expect(posts).toEqual([{ by_phone: true }])
   })
 
-  it('No switches nothing on, opens Home, and is not asked again', async () => {
+  it('No switches nothing on, opens Chats (B68.7), and is not asked again', async () => {
     const view = await openEnd()
     fireEvent.click(await screen.findByRole('radio', { name: /^No/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Open my account' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     expect(posts).toEqual([])
     view.unmount()
     queryClient.clear()

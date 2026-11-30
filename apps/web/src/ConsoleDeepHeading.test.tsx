@@ -372,9 +372,15 @@ describe('no page inside the console shell renders its own h1', () => {
     const sources = CONSOLE_AREAS.flatMap((d) =>
       tsxFilesUnder(d).map((f) => readFileSync(f, 'utf8')),
     ).join('\n')
+    // B68.7 — the four addresses the rail of four replaced render App.tsx's <Moved />, a <Navigate> and nothing else: no
+    // page, so no file to census (the page they land on is a route of its own, checked here). Pinned as a literal, so the
+    // exemption cannot grow by a page being turned into a redirect quietly.
+    const moved = CONSOLE_ROUTES.filter((r) => (r.element.type as { name?: string }).name === 'Moved').map((r) => r.path)
+    expect(moved).toEqual(['/', '/approvals', '/pay', '/agents'])
     for (const route of CONSOLE_ROUTES) {
       const name = (route.element.type as { name?: string }).name
       expect(name, `${route.path} renders an anonymous component, so it cannot be located`).toBeTruthy()
+      if (name === 'Moved') continue
       expect(
         sources.includes(`export function ${name}`) || sources.includes(`export const ${name}`),
         `${route.path} renders <${name} />, which is not exported from any of ${CONSOLE_AREAS.join(

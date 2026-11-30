@@ -22,6 +22,9 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/pay/:token': '/pay/inv_sample',
   '/docs/s/:token': '/docs/s/doc_sample',
   '/': '/',
+  '/chats': '/chats',
+  '/money': '/money',
+  '/pay': '/pay',
   '/approvals': '/approvals',
   '/statements': '/statements',
   '/overview': '/overview',
@@ -101,16 +104,15 @@ export const SHOT_ROUTES: Record<string, string> = {
 
 /**
  * B61.98 — the pages `pocket:shots <item> --pixels` holds to contrast on the real pixels over the moving background: the
- * seven sidebar pages, then sign-in and sign-up signed out, and the welcome a workspace with no name yet is shown.
+ * rail's four pages (B68.7) and Pay and Activity, which open from Money, then sign-in and sign-up signed out, and the welcome a workspace with no name yet is shown.
  */
 export const BACKGROUND_PAGES: { route: string; answers?: Record<string, unknown> }[] = [
-  { route: '/' },
-  { route: '/agents' },
+  { route: '/chats' },
+  { route: '/money' },
   { route: '/cards' },
-  { route: '/money/pay' },
-  { route: '/approvals' },
-  { route: '/activity' },
   { route: '/settings' },
+  { route: '/money/pay' },
+  { route: '/activity' },
   { route: '/signin', answers: { '/auth/me': { authenticated: false } } },
   { route: '/signup', answers: { '/auth/me': { authenticated: false } } },
   { route: '/welcome', answers: { '/api/workspace/name': { id: 'ws_nicks_team', name: '' } } },

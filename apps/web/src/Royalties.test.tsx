@@ -27,17 +27,19 @@ describe('Royalties sits under Statements', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
   })
 
-  it('B57.8 — Royalties left the sidebar for Pocket’s rows; the Activity row stays marked on it (B61.3), and no Earnings', async () => {
+  // B68.7 — Activity left the rail for Money, so Money is the entry marked on it.
+  it('B57.8 — Royalties left the sidebar for Pocket’s rows; the Money entry is marked on it (B61.3, B68.7), and no Earnings', async () => {
     window.history.pushState({}, '', '/statements/royalties')
     render(<App />)
     const nav = await screen.findByRole('navigation', { name: /sections/i })
     const names = within(nav).getAllByRole('link').map((a) => a.textContent)
     expect(names).not.toContain('Royalties')
     expect(names).not.toContain('Earnings')
-    expect(within(nav).getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Money' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).queryByRole('link', { name: 'Activity' })).toBeNull()
   })
 
   it('the old /earnings address lands on Royalties', async () => {

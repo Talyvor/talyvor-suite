@@ -35,7 +35,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 const frame = () => screen.getByTitle('Launch plan, drawn as a page') as HTMLIFrameElement

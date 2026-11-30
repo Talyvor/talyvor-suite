@@ -62,7 +62,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 const field = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })

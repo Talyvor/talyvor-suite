@@ -39,6 +39,26 @@ const path = (url: string): string => {
   }
 }
 
+/** The address and its query, as a person reads it in the address bar. */
+const shown = (url: string): string => {
+  try {
+    const u = new URL(url)
+    return u.pathname + u.search
+  } catch {
+    return url
+  }
+}
+
+/** B68.7 — the agents list: Chats with its Agents filter, where /agents now lands. */
+const agentsList = (url: string): boolean => {
+  try {
+    const u = new URL(url)
+    return u.pathname === '/chats' && u.searchParams.get('filter') === 'agents'
+  } catch {
+    return false
+  }
+}
+
 /** The oracle: every way B28.10 can be taken away, each named. */
 export function royaltiesVerdict(seen: RoyaltiesSeen): { pass: boolean; detail: string } {
   const wrong: string[] = []
@@ -76,8 +96,9 @@ export function royaltiesVerdict(seen: RoyaltiesSeen): { pass: boolean; detail: 
   const earningsRow = seen.nav.find((l) => l.name === 'Earnings' || path(l.href) === '/earnings')
   if (earningsRow !== undefined) wrong.push(`the sidebar still lists "${earningsRow.name}" at ${path(earningsRow.href)}`)
 
-  if (!seen.billing.text.includes('Fund your agents') || path(seen.billing.fund) !== '/agents') {
-    wrong.push(`Billing's "Fund your agents" went to ${path(seen.billing.fund) || 'nowhere'}, not Agent Wallets`)
+  // B68.7 — the agents list is Chats with its Agents filter; the link's /agents lands there.
+  if (!seen.billing.text.includes('Fund your agents') || !agentsList(seen.billing.fund)) {
+    wrong.push(`Billing's "Fund your agents" went to ${shown(seen.billing.fund) || 'nowhere'}, not the agents list (/chats?filter=agents)`)
   }
 
   if (seen.overview.text.includes('LENS is earned, not bought')) wrong.push('Overview still says "LENS is earned, not bought"')

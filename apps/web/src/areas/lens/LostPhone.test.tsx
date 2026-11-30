@@ -103,7 +103,7 @@ afterEach(() => {
   forgetRecoveryCode()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('a lost phone, locked out and replaced by a recovery passkey (B28.68)', () => {

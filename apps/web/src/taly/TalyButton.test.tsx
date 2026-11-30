@@ -59,12 +59,13 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('Taly’s button', () => {
   it.each([
-    ['Home', '/', /"Home" page/],
+    // B68.7 — the wallet home is Money, one address over, and named Money.
+    ['Money', '/money', /"Money" page/],
     ['an agent page', '/agents?agent=agt_research', /Researcher/],
     ['a room page', '/rooms/room_pricing', /Agent pricing research/],
   ])('answers "what is this?" about what %s shows', async (_, address, object) => {
@@ -73,7 +74,7 @@ describe('Taly’s button', () => {
     render(<App />)
     await screen.findByRole('navigation', { name: 'Sections' })
     // Wait for the page's own data, so Taly is told the screen rather than its spinner.
-    if (address !== '/') await screen.findAllByText(object, { selector: 'main *' })
+    if (address !== '/money') await screen.findAllByText(object, { selector: 'main *' })
     const answer = await ask('what is this?')
     await waitFor(() => expect(answer.textContent).toMatch(object))
     expect(asked).toHaveLength(1)

@@ -3,6 +3,7 @@ import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstac
 import {
   BrowserRouter,
   Link,
+  Navigate,
   Route,
   Routes,
   generatePath,
@@ -15,7 +16,7 @@ import {
   useNavigationType,
   type Location,
 } from 'react-router-dom'
-import { Logo, cn, inlineLink, useCalmMark } from '@talyvor/ui'
+import { LogoSymbol, cn, inlineLink, useCalmMark } from '@talyvor/ui'
 import {
   Button as PocketButton,
   CloseX,
@@ -55,15 +56,15 @@ import { CloseAccountScreen, HelpScreen, YourDataScreen } from './areas/lens/Hel
 import { CompanyDetailsScreen } from './areas/lens/CompanyDetails'
 import { TeamRolesScreen } from './areas/lens/TeamRoles'
 import { SignedInFooter } from './components/HelpLinks'
-import { HelpButton, HelpChatHost } from './components/HelpChat'
+import { HelpChatHost } from './components/HelpChat'
 import { YourAccountsHost, withAccountsOpen } from './areas/lens/YourAccounts'
 import { useCurrentAccount, useCurrentAccountWatch } from './areas/lens/accountsApi'
 import { Features } from './areas/lens/Features'
 import { AgentPage, AgentRulesPage } from './areas/lens/AgentPageRoute'
 import { BOOK_KEY } from './areas/lens/AgentBank'
-import { Agents } from './areas/lens/Agents'
+import { ChatsPage } from './areas/lens/ChatsPage'
 import { CardsScreen } from './areas/lens/Cards'
-import { ApprovalsScreen, StatementsScreen, usePendingApprovals } from './areas/lens/WalletScreens'
+import { StatementsScreen, usePendingApprovals } from './areas/lens/WalletScreens'
 import { ApprovalSheetHost } from './areas/lens/ApprovalSheet'
 import { MarketplaceArea } from './areas/marketplace/Marketplace'
 import { TryConversion, TryTare } from './areas/lens/TryIt'
@@ -206,9 +207,16 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   // B28.6 — the first screen after sign-in is the wallet home: total balance, credit not yet given to
   // agents, each agent's budget used, approvals waiting, the month forecast and pause-all. Overview —
   // what the workspace has, spends and earns across both tokens — moved one address over, unchanged.
-  { path: '/', title: 'Home', element: <Home /> },
-  // B28.7 — the wallet's own destinations, first in the sidebar after Home.
-  { path: '/approvals', title: 'Approvals', element: <ApprovalsScreen /> },
+  //
+  // B68.7 — Talyvor Chat Phase 1: the first screen after the passcode is Chats, and Home is Money, as it is, one address
+  // over. Every address the old sidebar had still lands (talyvor-chat CHAT-DESIGN.md 1): / and /approvals open Chats,
+  // /agents opens Chats with the Agents filter, /pay opens Pay. Until B68.8 draws the chat list, Chats is what waits for
+  // your yes and the agents list.
+  { path: '/', title: 'Chats', element: <Moved to="/chats" /> },
+  { path: '/chats', title: 'Chats', element: <ChatsPage /> },
+  { path: '/money', title: 'Money', element: <Home /> },
+  { path: '/approvals', title: 'Chats', element: <Moved to="/chats" /> },
+  { path: '/pay', title: 'Pay', element: <Moved to="/money/pay" /> },
   { path: '/statements', title: 'Statements', element: <StatementsScreen /> },
   { path: '/overview', title: 'Overview', element: <Overview /> },
   { path: '/ledger', title: 'Ledger', element: <Ledger /> },
@@ -256,7 +264,7 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   { path: '/keys', title: 'API keys', element: <Keys /> },
   // B19.4 — each AI agent's own wallet: balance, rules, statement, payments and approvals. B57.8: Pocket's Agents.
   // B57.19 — the agents as Pocket's w-agents, and New agent with the plan's limit said first.
-  { path: '/agents', title: 'Agents', element: <Agents /> },
+  { path: '/agents', title: 'Chats', element: <Moved to="/chats" filter="agents" /> },
   // B57.16 — an agent's rules: today's agent view with that agent open, until B57.23 draws them.
   // B57.20 — an agent's page, from one read; today's agent view under it until B57.21 and B57.22 redraw the rest.
   { path: '/agents/:id', title: 'Agents', element: <AgentPage /> },
@@ -466,6 +474,7 @@ function PagePanel({ place, onClose }: { place: PanelPlace; onClose: () => void 
  * so the browser opens the new tab it was asked for.
  *
  * B57.8 — drawn as Pocket's row (pocket.css .nav a): its line icon, the label, and the selected row on cloud.
+ * B68.7 — an entry of the rail of four: 64 high, its icon over its word, and the count of what waits at its top.
  */
 function NavDestination({
   to,
@@ -492,18 +501,18 @@ function NavDestination({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex items-center gap-3 rounded-tile px-2.5 py-2 text-body font-semibold',
+        'relative flex h-16 w-full flex-col items-center justify-center gap-1 rounded-tile text-caption font-semibold',
         active ? cn('text-ink', !marked && 'bg-cloud') : 'text-ink-2',
         pocketFocusRing,
       )}
     >
-      <PocketIcon name={icon} />
-      <span className="min-w-0 truncate">{label}</span>
+      <PocketIcon name={icon} size={22} />
+      <span className="max-w-full truncate">{label}</span>
       {badge ? (
         // Your move: what waits for you (pocket.css .nav a .n), in the tangerine that may carry words.
         <span
           data-tangerine="your-move"
-          className="ml-auto grid h-5.5 min-w-5.5 place-items-center rounded-pill bg-tangerine-50 px-1.5 font-figure text-caption text-tangerine-ink"
+          className="absolute left-1/2 top-1 ml-1.5 grid h-4.5 min-w-4.5 place-items-center rounded-pill bg-tangerine-50 px-1 font-figure text-caption text-tangerine-ink ring-2 ring-page"
         >
           {badge}
           <span className="sr-only"> waiting</span>
@@ -541,51 +550,27 @@ const under = (pathname: string, ...paths: string[]) =>
 function Sidebar() {
   const { pathname, search } = useLocation()
   const pending = usePendingApprovals()
-  // B46.16 — the name sign-up gave the workspace, under the brand. B61.151 — of the account the session is in, as
-  // "Your accounts" marks it, never a name read for one it has left. B55.39 — never Lens's id for it.
+  // B46.16 — the name sign-up gave the workspace. B61.151 — of the account the session is in, as "Your accounts" marks
+  // it, never a name read for one it has left. B55.39 — never Lens's id for it.
   const workspace = useCurrentAccount()
   const workspaceLabel = workspace.name ?? 'Your workspace'
-  // B59.10 — the account's type and kind: its chip under the name.
+  // B59.10 — the account's type and kind, said with its name.
   const account = useAccount()
   const marker = useNavMarker(pathname)
   const item = (to: string, label: string, icon: PocketIconName, active: boolean, badge?: number | null) => (
     <NavDestination to={to} label={label} icon={icon} active={active} marked={marker.placed} badge={badge} />
   )
-  // B61.3 — the approved seven (launch-pack DESIGN.md W2) and nothing else: every page that left the sidebar opens from
-  // the one it belongs to (Activity's and Pay's tabs, Settings' Plan and Developers rows), and ⌘K finds it there.
+  // B68.7 — the rail of four (talyvor-chat CHAT-DESIGN.md 1), in place of B61.3's seven: Agents and Approvals are in
+  // Chats, Pay and Activity open from Money, and ⌘K finds every page where it now lives.
+  const money = under(pathname, '/money', '/activity', '/statements') && !under(pathname, '/money/card', '/money/plans')
   return (
-    <nav className="flex flex-1 flex-col" aria-label="Sections">
-      {/* B57.6 — the kit's small drawing at 144 px, light or dark by the theme, to Home. */}
-      <Link to="/" aria-label="Talyvor, Home" className={cn('flex self-start rounded-tile px-2 pb-3.5 pt-1', pocketFocusRing)}>
-        <Logo width={144} />
+    <nav className="flex w-full flex-1 flex-col items-center gap-3" aria-label="Sections">
+      {/* B68.7 — the small symbol at 54, light or dark by the theme, to Chats. */}
+      <Link to="/chats" aria-label="Talyvor, Chats" className={cn('grid h-11 place-items-center rounded-tile', pocketFocusRing)}>
+        <LogoSymbol width={54} />
       </Link>
-      {!workspace.known ? null : (
-        // B61.9 — the account tile opens "Your accounts", over the page it is pressed on.
-        <Link
-          to={withAccountsOpen(pathname, search)}
-          aria-label={`Switch account. ${workspaceLabel}${account.account ? `, ${accountChip(account.account)}` : ''}`}
-          className={cn('mb-2.5 flex items-center gap-2.5 rounded-inset bg-cloud p-2.5 text-left', pocketFocusRing)}
-          data-testid="sidebar-workspace"
-        >
-          <span aria-hidden="true" className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-tile bg-cloud-2 font-bold text-ink">
-            {workspaceLabel.charAt(0).toUpperCase()}
-          </span>
-          <div className="grid min-w-0 justify-items-start gap-1">
-            <span className="max-w-full truncate text-body font-semibold text-ink" title={workspaceLabel} data-testid="sidebar-workspace-name">
-              {workspaceLabel}
-            </span>
-            {/* B59.10 — the switcher's chip, "Business · Hybrid", once Lens has said which. */}
-            {account.account ? (
-              <span className="rounded-pill bg-cloud-2 px-2 text-caption text-ink" data-testid="sidebar-account-chip">
-                {accountChip(account.account)}
-              </span>
-            ) : null}
-          </div>
-          <PocketIcon name="chev" size={16} className="ml-auto shrink-0 rotate-90 text-ink-3" />
-        </Link>
-      )}
-      <div ref={marker.ref} className="relative grid gap-0.5">
-        {/* B61.74 — the selected row's cloud, one shape that slides to the entry you go to (Pocket Live's move 4). */}
+      <div ref={marker.ref} className="relative grid w-full gap-1">
+        {/* B61.74 — the selected entry's cloud, one shape that slides to the entry you go to (Pocket Live's move 4). */}
         <span
           aria-hidden="true"
           data-nav-marker=""
@@ -596,12 +581,10 @@ function Sidebar() {
             marker.moves && 'transition-transform duration-press-out ease-pop',
           )}
         />
-        {item('/', 'Home', 'home', pathname === '/')}
-        {item('/agents', 'Agents', 'agents', under(pathname, '/agents'))}
+        {/* The count on Chats is the number of requests waiting for your yes. */}
+        {item('/chats', 'Chats', 'chat', under(pathname, '/chats', '/agents', '/approvals', '/approve', '/money/plans'), pending)}
+        {item('/money', 'Money', 'wallet', money)}
         {item('/cards', 'Cards', 'card', under(pathname, '/cards', '/money/card'))}
-        {item('/money/pay', 'Pay', 'payments', under(pathname, '/money/pay', '/money/invoices'))}
-        {item('/approvals', 'Approvals', 'approvals', under(pathname, '/approvals', '/approve', '/money/plans'), pending)}
-        {item('/activity', 'Activity', 'clock', under(pathname, '/activity', '/statements', '/money/spending', '/money/budgets', '/money/subscriptions'))}
         {item(
           '/settings',
           'Settings',
@@ -610,26 +593,40 @@ function Sidebar() {
         )}
       </div>
       {/* ── THE POLICIES, AND WHY HERE ────────────────────────────────────────────────
-          Both routes have always resolved, and until B28 nothing inside the app linked to them: they
-          appeared on the marketing page, the sign-in card and the consent screen — three surfaces a
-          signed-in person has already passed and does not return to.
-
-          NOT A PAGE FOOTER: content-heavy routes scroll, so a footer is below the fold on exactly the
-          pages where a person is looking at their data. The sidebar is sticky, so this is reachable from
-          any route without scrolling. Small and muted after a rule, because they are not destinations you
-          visit in the course of work (pocket.css .sidefoot).
-
-          Link, not <a href>: same-tab client-side navigation, and it keeps a real href so the
-          link is a link to assistive tech and to a middle-click. */}
-      <div className="mt-auto border-t border-line px-2.5 pt-3 text-caption font-normal text-ink-3">
+          Both routes have always resolved, and until B28 nothing inside the app linked to them: they appeared on the
+          marketing page, the sign-in card and the consent screen — three surfaces a signed-in person has already passed
+          and does not return to. The rail is sticky, so they are reachable from any route without scrolling. Small and
+          muted, because they are not destinations you visit in the course of work. */}
+      <div className="mt-auto grid justify-items-center gap-1 text-caption font-normal text-ink-3">
         <Link className={inlineLink} to="/privacy">
           Privacy
         </Link>
-        {' · '}
         <Link className={inlineLink} to="/terms">
           Terms
         </Link>
       </div>
+      {!workspace.known ? null : (
+        // B68.7 — the account's round picture, at the bottom of the rail; it opens Your accounts (B61.9) over the page.
+        <Link
+          to={withAccountsOpen(pathname, search)}
+          aria-label={`Switch account. ${workspaceLabel}${account.account ? `, ${accountChip(account.account)}` : ''}`}
+          title={workspaceLabel}
+          className={cn('grid place-items-center rounded-pill p-1', pocketFocusRing)}
+          data-testid="sidebar-workspace"
+        >
+          <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-pill bg-primary font-bold text-on-primary">
+            {workspaceLabel.charAt(0).toUpperCase()}
+          </span>
+          <span className="sr-only" data-testid="sidebar-workspace-name">
+            {workspaceLabel}
+          </span>
+          {account.account ? (
+            <span className="sr-only" data-testid="sidebar-account-chip">
+              {accountChip(account.account)}
+            </span>
+          ) : null}
+        </Link>
+      )}
     </nav>
   )
 }
@@ -640,20 +637,37 @@ function CurrentAccountWatch() {
   return null
 }
 
-/** B57.8 — the avatar opens Settings, where Sign out is. The person's initial, from the address they signed in with. */
-function Avatar() {
-  const me = useAuthMeReader()
-  const initial = (me.data?.user?.email ?? '').charAt(0).toUpperCase()
+/**
+ * B68.7 — Pay left the rail: it opens from Money (and from the chat list's Pay), so it carries the way back there.
+ */
+function BackToMoney() {
   return (
     <Link
-      to="/settings"
-      aria-label="Settings and sign out"
-      className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-pill bg-cloud-2 text-body font-bold text-ink', pocketFocusRing)}
+      to="/money"
+      className={cn('mb-2 inline-flex h-9 items-center gap-1 rounded-pill pr-3 text-body font-semibold pk-on-bg', pocketFocusRing)}
+      data-testid="back-to-money"
     >
-      {initial || <PocketIcon name="settings" size={18} />}
+      <PocketIcon name="back" size={18} />
+      Back
     </Link>
   )
 }
+
+/**
+ * B68.7 — an address the rail of four replaced opens where its page went, keeping what the link asked for. /approvals
+ * #approval-<id>, the address B55.2's notifications open, opens that request's sheet over Chats (ApprovalSheet.tsx).
+ */
+function Moved({ to, filter }: { to: string; filter?: string }) {
+  const { search, hash } = useLocation()
+  const q = new URLSearchParams(search)
+  if (filter) q.set('filter', filter)
+  if (hash.startsWith('#approval-') && !q.has('approval')) q.set('approval', decodeURIComponent(hash.slice('#approval-'.length)))
+  const asked = q.toString()
+  return <Navigate to={{ pathname: to, search: asked ? `?${asked}` : '' }} replace />
+}
+
+/** B68.7 — the addresses that only send a person on: never offered by ⌘K, which offers the page they open. */
+const MOVED = new Set(['/', '/approvals', '/agents', '/pay'])
 
 /**
  * B28.135 — the pages the command palette opens: the console's routes by their own titles, so a page cannot be added
@@ -669,6 +683,7 @@ function palettePages(operator: boolean, shows: (path: string) => boolean): Pale
       r.path !== '/billing/success' &&
       r.path !== '/billing/cancel' &&
       r.path !== '/join' &&
+      !MOVED.has(r.path) &&
       !r.path.includes(':') &&
       (operator || !r.path.startsWith('/operator')) &&
       shows(r.path),
@@ -681,6 +696,9 @@ function palettePages(operator: boolean, shows: (path: string) => boolean): Pale
 const PLACE_OF: Record<string, string> = {
   ...Object.fromEntries(ACTIVITY_TABS.tabs.filter((t) => t.to !== '/activity').map((t) => [t.to, 'Activity'])),
   '/money/invoices': 'Pay',
+  // B68.7 — Activity and Pay open from Money.
+  '/activity': 'Money',
+  '/money/pay': 'Money',
   '/billing': 'Settings',
   '/plans': 'Settings',
   '/setup': 'Settings',
@@ -791,6 +809,7 @@ function ConsoleShell() {
     <div className="contents" data-design="pocket">
     <PocketShell
       drawer={chat}
+      rail
       page={shown}
       background={<Background pathname={shown} />}
       sidebar={<Sidebar />}
@@ -825,7 +844,6 @@ function ConsoleShell() {
           {/* B57.118 — the label, top right on every screen, before Pause every agent (the launch pack's W2 to W5). */}
           <WorkspaceStatus />
           <EveryAgentSwitch />
-          <Avatar />
         </>
       }
     >
@@ -846,6 +864,7 @@ function ConsoleShell() {
           ConsoleHeading.test.tsx pins the name at every address. B57.8 — Pocket sets it at the top of
           the content as the page's heading; Chat keeps the whole page, so there it is for a screen
           reader only. */}
+      {under(shown, '/money/pay', '/money/invoices') ? <BackToMoney /> : null}
       <PageHeading className={pathname === '/chat' ? 'sr-only' : 'mb-4.5'}>{page}</PageHeading>
       {/* B61.3 — Activity's tabs, and Pay's on a Business: the pages that left the sidebar, under the section they belong to. */}
       <PlaceTabs pathname={shown} />
@@ -888,7 +907,7 @@ function ConsoleShell() {
                   line="There is no page here: pick a section from the sidebar."
                   action={
                     <PocketButton asChild size="sm" variant="secondary">
-                      <Link to="/">Go to Home</Link>
+                      <Link to="/chats">Go to Chats</Link>
                     </PocketButton>
                   }
                 />
@@ -919,10 +938,6 @@ function ConsoleShell() {
       {/* B61.151 — every read asked again once the session is in another account than the one they were read for. */}
       <CurrentAccountWatch />
     </PocketShell>
-    {/* B61.38 — Help, on every signed-in page: the chat answered by AI, with our team one press away. B57.175 — at the
-        bottom right, as Pocket Live draws it, outside the page's main like the top bar's controls, so it is not the
-        page's one main action. Chat has the whole page, and its composer that corner. */}
-    {chat ? null : <HelpButton />}
     </div>
     </>
   )

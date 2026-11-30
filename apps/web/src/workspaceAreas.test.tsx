@@ -5,11 +5,11 @@ import { areaSource, readWorkspaceAreas } from './lib/workspaceAreas'
 
 // B59.2 — a hidden area is not there. A workspace has an area only once the operator switches it on in Lens; until
 // then the console draws no nav row, Home card, command palette entry or Settings entry for it, and its address goes
-// to Home. These read the areas from the BFF, as the console does, rather than the open-everything test default.
+// to Home (B68.7: `/`, which opens Chats, the first screen; the Home cards are Money's, at /money). These read the areas from the BFF, as the console does, rather than the open-everything test default.
 
 /**
  * What each hidden area draws in the console when it is on: its addresses, its Home card and a page title. None has a
- * sidebar row (B61.3 — the sidebar is the approved seven).
+ * sidebar row (B61.3 — the sidebar is the approved seven; B68.7 — the rail of four).
  */
 const AREAS = [
   { area: 'chat', paths: ['/chat'], card: null, page: 'Prompts' },
@@ -63,29 +63,30 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
   window.localStorage.clear()
 })
 
 describe('a hidden area is not there (B59.2)', () => {
   for (const a of AREAS) {
-    it(`${a.area}: no nav row, Home card or palette page by default, and its address goes to Home`, async () => {
+    it(`${a.area}: no nav row, Home card or palette page by default, and its address goes to Chats`, async () => {
       mockBff([])
-      const nav = await openApp('/')
+      const nav = await openApp('/money')
       expect(navHrefs(nav).filter((h) => inArea(h, a.paths))).toEqual([])
       if (a.card !== null) expect(screen.queryByTestId(a.card)).toBeNull()
       expect(paletteOptions()).not.toContain(a.page)
       cleanup()
       queryClient.clear()
 
+      // Sent to `/`, which opens Chats (B68.7).
       await openApp(a.paths[0])
-      await waitFor(() => expect(window.location.pathname).toBe('/'))
+      await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     })
 
     it(`${a.area}: all of it is there once Lens lists the area`, async () => {
       mockBff([a.area])
-      const nav = await openApp('/')
-      // B61.3 — the sidebar is the approved seven even then: an area that is on is reached from ⌘K and its address.
+      const nav = await openApp('/money')
+      // B61.3 — the sidebar is the approved seven even then (B68.7: the rail of four): an area that is on is reached from ⌘K and its address.
       expect(navHrefs(nav).filter((h) => inArea(h, a.paths))).toEqual([])
       if (a.card !== null) expect(screen.getByTestId(a.card)).toBeTruthy()
       expect(paletteOptions()).toContain(a.page)
@@ -113,26 +114,27 @@ describe('a hidden area is not there (B59.2)', () => {
 
   // B61.17 — Overview, Ledger and Royalties are LXC's, and LXC is parked: they are the gateway's, like its features.
   const LXC_PAGES = ['/overview', '/ledger', '/statements/royalties']
-  const LAUNCH_SCREENS = ['/', '/billing', '/billing/success?session_id=cs_test', '/statements', '/settings', '/spend', '/setup']
+  // B68.7 — Chats is the first screen and Money the wallet home, where `/` was both.
+  const LAUNCH_SCREENS = ['/chats', '/money', '/billing', '/billing/success?session_id=cs_test', '/statements', '/settings', '/spend', '/setup']
   const lxcLinks = () =>
     Array.from(document.querySelectorAll('a'))
       .map((a) => a.getAttribute('href') ?? '')
       .filter((h) => inArea(h, [...LXC_PAGES, '/earnings']))
 
-  it('gateway: no screen links Overview, Ledger or Royalties by default, and each address goes to Home (B61.17)', async () => {
+  it('gateway: no screen links Overview, Ledger or Royalties by default, and each address goes to Chats (B61.17, B68.7)', async () => {
     for (const path of LAUNCH_SCREENS) {
       mockBff([])
       await openApp(path)
       expect(await screen.findByRole('main')).toBeTruthy()
       expect({ path, links: lxcLinks() }).toEqual({ path, links: [] })
-      if (path === '/') for (const page of ['Overview', 'Ledger', 'Royalties']) expect(paletteOptions()).not.toContain(page)
+      if (path === '/chats') for (const page of ['Overview', 'Ledger', 'Royalties']) expect(paletteOptions()).not.toContain(page)
       cleanup()
       queryClient.clear()
     }
     for (const path of [...LXC_PAGES, '/earnings']) {
       mockBff([])
       await openApp(path)
-      await waitFor(() => expect(window.location.pathname).toBe('/'))
+      await waitFor(() => expect(window.location.pathname).toBe('/chats'))
       cleanup()
       queryClient.clear()
     }
@@ -147,7 +149,7 @@ describe('a hidden area is not there (B59.2)', () => {
       queryClient.clear()
     }
     mockBff(['gateway'])
-    await openApp('/')
+    await openApp('/money')
     for (const page of ['Overview', 'Ledger', 'Royalties']) expect(paletteOptions()).toContain(page)
   })
 

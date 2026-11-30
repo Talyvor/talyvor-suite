@@ -43,19 +43,19 @@ function at(path: string) {
 beforeEach(mockBff)
 afterEach(() => {
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('the /admin area is gone', () => {
   it('is not reachable from the nav', async () => {
-    at('/')
+    at('/money')
     // wait for the shell to settle past the auth probe
     //
     // ⚠ `link`, NOT `button`, AND THE NEGATIVE ASSERTION IS WHY IT MATTERS. Sidebar destinations
     // became `<a href>` — see ConsoleNavLinks.test.tsx. Left as `button`, the line below would ask
     // whether a role NOTHING in the nav has any more is absent, and no nav item added in future
     // could ever make it fail: an /admin row restored tomorrow would be a link and would pass.
-    expect(await screen.findByRole('link', { name: /^activity$/i })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^money$/i })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^admin$/i })).toBeNull()
     // the "Operator" group held only Admin, so the group header goes with it
     expect(screen.queryByText('Operator')).toBeNull()
@@ -89,7 +89,9 @@ describe('the /admin area is gone', () => {
 })
 
 // B3.4 — an address with no page is not a dead end: it links somewhere real.
-it('the catch-all links back to Home', async () => {
+// B68.7 — the first screen is Chats now, so that is where the way on goes.
+it('the catch-all links back to Chats', async () => {
   at('/nowhere-at-all')
-  expect(await screen.findByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/')
+  expect(await screen.findByRole('link', { name: 'Go to Chats' })).toHaveAttribute('href', '/chats')
+  expect(screen.queryByRole('link', { name: 'Go to Home' })).toBeNull()
 })

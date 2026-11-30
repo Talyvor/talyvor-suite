@@ -115,7 +115,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('the approvals inbox on Approvals (B41.33, B61.153)', () => {
@@ -214,7 +214,7 @@ describe('an agent’s mandate request waiting on Approvals (B55.40)', () => {
     expect(group.textContent).toContain('Researcher asks to let Acme Hosting pull up to £20.00 a month')
     // The payee's name is the agent's own words: the account the money goes to is shown as Lens holds it.
     expect(group.textContent).toContain('into Talyvor workspace ws_a')
-    expect(await screen.findByRole('link', { name: 'Approvals 1 waiting' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Chats 1 waiting' })).toBeInTheDocument()
     fireEvent.click(requests.getByRole('button', { name: 'Review' }))
     fireEvent.click(await requests.findByRole('button', { name: 'Approve' }))
     await waitFor(() =>
@@ -305,13 +305,13 @@ describe('Approvals in Pocket (B57.17)', () => {
     const row = document.querySelector<HTMLElement>('[data-approval="apr_1"]')!
     expect(row).toHaveTextContent('Researcher wants to pay Acme Hosting')
     expect(within(row).getByRole('link', { name: 'Researcher' })).toHaveAttribute('href', '/agents/agt_1')
-    expect(within(row).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/approvals?approval=apr_1')
+    expect(within(row).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/chats?approval=apr_1')
     const prepared = document.querySelector<HTMLElement>('[data-prepared="preq_1"]')!
     expect(waiting.getByText('Your assistant prepared a payment to Acme Hosting')).toBeInTheDocument()
     expect(prepared).toHaveTextContent('INV-7 · from the company’s account · asked')
     expect(within(prepared).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/approve/preq_1')
     expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('2 waiting')
-    expect(await screen.findByRole('link', { name: 'Approvals 2 waiting' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Chats 2 waiting' })).toBeInTheDocument()
   })
 
   it('lists an agent’s send to a new address in Waiting for you, counted with the rest, and Review opens its answers (B57.202)', async () => {
@@ -333,7 +333,7 @@ describe('Approvals in Pocket (B57.17)', () => {
     expect(box).toHaveTextContent(`${to} on Base · asked`)
     expect(box).toHaveTextContent('2.50 USDC')
     await waitFor(() => expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('2 waiting'))
-    expect(await screen.findByRole('link', { name: 'Approvals 2 waiting' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Chats 2 waiting' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Sends to a new address')).toBeNull()
     expect(within(box).queryByRole('button', { name: 'Approve' })).toBeNull()
     fireEvent.click(within(box).getByRole('button', { name: 'Review' }))
@@ -473,7 +473,7 @@ describe('Approvals in Pocket (B57.17)', () => {
     expect(await screen.findByRole('link', { name: 'Researcher’s rules' })).toHaveAttribute('href', '/agents/agt_1/rules')
     expect(screen.getByRole('link', { name: 'Buyer’s rules' })).toHaveAttribute('href', '/agents/agt_2/rules')
     expect(screen.getByRole('link', { name: 'Approvals and devices' })).toHaveAttribute('href', '/settings/devices')
-    expect(screen.getByRole('heading', { level: 1, name: 'Approvals' }).closest('[data-design]')).toHaveAttribute('data-design', 'pocket')
+    expect(screen.getByRole('heading', { level: 1, name: 'Chats' }).closest('[data-design]')).toHaveAttribute('data-design', 'pocket')
     expect(document.body.textContent).not.toMatch(/Taly\b/)
   })
 })

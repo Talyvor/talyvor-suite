@@ -197,7 +197,7 @@ describe('the Verification screen', () => {
     it('says a check waiting for the person the same way on Home and in every place on Verification', async () => {
       const link = 'https://inquiry.withpersona.com/verify?code=one-time'
       mockBff([{ ...person, status: 'pending', evidence_ref: 'inq_1', verified_name: undefined, link }, contact])
-      window.history.pushState({}, '', '/')
+      window.history.pushState({}, '', '/money')
       render(<App />)
       const gate = await screen.findByTestId('identity-gate')
       expect(within(gate).getByText('Not checked yet')).toBeTruthy()
@@ -222,7 +222,7 @@ describe('the Verification screen', () => {
       expect(step).toHaveAttribute('href', '/settings/terms?capability=currency_accounts')
       cleanup()
 
-      window.history.pushState({}, '', '/')
+      window.history.pushState({}, '', '/money')
       render(<App />)
       const gate = await screen.findByTestId('identity-gate')
       expect(within(gate).getByRole('link', { name: 'Accept the terms for Accounts in pounds, euros, dollars and USDC' })).toBeTruthy()

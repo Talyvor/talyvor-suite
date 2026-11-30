@@ -183,9 +183,10 @@ export function chatPaymentCard(): Scenario {
         seen.paidItems = read?.value === undefined || read.status >= 300 ? -1 : (read.value.items ?? []).filter((it) => (it.payment_id ?? '') !== '' || (it.pay_status ?? '') !== '').length
 
         // B55.10 — Approvals, in a second tab of the same session, lists the waiting request with Review opening its card.
+        // B68.7 — Approvals' list is on Chats now (/approvals only redirects there).
         const inbox = await page.context().newPage()
         try {
-          await inbox.goto(new URL('/approvals', page.url()).href)
+          await inbox.goto(new URL('/chats', page.url()).href)
           const prepared = inbox.getByRole('group', { name: 'Prepared payments' })
           await prepared.waitFor({ timeout: TIMEOUT_MS }).catch(() => undefined)
           seen.approvals = ((await prepared.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim()

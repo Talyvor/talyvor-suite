@@ -85,7 +85,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 async function open(s: ReturnType<typeof summary>, rules: Record<string, unknown> = {}, decided: Array<Record<string, unknown>> = []) {

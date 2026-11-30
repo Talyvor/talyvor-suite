@@ -71,11 +71,11 @@ function at(path: string) {
 beforeEach(() => {
   queryClient.clear()
   sessionStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 // ─── 1. the marketing page offers a route into the app ──────────────────────
@@ -127,8 +127,8 @@ describe('the marketing page offers a way in', () => {
 
 // ─── 2. a first-time user reaches Setup ─────────────────────────────────────
 
-describe('first run opens Home in onboarding mode', () => {
-  it('a new workspace lands on its first page, /welcome, with no consent page — and Home is one link away', async () => {
+describe('first run opens Chats, with Home’s onboarding on Money (B68.7)', () => {
+  it('a new workspace lands on its first page, /welcome, with no consent page — and Chats is one link away', async () => {
     mockBff({ needsChoice: true, unnamed: true })
     at('/ledger')
     // B28.8 — nothing blocks: the login that created the workspace is routed once to Home, and B57.50 — while its name is
@@ -138,29 +138,36 @@ describe('first run opens Home in onboarding mode', () => {
     })
     expect(await screen.findByTestId('welcome-name')).toBeInTheDocument()
     expect(screen.queryByText(/Share your answers, and earn from them/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Go to Chats' })).toHaveAttribute('href', '/chats')
     expect(window.location.pathname).toBe('/welcome')
   })
 
-  it('a named workspace with no agents lands on Home, onboarding — and Setup is one link away', async () => {
+  // B68.7 — the login that created the workspace is sent to `/`, the first screen, which is Chats now; Home's onboarding
+  // is on Money, the rail's next entry.
+  it('a named workspace with no agents lands on Chats, Money is onboarding one link away — and so is Setup', async () => {
     mockBff({ needsChoice: true })
     at('/ledger')
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/')
+      expect(window.location.pathname).toBe('/chats')
     })
-    expect(await screen.findByTestId('home-onboarding')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Chats')
+    const nav = within(screen.getByRole('navigation', { name: /sections/i }))
     // B61.3: Setup is Settings' Developers row, and Settings is the sidebar's.
-    expect(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    expect(nav.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    fireEvent.click(nav.getByRole('link', { name: 'Money' }))
+    expect(await screen.findByTestId('home-onboarding')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/money')
   })
 
-  it('B61.141 — once landed on Home, a refresh or a typed address on the same sign-in stays on that screen', async () => {
+  it('B61.141 — once landed on Chats, a refresh or a typed address on the same sign-in stays on that screen', async () => {
     // The BFF keeps needs_pooling_choice true for the whole session that created the workspace, and every page load
     // mounts the gate afresh: it sent each one of them to Home.
     mockBff({ needsChoice: true })
     const first = at('/ledger')
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     first.unmount()
-    for (const path of ['/agents', '/statements', '/money/wallets']) {
+    // B68.7 — /agents is no page of its own now (it opens Chats with the Agents filter), so a typed address is /cards.
+    for (const path of ['/cards', '/statements', '/money/wallets']) {
       queryClient.clear()
       const load = at(path)
       await screen.findByRole('navigation', { name: /sections/i })
@@ -183,23 +190,29 @@ describe('first run opens Home in onboarding mode', () => {
     // `<button>`s — ConsoleNavLinks.test.tsx) an unscoped `/^ledger$/i` matched both. The claim
     // here is about the NAVIGATION, so it is now asked of the navigation.
     const nav = within(await screen.findByRole('navigation', { name: /sections/i }))
-    expect(nav.getByRole('link', { name: /^home$/i })).toBeInTheDocument()
-    expect(nav.getByRole('link', { name: /^activity$/i })).toBeInTheDocument()
+    // B68.7 — the rail of four.
+    expect(nav.getByRole('link', { name: /^chats/i })).toHaveAttribute('href', '/chats')
+    expect(nav.getByRole('link', { name: /^money$/i })).toHaveAttribute('href', '/money')
+    expect(nav.getByRole('link', { name: /^cards$/i })).toHaveAttribute('href', '/cards')
     // B61.3 — Developers is a row of Settings, and the Settings row is marked here.
     expect(nav.getByRole('link', { name: /^settings$/i })).toHaveAttribute('aria-current', 'page')
   })
 
   it('a new workspace that Lens gave "My first agent" is asked its name, and the sidebar never shows its id', async () => {
     // B55.39 — Lens makes the first agent at sign-up, so the book is not empty and the onboarding card never shows.
-    // B57.50 — it is asked on /welcome first; Go to Home, still unnamed, and Home asks again while the sidebar says "Your workspace".
+    // B57.50 — it is asked on /welcome first; Go to Chats, still unnamed, and Home asks again while the sidebar says "Your workspace".
+    // B68.7 — Go to Chats opens Chats, the first screen; Home is Money, where the name is asked again.
     mockBff({ needsChoice: true, unnamed: true, agents: [{ id: 'agt_first', name: 'My first agent', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-06T09:00:00Z' }] })
-    at('/')
+    at('/money')
     await waitFor(() => expect(window.location.pathname).toBe('/welcome'))
     expect(await screen.findByTestId('welcome-name')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Chats' }))
     expect(await screen.findByTestId('sidebar-workspace-name')).toHaveTextContent('Your workspace')
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    expect(screen.queryByText('uabcdefghijklmnopqrstuvwxy')).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Money' }))
     expect(await screen.findByTestId('name-workspace')).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/')
+    expect(window.location.pathname).toBe('/money')
     expect(screen.queryByText('uabcdefghijklmnopqrstuvwxy')).not.toBeInTheDocument()
   })
 
@@ -209,8 +222,11 @@ describe('first run opens Home in onboarding mode', () => {
     // needs_pooling_choice is false on every login after the one that created the workspace,
     // so the redirect must not fire. Landing a returning user on Setup every time would be a
     // different kind of broken.
-    await screen.findByRole('link', { name: /^activity$/i })
-    expect(window.location.pathname).toBe('/')
+    // B68.7 — `/` is the first screen, Chats.
+    await screen.findByRole('link', { name: /^money$/i })
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(window.location.pathname).toBe('/chats')
   })
 })
 
@@ -227,11 +243,11 @@ describe('the /specimen gallery is gone', () => {
 
   it('is not in the nav', async () => {
     mockBff()
-    at('/')
+    at('/money')
     // ⚠ `link`, NOT `button`: sidebar destinations are `<a href>` now (ConsoleNavLinks.test.tsx).
     // As `button` the second line would be constant-true — no nav row carries that role any more,
     // so a /specimen row restored tomorrow would be a link and would slip past this.
-    await screen.findByRole('link', { name: /^activity$/i })
+    await screen.findByRole('link', { name: /^money$/i })
     expect(screen.queryByRole('link', { name: /^specimen$/i })).toBeNull()
   })
 })

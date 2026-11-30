@@ -102,7 +102,7 @@ describe('sharing consent', () => {
     // Each case seeds a different /auth/me answer; a cached probe from the previous one would
     // silently be the thing asserted against.
     queryClient.clear()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
   })
   afterEach(() => {
     vi.restoreAllMocks()
@@ -259,8 +259,13 @@ describe('sharing consent', () => {
     const writes: unknown[] = []
     mockBff(true, true, writes)
     render(<App />)
+    // B68.7 — the login that created the workspace is sent to `/`, the first screen, which is Chats; Home's onboarding,
+    // with its sharing line, is Money, the rail's next entry.
+    const nav = await screen.findByRole('navigation', { name: /sections/i })
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    fireEvent.click(within(nav).getByRole('link', { name: 'Money' }))
     const box = await screen.findByRole('checkbox', { name: /Share answers with other companies/i })
-    expect(screen.getByRole('navigation', { name: /sections/i })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/money')
     expect(screen.queryByText(/Share your answers, and earn from them/i)).not.toBeInTheDocument()
     expect(box).toBeChecked()
     expect(box.closest('label')).toHaveTextContent(/On now; untick to stop/)

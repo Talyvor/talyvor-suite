@@ -28,7 +28,8 @@ const pounds = (minor: number) => `£${(minor / 100).toFixed(2)}`
 
 /** On /agents in a tab of the owner's own: Sandbox agent, the currency and the amount, then Make sandbox agent. */
 async function onScreen(ctx: ScenarioCtx, currency: string, amount: string): Promise<{ status: number; text: string }> {
-  const page = await ctx.app.tab('/agents')
+  // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+  const page = await ctx.app.tab('/chats?filter=agents')
   try {
     await page.getByRole('button', { name: 'Sandbox agent', exact: true }).click({ timeout: ACTION_TIMEOUT_MS })
     const dialog = page.getByRole('dialog', { name: 'Sandbox agent' })
@@ -47,7 +48,8 @@ async function onScreen(ctx: ScenarioCtx, currency: string, amount: string): Pro
 
 /** On /agents in a tab of the owner's own: the Sandbox label in the top row of agent `id`'s card (AgentCard.tsx). */
 async function cardLabelled(ctx: ScenarioCtx, id: string): Promise<boolean> {
-  const page = await ctx.app.tab('/agents')
+  // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+  const page = await ctx.app.tab('/chats?filter=agents')
   try {
     const label = page.locator(`[data-testid="agent-card-top-${id}"] [data-status-label="sandbox"]`)
     return await label.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS }).then(() => true, () => false)

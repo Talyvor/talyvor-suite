@@ -117,11 +117,17 @@ const CARD_HEADER_CENSUS: Readonly<Record<string, number>> = {
   // B28.6 — `/` is the wallet home; B45.11: waiting for you, your agents, budgets, forecast. Overview's six moved to /overview.
   // B57.16: "Your agents" is a heading over Pocket's agent cards, no longer a card header.
   // B57.18: Home is drawn in Pocket (launch pack W2): its cards are titled by headings, none is a card header.
+  // B68.7 — Home is Money, one address over; `/` sends a person on to Chats and is measured where it lands, as /pay,
+  // /approvals and /agents are.
+  '/money': 0,
   '/': 0,
+  // B68.7 — Chats: what waits for your yes (Approvals' screen) and the agents, both Pocket, no card header.
+  '/chats': 0,
   // B28.7 — Approvals (waiting, decided). B57.24: Statements opens on an agent's statement, a Pocket document whose
   // name is its own heading, so it has no card header.
-  // B57.43: 1 → 0, the Face ID and notifications card moved to Approvals and devices.
+  // B57.43: 1 → 0, the Face ID and notifications card moved to Approvals and devices. B68.7 — it opens Chats.
   '/approvals': 0,
+  '/pay': 0, // B68.7 — opens Pay under Money, drawn in Pocket
   '/statements': 0,
   '/overview': 6,
   '/ledger': 1,
@@ -166,7 +172,7 @@ const CARD_HEADER_CENSUS: Readonly<Record<string, number>> = {
   // B57.22 — eight more (name and description, pay, schedules, top-up, key, credential, limit boost, archive) open from its Settings rows.
   '/agents/:id': 0, // 14 → 12 at B57.23: Would it pass? and the rules history moved to the agent's rules page; 12 → 11 at B57.111: its spend by day, model and destination is a Pocket card with its own heading; 11 → 10 at B61.14: the old view's Money card (its LXC and Move LXC) is not drawn; 10 → 8 at B61.55: nor its Statement for every agent and its credit Statement; 8 → 1 at B61.143: of the old view under the page only its Approvals region is drawn; 1 → 0 at B61.153: nor that, whose controls are Approvals' now
   '/agents/:id/rules': 0, // B57.23 drew it in Pocket; 0 → 8 at B61.121: it opens in the right panel over the agent's page, which has 8; 8 → 1 at B61.143, with the page; 1 → 0 at B61.153, with the page
-  '/agents': 0, // B57.19 drew /agents in Pocket: its cards are AgentCards, so today's card headers are on /agents/:id alone
+  '/agents': 0, // B57.19 drew /agents in Pocket: its cards are AgentCards, so today's card headers are on /agents/:id alone. B68.7 — it opens Chats with the Agents filter
   // B20.3 — the catalog's Listings card. 1 → 0 at B29.11: the listings are cards of their own, a list
   // named Listings in the Browse region, and no card header.
   '/marketplace': 0,
@@ -394,7 +400,8 @@ describe('a card header is a section title, so it is a heading element', () => {
     ).toHaveLength(1 + pageScale.length + titles.length)
     // B57.6: the wordmark is the kit's logo now, its files as <img>, not a `text-head` div — so it is found
     // by what it is, and the heading it must not be is any ancestor, not only its own tag.
-    const wordmark = document.querySelector('[data-brand="lockup"]')
+    // B68.7: the rail draws the kit's small symbol (LogoSymbol, data-brand="symbol") in place of the logo.
+    const wordmark = document.querySelector('nav [data-brand="symbol"]')
     expect(wordmark, 'the sidebar wordmark is gone — this case no longer measures anything').toBeTruthy()
     expect(
       wordmark!.closest('h1,h2,h3,h4,h5,h6')?.tagName ?? 'none',

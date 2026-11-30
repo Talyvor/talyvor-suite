@@ -137,7 +137,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 /** Tap the microphone, "talk", tap it again: the recording goes off to be heard. */

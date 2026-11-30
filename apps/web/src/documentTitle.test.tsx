@@ -130,7 +130,10 @@ const addressOf = (routePath: string) => routePath.replace(/\/\*$/, '')
  *  than read from `CONSOLE_ROUTES`: driving the loop off the table is what audits a NEW page
  *  automatically, and it is also what would let a renamed page rename its own expectation. */
 const PINNED_CONSOLE: Readonly<Record<string, string>> = {
-  '/': 'Home',
+  // B68.7 — the first screen is Chats, and `/` only sends a person on to it; the wallet home is Money, one address over.
+  '/': 'Chats',
+  '/chats': 'Chats',
+  '/money': 'Money',
   '/overview': 'Overview',
   '/ledger': 'Ledger',
   '/chat': 'Chat',
@@ -151,11 +154,14 @@ const PINNED_CONSOLE: Readonly<Record<string, string>> = {
   '/billing/success': 'Billing',
   '/billing/cancel': 'Billing',
   '/keys': 'API keys',
-  '/agents': 'Agents',
+  // B68.7 — /agents opens Chats with the Agents filter; an agent's own page is still Agents.
+  '/agents': 'Chats',
   '/agents/:id': 'Agents',
   '/agents/:id/rules': 'Agents',
   // B28.7 — the wallet's own destinations in the sidebar.
-  '/approvals': 'Approvals',
+  // B68.7 — /approvals opens Chats, which leads with what waits for your yes; /pay opens Pay under Money.
+  '/approvals': 'Chats',
+  '/pay': 'Pay',
   '/statements': 'Statements',
   '/marketplace/*': 'Marketplace',
   '/setup': 'Connect an agent',
@@ -374,10 +380,11 @@ describe('every console address names itself to the browser', () => {
   it('follows an in-app navigation, which is the only kind this app has', async () => {
     // A single-page app never re-reads <title>. A title set once at mount is a title that is
     // correct for exactly one route and wrong for every route the user walks to afterwards.
+    // B68.7 — `/` opens Chats; Money is the rail's next entry (Activity opens from it now).
     await at('/')
-    await waitFor(() => expect(document.title).toBe(`Home | ${BRAND}`))
-    fireEvent.click(screen.getByRole('link', { name: 'Activity' }))
-    await waitFor(() => expect(document.title).toBe(`Activity | ${BRAND}`))
+    await waitFor(() => expect(document.title).toBe(`Chats | ${BRAND}`))
+    fireEvent.click(screen.getByRole('link', { name: 'Money' }))
+    await waitFor(() => expect(document.title).toBe(`Money | ${BRAND}`))
   })
 })
 
@@ -400,20 +407,21 @@ describe('a screen you are gated out of does not take the name of the page behin
    * is wrong for every state a surface reaches afterwards, not only for the next route.
    */
   it.each(['/signup', '/signin'])(
-    '%s with a session goes straight to Home, titled Home (B64.12: no "You’re signed in" page between)',
+    '%s with a session goes straight to Chats, titled Chats (B64.12: no "You’re signed in" page between; B68.7: Chats is the first screen)',
     async (address) => {
       mockBff({ mode: 'oidc', authenticated: true, user: { email: 'a@b.c' } })
       await at(address)
-      await waitFor(() => expect(document.title).toBe(`Home | ${BRAND}`))
-      expect(window.location.pathname).toBe('/')
+      await waitFor(() => expect(document.title).toBe(`Chats | ${BRAND}`))
+      expect(window.location.pathname).toBe('/chats')
     },
   )
 
-  it('a new workspace opens Home, titled Home — no consent screen stands in front of it (B28.8)', async () => {
+  it('a new workspace opens Chats, titled Chats — no consent screen stands in front of it (B28.8, B68.7)', async () => {
     mockBff(NEEDS_POOLING)
     await at('/')
     await waitFor(() => expect(document.title).not.toBe(SENTINEL))
-    expect(document.title).toBe(`Home | ${BRAND}`)
+    expect(document.title).toBe(`Chats | ${BRAND}`)
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
   })
 })
 

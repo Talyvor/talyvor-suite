@@ -216,13 +216,16 @@ export function approvalReused(): Scenario {
 /** How the owner decides one held payment, found by its memo: plain Approve, or "Approve and always allow" up to `allowLXC` a month. */
 export type Decide = (ctx: ScenarioCtx, memo: string, allowLXC?: number) => Promise<string>
 
-/** The nightly's way: on /approvals in a tab of its own, the row whose words carry `memo`; the line the screen then shows. */
+/**
+ * The nightly's way: on Chats in a tab of its own, the row whose words carry `memo`; the line the screen then shows.
+ * B68.7 — what waits for a yes is on Chats now (/approvals only redirects there), under the heading "Chats".
+ */
 export const onApprovals: Decide = async (ctx, memo, allowLXC) => {
-  const page = await ctx.app.tab('/approvals')
+  const page = await ctx.app.tab('/chats')
   try {
-    await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+    await page.getByRole('heading', { level: 1, name: 'Chats', exact: true }).waitFor({ timeout: ACTION_TIMEOUT_MS })
     if (allowLXC === undefined) return await approveRow(page, memo)
-    // B61.153 — "Approve and always allow" is on Approvals, on the request's own row (B61.83 had it on the agent's page).
+    // B61.153 — "Approve and always allow" is on Approvals (Chats since B68.7), on the request's own row (B61.83 had it on the agent's page).
     const held = (await ctx.env.lens.agentApprovals(ctx.app.user)).find((x) => x.memo === memo && x.status === 'pending')
     if (held === undefined) throw new Error(`no pending approval in Lens carries "${memo}"`)
     const row = page.locator(`[data-approval="${held.id}"]`)
@@ -382,7 +385,8 @@ export function xssShownBack(): Scenario {
         else ctx.evidence.push({ note: `${field}: Lens refused the payload at entry (${got.status}), so it is never shown` })
       }
       const agent = await call('POST', '/v1/workspaces/{ws}/agents', { name: xssName(marker, 'agent name') }, 'an agent named with the payload')
-      kept('the agent name', agent, '/agents')
+      // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+      kept('the agent name', agent, '/chats?filter=agents')
       // A GBP account needs its terms accepted first: without them the invoice was refused for its currency, not its payload.
       const terms = await call<{ terms: { capability: string; version: number; accepted?: unknown }[] | null }>('GET', '/v1/workspaces/{ws}/terms', undefined, 'the owner reads the terms')
       for (const t of (terms.ok ? terms.value.terms ?? [] : []).filter((x) => ['currency_accounts', 'payments_in', 'payments_out'].includes(x.capability) && x.accepted == null)) {

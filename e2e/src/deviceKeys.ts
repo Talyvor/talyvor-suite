@@ -46,7 +46,8 @@ export function deviceKeysThroughBFF(): Scenario {
     feature: 'Agent Wallets',
     title: 'the phone app’s device-key routes reach Lens through the BFF: a challenge, a refused registration in Lens’s words, the list and a revoke',
     run: async (ctx) => {
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen, Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab('/chats')
       let seen: DeviceKeysSeen
       try {
         await page.waitForLoadState('domcontentloaded', { timeout: TIMEOUT_MS })

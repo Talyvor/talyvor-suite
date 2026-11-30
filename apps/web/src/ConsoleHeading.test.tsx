@@ -72,7 +72,12 @@ const addressOf = (routePath: string) => routePath.replace(/\/\*$/, '')
  * transaction that sent you there would name a page the reader is not on.
  */
 const PINNED: Readonly<Record<string, string>> = {
-  '/': 'Home',
+  // B68.7 — / opens Chats, the first screen; Home is Money, one address over. /approvals and /agents open Chats (the
+  // agents with their filter), /pay opens Pay: each names the page it lands on.
+  '/': 'Chats',
+  '/chats': 'Chats',
+  '/money': 'Money',
+  '/pay': 'Pay',
   '/overview': 'Overview',
   '/ledger': 'Ledger',
   '/chat': 'Chat',
@@ -93,11 +98,11 @@ const PINNED: Readonly<Record<string, string>> = {
   '/billing/success': 'Billing',
   '/billing/cancel': 'Billing',
   '/keys': 'API keys',
-  '/agents': 'Agents',
+  '/agents': 'Chats',
   '/agents/:id': 'Agents',
   '/agents/:id/rules': 'Agents',
-  // B28.7 — the wallet's own destinations in the sidebar.
-  '/approvals': 'Approvals',
+  // B28.7 — the wallet's own destinations in the sidebar. B68.7 — Approvals is in Chats.
+  '/approvals': 'Chats',
   '/statements': 'Statements',
   '/marketplace': 'Marketplace',
   '/setup': 'Connect an agent',

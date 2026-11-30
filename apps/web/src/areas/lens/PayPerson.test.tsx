@@ -65,7 +65,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   Reflect.deleteProperty(navigator, 'credentials')
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 async function openPay() {

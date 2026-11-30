@@ -810,13 +810,14 @@ export function talyIntro(): Scenario {
 }
 
 /** B45.6 — Taly's button on a signed-in page: asked "what is this?" on Agent Wallets, Taly is told that page and what it
- *  shows, and Esc closes it. The answer is made up in the browser from what Taly was told, so it costs nothing. */
+ *  shows, and Esc closes it. The answer is made up in the browser from what Taly was told, so it costs nothing.
+ *  B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there), and the page is named Chats. */
 export function talyButton(): Scenario {
   return {
     id: 'taly-button',
     owner: 'talyvor-suite',
     items: ['B45.6'],
-    title: 'Taly’s button on Agent Wallets answers "what is this?" about that page, and Esc closes it',
+    title: 'Taly’s button on the agents list (Chats, Agents filter) answers "what is this?" about that page, and Esc closes it',
     run: async (ctx) => {
       const page = ctx.app.page
       let told = ''
@@ -826,7 +827,7 @@ export function talyButton(): Scenario {
         told = String(body.system ?? body.messages?.find((m) => m.role === 'system')?.content ?? '')
         return route.fulfill({ status: 200, contentType: 'text/event-stream', body: madeUpAnswer(provider, `You are looking at: ${told.slice(0, 300)}`, false) })
       }, { times: 1 })
-      await page.goto(new URL('/agents', page.url()).toString())
+      await page.goto(new URL('/chats?filter=agents', page.url()).toString())
       await page.getByRole('button', { name: 'Ask Taly' }).click({ timeout: ACTION_TIMEOUT_MS })
       const panel = page.getByRole('dialog', { name: /^Taly, on / })
       const input = panel.getByRole('textbox', { name: 'Ask Taly about this page' })
@@ -838,9 +839,9 @@ export function talyButton(): Scenario {
       await page.keyboard.press('Escape')
       const closed = await panel.waitFor({ state: 'hidden', timeout: ACTION_TIMEOUT_MS }).then(() => true, () => false)
       ctx.evidence.push({ note: `Taly was told "${told.slice(0, 160)}"; answered "${said.slice(0, 160)}"; closed on Esc: ${closed}` })
-      if (!/"Agent Wallets" page/.test(told)) return { pass: false, detail: told ? `Taly was not told it is on Agent Wallets: "${told.slice(0, 160)}"` : 'no question reached the model from Taly' }
-      if (!/Agent Wallets/.test(said)) return { pass: false, detail: `Taly's answer did not reach the panel: "${said.slice(0, 160)}"` }
-      return closed ? { pass: true, detail: 'Taly answered about Agent Wallets and closed on Esc' } : { pass: false, detail: 'Esc did not close Taly' }
+      if (!/"Chats" page \(\/chats\)/.test(told)) return { pass: false, detail: told ? `Taly was not told it is on Chats (/chats): "${told.slice(0, 160)}"` : 'no question reached the model from Taly' }
+      if (!/"Chats" page/.test(said)) return { pass: false, detail: `Taly's answer did not reach the panel: "${said.slice(0, 160)}"` }
+      return closed ? { pass: true, detail: 'Taly answered about the agents list on Chats and closed on Esc' } : { pass: false, detail: 'Esc did not close Taly' }
     },
   }
 }

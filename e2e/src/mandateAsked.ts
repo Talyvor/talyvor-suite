@@ -32,7 +32,8 @@ export type ApproveAsked = (ctx: ScenarioCtx, id: string, asker: string, payee: 
 
 /** ApproveAsked on the web app's Approvals, with the browser's virtual passkey. */
 export const onApprovals: ApproveAsked = async (ctx, id, asker, payee, unsigned) => {
-  const page = await ctx.app.tab('/approvals')
+  // B68.7 — what waits for a yes is on Chats now; /approvals only redirects there.
+  const page = await ctx.app.tab('/chats')
   try {
     const made = await turnOnPasskey(ctx, page)
     if (made !== undefined) return made
@@ -42,7 +43,7 @@ export const onApprovals: ApproveAsked = async (ctx, id, asker, payee, unsigned)
     page.on('request', (r) => {
       if (r.method() === 'POST' && r.url().endsWith(`/api/money/mandates/${id}/approve`)) signed.push((r.postData() ?? '').includes('"assertion"'))
     })
-    await page.goto(new URL('/approvals', page.url()).toString())
+    await page.goto(new URL('/chats', page.url()).toString())
     await settled(page)
     const row = page.locator(`[data-mandate="${id}"]`)
     const words = (await row.innerText().catch(() => '')).trim()

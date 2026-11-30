@@ -57,11 +57,11 @@ describe('the brand-logo oracle (B17.401)', () => {
       '/ still asks for /old/logo.svg',
     ])
   })
-  // B17.528: read signed in, /signin sends you on to Home once /auth/me answers, and 3 of 10 nightly reads caught the
+  // B17.528: read signed in, /signin sends you on to the first screen (B68.7: Chats) once /auth/me answers, and 3 of 10 nightly reads caught the
   // page between the two: "/signin light shows no logo". Only the sidebar is this user's; the rest is what a stranger sees.
   it('reads the sidebar as this user and sign-in and the public headers signed out', () => {
     expect(LOGO_SCREENS).toEqual([
-      { path: '/', signedIn: true },
+      { path: '/chats', signedIn: true },
       { path: '/signin', signedIn: false },
       { path: '/marketing', signedIn: false },
       { path: '/pricing', signedIn: false },

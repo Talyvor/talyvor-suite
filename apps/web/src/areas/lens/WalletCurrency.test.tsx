@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   queryClient.clear()
   window.localStorage.removeItem(FIAT_KEY)
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 const balanceRow = () => screen.getByTestId('agent-card-month-agt_1')
@@ -79,8 +79,8 @@ const balanceRow = () => screen.getByTestId('agent-card-month-agt_1')
 describe('amounts in your own currency and plain-English rules', () => {
   it('shows 12.5 LXC as its dollar value alone, and in pounds once pounds are chosen', async () => {
     mockBff()
-    // B61.143 — the agent's card, with its month, is on /agents.
-    window.history.pushState({}, '', '/agents')
+    // B61.143 — the agent's card, with its month, is on the agents' list: B68.7, Chats with the Agents filter.
+    window.history.pushState({}, '', '/chats?filter=agents')
     render(<App />)
 
     await waitFor(() => expect(balanceRow().textContent).toBe('$1.25'))
@@ -89,7 +89,8 @@ describe('amounts in your own currency and plain-English rules', () => {
     // B57.42 — Show amounts in moved to Settings: chosen there, followed here.
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
     fireEvent.click(within(await screen.findByRole('tablist', { name: 'Show amounts in' })).getByRole('tab', { name: 'Pounds' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Agents' }))
+    // B68.7 — back by the rail's Chats, which lists the agents under what waits.
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /^Chats/ }))
     // The agent's month on its card, in pounds.
     // 1.25 USD ÷ 1.1672 USD per EUR × 0.8354 GBP per EUR = £0.8947.
     await waitFor(() => expect(balanceRow().textContent).toBe('£0.89'))

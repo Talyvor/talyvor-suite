@@ -63,12 +63,12 @@ function at(path: string) {
 
 beforeEach(() => {
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 // ─── 1. a 401 reads as an expired session, with a way out ───────────────────
@@ -76,7 +76,7 @@ afterEach(() => {
 describe('a 401 from Lens says the session expired, and how to fix it', () => {
   it('names the actual cause instead of "couldn’t load"', async () => {
     mockAllApi(401)
-    at('/')
+    at('/money')
     // The words a person can act on. "Couldn't load the LXC balance" is true and useless:
     // it describes the symptom the person can already see.
     expect(await screen.findByText(/session (has )?expired|signed out/i)).toBeInTheDocument()
@@ -84,7 +84,7 @@ describe('a 401 from Lens says the session expired, and how to fix it', () => {
 
   it('offers the fix as something to click, not as advice to read', async () => {
     mockAllApi(401)
-    at('/')
+    at('/money')
     await screen.findByText(/session (has )?expired|signed out/i)
     // It ends the dead session and opens the door, whose sign-in re-mints the workspace token —
     // so this single click IS the fix (B61.29: the door, now Google sign-in is gone).
@@ -107,7 +107,7 @@ describe('a 401 from Lens says the session expired, and how to fix it', () => {
 describe('one dead session is one message, not eight', () => {
   it('says it exactly once even though every panel failed', async () => {
     mockAllApi(401)
-    at('/')
+    at('/money')
     await screen.findByText(/session (has )?expired|signed out/i)
     // Overview alone asks for balances, two ledgers, month spend, usage and the products
     // strip. Eight cards each announcing their own failure reads as eight broken things and
@@ -118,7 +118,7 @@ describe('one dead session is one message, not eight', () => {
 
   it('no panel still shouts "Couldn’t load"', async () => {
     mockAllApi(401)
-    at('/')
+    at('/money')
     await screen.findByText(/session (has )?expired|signed out/i)
     // The banner explains it; a card repeating "Couldn't load the LXC balance" underneath is
     // the same misdiagnosis the banner just corrected.
@@ -205,7 +205,7 @@ describe('when the BFF session itself is gone, the gate handles it alone', () =>
       }
       return new Response(JSON.stringify({ error: 'authentication required' }), { status: 401 })
     })
-    at('/')
+    at('/money')
     await screen.findByRole('heading', { name: 'Welcome to Talyvor' })
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -216,7 +216,7 @@ describe('when the BFF session itself is gone, the gate handles it alone', () =>
 describe('three states stay three', () => {
   it('a 500 is still a genuine fault and still says "Couldn’t load"', async () => {
     mockAllApi(500)
-    at('/')
+    at('/money')
     // THE CONTROL that stops this change from being "call everything a session problem".
     // A dead Lens, a bad gateway, a panic upstream — none of those are fixed by signing in,
     // and telling someone to sign in again sends them round a loop that cannot help.
@@ -232,7 +232,7 @@ describe('three states stay three', () => {
 
   it('a 502 (Lens unreachable) is not a session problem either', async () => {
     mockAllApi(502, { error: 'lens upstream unreachable' })
-    at('/')
+    at('/money')
     expect(
       await screen.findAllByText(/couldn’t load|couldn't load|couldn’t check|couldn't check/i, {}, { timeout: 5000 }),
     ).not.toHaveLength(0)
@@ -241,7 +241,7 @@ describe('three states stay three', () => {
 
   it('a 503 is still the calm "not configured" state, not an expired session', async () => {
     mockAllApi(503, { error: 'track upstream not configured on this BFF' })
-    at('/')
+    at('/money')
     // isUnconfigured()'s existing meaning. A product nobody wired is information, and it must
     // not start telling people their session died.
     await waitFor(() =>

@@ -71,7 +71,7 @@ describe('the words check', () => {
       const body = sampleBodyFor(String(input))
       return new Response(JSON.stringify(body ?? null), { status: body === undefined ? 404 : 200, headers: { 'Content-Type': 'application/json' } })
     })
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
     render(createElement(App))
     await settleQueries(queryClient, waitFor)
     await waitFor(() => expect(document.body.textContent).toContain('Research'))

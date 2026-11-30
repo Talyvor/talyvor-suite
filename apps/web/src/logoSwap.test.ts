@@ -46,14 +46,19 @@ describe('the chosen logo is the only logo (B57.79)', () => {
     expect(files.filter((f) => old.test(f))).toEqual([])
     let named = ''
     try {
+      // -I: text files only. MEASURED on 30 Nov 2026 under load: with the binaries in, this one alternation over
+      // docs/pr-screenshots' 2565 PNGs took git grep past 370 MB for a handful of them and it was SIGKILLed (exit 137) —
+      // which the catch below used to swallow as "nothing matched", so the check passed having read nothing. A path
+      // that names a logo file is written in text; text alone it reads in half a second.
       named = execFileSync(
         'git',
-        ['grep', '-lE', 'talyvor-mark-|-notag\\.svg|brand/svg/(talyvor-|favicon)|docs/brand/|wordmark-(obsidian|white)|-lockup-(dark|light)', '--',
+        ['grep', '-IlE', 'talyvor-mark-|-notag\\.svg|brand/svg/(talyvor-|favicon)|docs/brand/|wordmark-(obsidian|white)|-lockup-(dark|light)', '--',
           '.', ':!apps/web/src/logoSwap.test.ts', ':!e2e/test/fixtures'], // fixtures are recorded runs, kept as they ran
         { cwd: ROOT, encoding: 'utf8' },
       )
-    } catch {
-      // git grep exits 1 when nothing matches
+    } catch (e) {
+      // git grep exits 1 when nothing matches; any other end (killed, a bad pattern) read nothing and must not pass.
+      if ((e as { status?: number }).status !== 1) throw e
     }
     expect(named.trim().split('\n').filter(Boolean)).toEqual([])
   })

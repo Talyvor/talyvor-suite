@@ -129,6 +129,9 @@ describe('the instrument, before it is pointed at the product', () => {
   })
 })
 
+/** B68.7 — the addresses the rail of four replaced, and where each now opens. */
+const MOVED_TO: Record<string, string> = { '/': '/chats', '/approvals': '/chats', '/agents': '/chats', '/pay': '/money/pay' }
+
 describe('a push navigation puts the reader at the top of the page they asked for', () => {
   beforeEach(mockBff)
 
@@ -136,13 +139,20 @@ describe('a push navigation puts the reader at the top of the page they asked fo
   // installed on one screen's shell would leave the rest carrying the offset.
   for (const route of CONSOLE_ROUTES) {
     const address = route.path.replace(/\/\*$/, '')
-    // Somewhere else to go from here. `/` is a destination from every address but its own.
-    const target = address === '/' ? '/money/pay' : '/'
+    // Somewhere else to go from here. B68.7 — Money is a destination from every address but its own.
+    const target = address === '/money' ? '/cards' : '/money'
 
     it(`${address} → ${target}: the top of the document is requested`, async () => {
       window.history.pushState({}, '', address)
       render(<App />)
       await screen.findByRole('navigation', { name: /sections/i })
+      // B68.7 — an old address sends the reader on (a replace) before the click this case measures.
+      const movedTo = MOVED_TO[address]
+      if (movedTo) {
+        await waitFor(() => expect(window.location.pathname).toBe(movedTo))
+        // The replace scrolls to the top too, once: wait for it, so it is not counted as the click's.
+        await waitFor(() => expect(scrollCalls(scrollTo)).toEqual([TOP]))
+      }
       scrollTo.mockClear()
 
       fireEvent.click(destination(target))
@@ -184,7 +194,7 @@ describe('a pop navigation is left to the browser, which restores the offset its
   beforeEach(mockBff)
 
   it('going back does not request the top — measured in Chrome, the browser restores it', async () => {
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
     render(<App />)
     await screen.findByRole('navigation', { name: /sections/i })
     // ⚠ CLEARED AFTER THE MOUNT, SO THE FLOOR BELOW MEASURES THE PUSH AND ONLY THE PUSH. Without
@@ -194,8 +204,8 @@ describe('a pop navigation is left to the browser, which restores the offset its
     // C3 in w11-scroll-reset-controls.py did exactly that until this line was added.
     scrollTo.mockClear()
 
-    fireEvent.click(destination('/money/pay'))
-    await waitFor(() => expect(window.location.pathname).toBe('/money/pay'))
+    fireEvent.click(destination('/cards'))
+    await waitFor(() => expect(window.location.pathname).toBe('/cards'))
     // FLOOR: the push must have scrolled, in THIS test, or "back did not scroll" is a fact
     // about a spy that was never going to record anything.
     expect(
@@ -207,7 +217,7 @@ describe('a pop navigation is left to the browser, which restores the offset its
     scrollTo.mockClear()
     window.history.back()
 
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    await waitFor(() => expect(window.location.pathname).toBe('/money'))
     expect(
       scrollCalls(scrollTo),
       'the back button was overridden with a jump to the top — the browser had the reader’s ' +

@@ -52,7 +52,8 @@ export function oneSearch(): Scenario {
       const found = { payee: payee.value.id, payment: paid.value.id, bill: bill.id }
 
       // 2. In the app: / opens the one search, and the supplier's name finds all three, each under its heading.
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen, Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         const palette = page.getByRole('dialog', { name: 'Command palette' })
         const box = palette.getByRole('combobox', { name: 'Search, or type a command' })

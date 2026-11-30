@@ -103,8 +103,10 @@ export function expiredDraws(): Bare {
       const wallet = (await lens.room(ctx.app.user, room.value.id)).wallet
       if (wallet === undefined) return fail(`room ${room.value.id} shows its owner no wallet`)
       const wrong: string[] = []
-      for (const [path, name] of [['/approvals', 'approvals'], ['/agents', 'agents'], [`/rooms/${room.value.id}/settings`, 'room-settings']] as const) {
-        const page = await ctx.app.tab('/')
+      // B68.7 — Approvals is Chats (/chats) and Agents is Chats with its Agents filter; /approvals and /agents only redirect
+      // there, and / opens Chats.
+      for (const [path, name] of [['/chats', 'approvals'], ['/chats?filter=agents', 'agents'], [`/rooms/${room.value.id}/settings`, 'room-settings']] as const) {
+        const page = await ctx.app.tab('/chats')
         try {
           await morningAfter(page, [filed.approval])
           await page.goto(new URL(path, page.url()).toString())
@@ -147,7 +149,8 @@ export function preparedListed(): Bare {
       if (req.status !== 'pending_approval') return fail(`the prepared payment must wait for the person; Lens answered status ${req.status}`)
       await fileApproval(ctx, 'Badge check')
       const wrong: string[] = []
-      for (const [path, shot] of [['/approvals', 'approvals'], ['/', 'home']] as const) {
+      // B68.7 — Approvals is Chats (/chats) and Home is Money (/money); /approvals and / only redirect to Chats.
+      for (const [path, shot] of [['/chats', 'approvals'], ['/money', 'home']] as const) {
         const page = await ctx.app.tab(path)
         try {
           await settled(page)
@@ -156,9 +159,9 @@ export function preparedListed(): Bare {
           }
           const review = page.locator(`a[href$="/approve/${req.id}"]`).filter({ hasText: 'Review' })
           if ((await review.count()) === 0) wrong.push(`${path} has no Review opening /approve/${req.id}`)
-          if (path === '/approvals') {
+          if (path === '/chats') {
             const seen = await badgeReaches(page, 2, 5_000)
-            if (seen !== 2) wrong.push(`with one agent's approval and one prepared payment waiting the Approvals badge reads ${seen}, not 2`)
+            if (seen !== 2) wrong.push(`with one agent's approval and one prepared payment waiting the count on the rail's Chats reads ${seen}, not 2`)
           }
         } finally {
           await page.close()
@@ -315,7 +318,8 @@ export function declineHolds(): Bare {
       const { lens } = ctx.env
       const filed = await fileApproval(ctx, 'Decline check')
       const wrong: string[] = []
-      const page = await ctx.app.tab('/approvals')
+      // B68.7 — Approvals' list is on Chats now (/approvals only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         await settled(page)
         const shown = await bothSizes(ctx, page, 'pocket-17-approvals')
