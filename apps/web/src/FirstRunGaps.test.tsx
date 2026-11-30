@@ -128,7 +128,7 @@ describe('the marketing page offers a way in', () => {
 // ─── 2. a first-time user reaches Setup ─────────────────────────────────────
 
 describe('first run opens Chats, with Home’s onboarding on Money (B68.7)', () => {
-  it('a new workspace lands on its first page, /welcome, with no consent page — and Home is one link away', async () => {
+  it('a new workspace lands on its first page, /welcome, with no consent page — and Chats is one link away', async () => {
     mockBff({ needsChoice: true, unnamed: true })
     at('/ledger')
     // B28.8 — nothing blocks: the login that created the workspace is routed once to Home, and B57.50 — while its name is
@@ -138,7 +138,7 @@ describe('first run opens Chats, with Home’s onboarding on Money (B68.7)', () 
     })
     expect(await screen.findByTestId('welcome-name')).toBeInTheDocument()
     expect(screen.queryByText(/Share your answers, and earn from them/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Go to Chats' })).toHaveAttribute('href', '/chats')
     expect(window.location.pathname).toBe('/welcome')
   })
 
@@ -200,13 +200,13 @@ describe('first run opens Chats, with Home’s onboarding on Money (B68.7)', () 
 
   it('a new workspace that Lens gave "My first agent" is asked its name, and the sidebar never shows its id', async () => {
     // B55.39 — Lens makes the first agent at sign-up, so the book is not empty and the onboarding card never shows.
-    // B57.50 — it is asked on /welcome first; Go to Home, still unnamed, and Home asks again while the sidebar says "Your workspace".
-    // B68.7 — Go to Home's `/` opens Chats, the first screen; Home is Money, where the name is asked again.
+    // B57.50 — it is asked on /welcome first; Go to Chats, still unnamed, and Home asks again while the sidebar says "Your workspace".
+    // B68.7 — Go to Chats opens Chats, the first screen; Home is Money, where the name is asked again.
     mockBff({ needsChoice: true, unnamed: true, agents: [{ id: 'agt_first', name: 'My first agent', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: '2026-11-06T09:00:00Z' }] })
     at('/money')
     await waitFor(() => expect(window.location.pathname).toBe('/welcome'))
     expect(await screen.findByTestId('welcome-name')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Chats' }))
     expect(await screen.findByTestId('sidebar-workspace-name')).toHaveTextContent('Your workspace')
     await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     expect(screen.queryByText('uabcdefghijklmnopqrstuvwxy')).not.toBeInTheDocument()

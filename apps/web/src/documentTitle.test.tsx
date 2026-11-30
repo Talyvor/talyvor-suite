@@ -421,7 +421,7 @@ describe('a screen you are gated out of does not take the name of the page behin
     await at('/')
     await waitFor(() => expect(document.title).not.toBe(SENTINEL))
     expect(document.title).toBe(`Chats | ${BRAND}`)
-    expect(window.location.pathname).toBe('/chats')
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
   })
 })
 

@@ -129,6 +129,9 @@ describe('the instrument, before it is pointed at the product', () => {
   })
 })
 
+/** B68.7 — the addresses the rail of four replaced, and where each now opens. */
+const MOVED_TO: Record<string, string> = { '/': '/chats', '/approvals': '/chats', '/agents': '/chats', '/pay': '/money/pay' }
+
 describe('a push navigation puts the reader at the top of the page they asked for', () => {
   beforeEach(mockBff)
 
@@ -143,6 +146,13 @@ describe('a push navigation puts the reader at the top of the page they asked fo
       window.history.pushState({}, '', address)
       render(<App />)
       await screen.findByRole('navigation', { name: /sections/i })
+      // B68.7 — an old address sends the reader on (a replace) before the click this case measures.
+      const movedTo = MOVED_TO[address]
+      if (movedTo) {
+        await waitFor(() => expect(window.location.pathname).toBe(movedTo))
+        // The replace scrolls to the top too, once: wait for it, so it is not counted as the click's.
+        await waitFor(() => expect(scrollCalls(scrollTo)).toEqual([TOP]))
+      }
       scrollTo.mockClear()
 
       fireEvent.click(destination(target))
