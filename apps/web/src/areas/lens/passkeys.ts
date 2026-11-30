@@ -8,7 +8,9 @@
 import { playSound } from '@talyvor/ui'
 import {
   type Agent,
+  AgentBankError,
   type AgentFundRequest,
+  type AgentSchedule,
   agentBankApi,
   type EnrolmentWaiting,
   type Mandate,
@@ -22,6 +24,9 @@ import {
   type PersonPayment,
   type PersonPaymentRequest,
   type RecoveryPasskey,
+  refusalText,
+  type ScheduleEdit,
+  type ScheduleRequest,
 } from './agentBankApi'
 import { showRecoveryCode } from './recoveryCodeStore'
 import { rolesApi, type SecondApproverLine } from './rolesApi'
@@ -206,6 +211,70 @@ export async function setAgentEndDate(agentID: string, endsAt: string | null, cu
   if (!current || !later) return agentBankApi.setEndDate(agentID, endsAt)
   const c = await agentBankApi.endDateChallenge(agentID, endsAt)
   return agentBankApi.setEndDate(agentID, endsAt, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B28.480 — a scheduled payment is created signed (Lens B28.477): once the workspace has a passkey, Face ID asks here
+ * over the challenge naming exactly this schedule, and nothing is scheduled without it. With none, it is created as before.
+ */
+export async function createScheduleSigned(agentID: string, body: ScheduleRequest): Promise<AgentSchedule> {
+  const c = await agentBankApi.scheduleChallenge(agentID, body)
+  return agentBankApi.schedule(agentID, body, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+const CADENCE: readonly AgentSchedule['every'][] = ['hour', 'day', 'week', 'month']
+
+/**
+ * B28.480 — whether an edit lets the schedule pay more, as Lens B28.477 judges it: another payee, a bigger amount, a
+ * faster cadence, an earlier next tick or a later end. A smaller amount, a slower cadence, an earlier end or a new memo
+ * tightens it or changes nothing it pays.
+ */
+export function scheduleEditLoosens(sc: AgentSchedule, edit: ScheduleEdit): boolean {
+  const later = (a: string | undefined, b: string | undefined) => a !== undefined && b !== undefined && Date.parse(a) > Date.parse(b)
+  return (
+    (edit.to_agent_id !== undefined && edit.to_agent_id !== sc.to_agent_id) ||
+    (edit.to_payee_id !== undefined && edit.to_payee_id !== (sc.to_payee_id ?? '')) ||
+    (edit.amount_ulxc !== undefined && edit.amount_ulxc > sc.amount_ulxc) ||
+    (edit.amount_minor !== undefined && edit.amount_minor > (sc.amount_minor ?? 0)) ||
+    (edit.every !== undefined && CADENCE.indexOf(edit.every) < CADENCE.indexOf(sc.every)) ||
+    later(sc.next_run_at, edit.next_run_at) ||
+    (sc.end_at ? later(edit.end_at, sc.end_at) : false)
+  )
+}
+
+/**
+ * B28.480 — an edit that lets a schedule pay more is signed over the challenge naming exactly that edit (Lens B28.477);
+ * one that tightens it is saved at once. Should Lens judge an edit looser than this screen did, its refusal is answered
+ * by signing, so the person is asked once either way.
+ */
+export async function editScheduleSigned(sc: AgentSchedule, edit: ScheduleEdit): Promise<AgentSchedule> {
+  const signed = async () => {
+    const c = await agentBankApi.scheduleEditChallenge(sc.id, edit)
+    return agentBankApi.editSchedule(sc.id, edit, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+  }
+  if (scheduleEditLoosens(sc, edit)) return signed()
+  try {
+    return await agentBankApi.editSchedule(sc.id, edit)
+  } catch (err) {
+    if (err instanceof AgentBankError && err.status === 403) return signed()
+    throw err
+  }
+}
+
+/** B28.480 — a paused schedule is resumed signed, as a paused agent is (Lens B28.477); pausing is never signed. */
+export async function resumeScheduleSigned(sid: string): Promise<AgentSchedule> {
+  const c = await agentBankApi.scheduleResumeChallenge(sid)
+  return agentBankApi.resumeSchedule(sid, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B28.480 — what went wrong creating, changing or resuming a schedule: Lens's 403 for one sent unsigned to a keyed
+ * workspace reads as signing it (Lens B28.477), a cancelled passkey as nothing changed, and the rest as Lens said it.
+ */
+export function scheduleRefusal(err: unknown): string {
+  if (err instanceof AgentBankError && err.status === 403) return 'Sign this change with your passkey or on your phone. Nothing changed.'
+  if (err instanceof DOMException && err.name === 'NotAllowedError') return 'Cancelled. Nothing changed.'
+  return refusalText(err)
 }
 
 /** B41.8 — every agent started again, signed the same way over the resume-all challenge. */

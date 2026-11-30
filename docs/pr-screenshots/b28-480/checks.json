@@ -1,0 +1,85 @@
+[
+  {
+    "route": "/agents/agt_research",
+    "steps": [
+      "Scheduled payments"
+    ],
+    "answers": {
+      "/api/agents/passkeys": {
+        "passkeys": []
+      },
+      "/api/agents/schedules": {
+        "schedules": [
+          {
+            "id": "sch_1",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "agt_sales",
+            "to_listing_id": "",
+            "amount_ulxc": 5000000,
+            "memo": "Weekly research",
+            "every": "week",
+            "next_run_at": "2026-12-07T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-20T09:00:00Z"
+          },
+          {
+            "id": "sch_2",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_kite",
+            "amount_ulxc": 0,
+            "amount_minor": 2500,
+            "currency": "USD",
+            "every": "month",
+            "memo": "Hosting",
+            "next_run_at": "2026-12-01T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-20T09:00:00Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "/money/pay/standing-orders",
+    "answers": {
+      "/api/agents/passkeys": {
+        "passkeys": []
+      },
+      "/api/agents/schedules": {
+        "schedules": [
+          {
+            "id": "sch_1",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "agt_sales",
+            "to_listing_id": "",
+            "amount_ulxc": 5000000,
+            "memo": "Weekly research",
+            "every": "week",
+            "next_run_at": "2026-12-07T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-20T09:00:00Z"
+          },
+          {
+            "id": "sch_2",
+            "from_agent_id": "agt_research",
+            "to_agent_id": "",
+            "to_payee_id": "payee_kite",
+            "amount_ulxc": 0,
+            "amount_minor": 2500,
+            "currency": "USD",
+            "every": "month",
+            "memo": "Hosting",
+            "next_run_at": "2026-12-01T09:00:00Z",
+            "active": true,
+            "paused": true,
+            "created_at": "2026-11-20T09:00:00Z"
+          }
+        ]
+      }
+    }
+  }
+]

@@ -13,6 +13,7 @@ import {
   parseLXC,
   refusalText,
 } from './agentBankApi'
+import { createScheduleSigned, scheduleRefusal } from './passkeys'
 import { WorkspaceLabel } from '../../labels/workspace'
 import { BETWEEN_OWNERS_PAY } from '../../labels/capabilities'
 
@@ -176,7 +177,8 @@ export function RecurringTransfer({ agent }: { agent: Agent }) {
   const start = useMutation({
     mutationFn: async () => {
       const to = await agentBankApi.address(who.trim())
-      return agentBankApi.schedule(agent.id, { to_agent_id: to.wallet_id, to_listing_id: '', amount_ulxc: micros ?? 0, memo: memo.trim(), every: periodOf(every) })
+      // B28.480 — signed once the workspace has a passkey (Lens B28.477).
+      return createScheduleSigned(agent.id, { to_agent_id: to.wallet_id, to_listing_id: '', amount_ulxc: micros ?? 0, memo: memo.trim(), every: periodOf(every) })
     },
     onSuccess: () => {
       setAmount('')
@@ -209,7 +211,7 @@ export function RecurringTransfer({ agent }: { agent: Agent }) {
           <span className="font-figure">{formatWhen(start.data.next_run_at)}</span>. It is listed under Scheduled payments.
         </Note>
       ) : null}
-      {start.isError ? <Note ok={false}>Not started. {refusalText(start.error)}</Note> : null}
+      {start.isError ? <Note ok={false}>Not started. {scheduleRefusal(start.error)}</Note> : null}
     </PanelForm>
   )
 }

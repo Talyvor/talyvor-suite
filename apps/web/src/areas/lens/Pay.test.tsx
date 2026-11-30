@@ -30,6 +30,11 @@ function mockBff(asked: unknown[] = [], bills: unknown[] = [], payees: Record<st
     if (url === '/api/agents/approvals') return json({ approvals: [] })
     if (url === '/api/agents/passkeys') return json({ passkeys: [] })
     if (url === '/api/agents/schedules') return json({ schedules: [] })
+    // B28.480 — what creating, loosening or resuming a schedule is signed over (Lens B28.477), with the passkeys that may.
+    if (/^\/api\/agents\/(?:[^/]+\/schedule-challenge|schedules\/[^/]+\/(?:edit|resume)-challenge)$/.test(url)) {
+      sent.push({ url, headers: init?.headers as Record<string, string>, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return json({ challenge: 'Y2g1', allow_credentials: passkeys, user_verification: 'required' })
+    }
     if (url === '/api/money/mandates/challenge') {
       sent.push({ url, headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body)) })
       return json({ challenge: 'Y2g0', allow_credentials: passkeys, user_verification: 'required' })
@@ -882,6 +887,40 @@ describe('the pages under Pay (B57.32)', () => {
     expect(within(row).getByRole('button', { name: 'Stop' })).toBeTruthy()
   })
 
+  // B28.480 — once the workspace has a key, Lens sets up a standing order only with the passkey's signature over the
+  // challenge for that same order (Lens B28.477), and refuses it unsigned with 403, as the mocked Lens here does.
+  it('with a passkey, sets up a standing order signed over its own challenge', async () => {
+    const bff = mockBff([], [], [PAYEE('payee_1', 'Acme Ltd')], [], ['Y3JlZDE'])
+    const get = vi.fn().mockResolvedValue({ rawId: new Uint8Array([1]).buffer,
+      response: { clientDataJSON: new Uint8Array([2]).buffer, authenticatorData: new Uint8Array([3]).buffer, signature: new Uint8Array([4]).buffer } })
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    const inner = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
+      if (url === '/api/agents/agt_1/schedules') {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+        bff.sent.push({ url, headers: init?.headers as Record<string, string>, body })
+        if (!body.assertion) return json({ error: 'creating a scheduled payment, letting one pay more or resuming one is signed with your passkey or your phone: sign this change’s challenge' }, 403)
+        return json({ id: 'sch_1', from_agent_id: 'agt_1', ...body, active: true, next_run_at: String(body.first_run_at), created_at: '2026-11-14T09:00:00Z' }, 201)
+      }
+      return inner(input, init)
+    })
+    window.history.pushState({}, '', '/money/pay/standing-orders')
+    render(<App />)
+    const form = await screen.findByTestId('new-standing-order')
+    fireEvent.change(within(form).getByLabelText('Standing order to'), { target: { value: 'payee_1' } })
+    fireEvent.change(within(form).getByLabelText('Standing order amount'), { target: { value: '10.00' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Set up standing order' }))
+    await within(form).findByText(/every week, first on/)
+    expect(get).toHaveBeenCalledTimes(1)
+    const [challenge, created] = bff.sent
+    expect(challenge).toMatchObject({ url: '/api/agents/agt_1/schedule-challenge', body: { to_payee_id: 'payee_1', amount_minor: 1000, currency: 'GBP', every: 'week' } })
+    expect(created).toMatchObject({ url: '/api/agents/agt_1/schedules', body: { assertion: { credential_id: 'AQ', client_data_json: 'Ag', authenticator_data: 'Aw', signature: 'BA' } } })
+    const { assertion: _, ...order } = created.body as Record<string, unknown>
+    expect(order).toEqual(challenge.body) // signed over exactly the order it sets up
+  })
+
   // B28.77 — a standing order is edited in place, paused and resumed (Lens B28.347), not only set up and stopped.
   it('edits a standing order’s amount and end, pauses it and resumes it', async () => {
     const bff = mockBff([], [], [PAYEE('payee_1', 'Acme Ltd')])
@@ -920,9 +959,12 @@ describe('the pages under Pay (B57.32)', () => {
     expect(row.textContent).not.toContain('next ')
     fireEvent.click(within(row).getByRole('button', { name: 'Resume' }))
     expect(await within(row).findByText('Active')).toBeTruthy()
+    // B28.480 — a bigger amount and resuming each ask for their challenge first; a workspace with no key signs neither.
     expect(bff.sent.map((x) => [x.url, x.body])).toEqual([
+      ['/api/agents/schedules/sch_1/edit-challenge', { to_payee_id: 'payee_1', amount_minor: 1250, every: 'month', memo: 'Rent', end_at: '2027-06-01T09:00:00Z' }],
       ['/api/agents/schedules/sch_1/edit', { to_payee_id: 'payee_1', amount_minor: 1250, every: 'month', memo: 'Rent', end_at: '2027-06-01T09:00:00Z' }],
       ['/api/agents/schedules/sch_1/pause', {}],
+      ['/api/agents/schedules/sch_1/resume-challenge', {}],
       ['/api/agents/schedules/sch_1/resume', {}],
     ])
   })

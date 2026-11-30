@@ -29,7 +29,21 @@ import { readFailure } from './WalletMoney'
 import { BOOK_KEY, OnThePhone, PREPARED_KEY, preparedBy, useKeys } from './AgentBank'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { paymentRequestKey } from './Approve'
-import { approveMandateSigned, approvePayoutSigned, assertOver, grantMandateSigned, payOutsideSigned, signPayee, signPayeeCalled, signPayeeDetails } from './passkeys'
+import {
+  approveMandateSigned,
+  approvePayoutSigned,
+  assertOver,
+  createScheduleSigned,
+  editScheduleSigned,
+  grantMandateSigned,
+  payOutsideSigned,
+  resumeScheduleSigned,
+  scheduleEditLoosens,
+  scheduleRefusal,
+  signPayee,
+  signPayeeCalled,
+  signPayeeDetails,
+} from './passkeys'
 import {
   type AssistantRequest,
   type Bill,
@@ -1300,15 +1314,17 @@ function StandingOrderEdit({ order, payees, done }: { order: AgentSchedule; paye
   const [end, setEnd] = useState(order.end_at ? order.end_at.slice(0, 10) : '')
   const [memo, setMemo] = useState(order.memo ?? '')
   const minor = minorOf(amount)
+  const change = {
+    to_payee_id: payeeID,
+    amount_minor: minor ?? 0,
+    every,
+    memo: memo.trim(),
+    ...(end !== '' && end !== order.end_at?.slice(0, 10) ? { end_at: morningOf(end) } : {}),
+  }
+  // B28.480 — an edit that lets it pay more is signed (Lens B28.477); with only the phone's key it is not sent from here.
+  const onThePhone = useKeys().onlyThePhone && minor !== null && scheduleEditLoosens(order, change)
   const edit = useMutation({
-    mutationFn: () =>
-      agentBankApi.editSchedule(order.id, {
-        to_payee_id: payeeID,
-        amount_minor: minor ?? 0,
-        every,
-        memo: memo.trim(),
-        ...(end !== '' && end !== order.end_at?.slice(0, 10) ? { end_at: morningOf(end) } : {}),
-      }),
+    mutationFn: () => editScheduleSigned(order, change),
     onSuccess: done,
     onSettled: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
   })
@@ -1318,7 +1334,7 @@ function StandingOrderEdit({ order, payees, done }: { order: AgentSchedule; paye
       data-testid={`standing-order-edit-${order.id}`}
       onSubmit={(e) => {
         e.preventDefault()
-        if (minor !== null && !edit.isPending) edit.mutate()
+        if (minor !== null && !onThePhone && !edit.isPending) edit.mutate()
       }}
     >
       <div className="grid gap-3 wide:grid-cols-3">
@@ -1354,14 +1370,15 @@ function StandingOrderEdit({ order, payees, done }: { order: AgentSchedule; paye
         </Field>
       </div>
       <div className="flex gap-2">
-        <PocketButton type="submit" variant="primary" disabled={minor === null || edit.isPending} disabledReason={minor === null ? 'Add an amount.' : undefined}>
+        <PocketButton type="submit" variant="primary" disabled={minor === null || onThePhone || edit.isPending} disabledReason={minor === null ? 'Add an amount.' : undefined}>
           {edit.isPending ? 'Saving…' : 'Save'}
         </PocketButton>
         <PocketButton type="button" variant="secondary" onClick={done}>
           Cancel
         </PocketButton>
       </div>
-      {edit.isError ? <Said ok={false}>{refusalText(edit.error)}</Said> : null}
+      {onThePhone ? <OnThePhone>This change lets it pay more. Save it with a passkey on this browser: add this browser first.</OnThePhone> : null}
+      {edit.isError ? <Said ok={false}>{scheduleRefusal(edit.error)}</Said> : null}
     </form>
   )
 }
@@ -1396,9 +1413,11 @@ function StandingOrders({
   const minor = minorOf(amount)
   const complete = account !== undefined && payee !== undefined && !payee.needs_confirmation && minor !== null && first !== ''
   const refresh = () => void qc.invalidateQueries({ queryKey: SCHEDULES_KEY })
+  // B28.480 — setting one up and resuming one are signed (Lens B28.477); with only the phone's key neither is sent from here.
+  const { onlyThePhone } = useKeys()
   const create = useMutation({
     mutationFn: () =>
-      agentBankApi.schedule(account?.agent_id ?? '', {
+      createScheduleSigned(account?.agent_id ?? '', {
         to_agent_id: '',
         to_listing_id: '',
         to_payee_id: payeeID,
@@ -1420,7 +1439,7 @@ function StandingOrders({
   const stop = useMutation({ mutationFn: (sid: string) => agentBankApi.stopSchedule(sid), onSuccess: refresh })
   // B28.77 — paused, no payment goes out; resumed, it pays again from its next date still to come.
   const pause = useMutation({
-    mutationFn: (s: AgentSchedule) => (s.paused ? agentBankApi.resumeSchedule(s.id) : agentBankApi.pauseSchedule(s.id)),
+    mutationFn: (s: AgentSchedule) => (s.paused ? resumeScheduleSigned(s.id) : agentBankApi.pauseSchedule(s.id)),
     onSuccess: refresh,
   })
   const [editing, setEditing] = useState<string | null>(null)
@@ -1462,9 +1481,11 @@ function StandingOrders({
                           <PocketButton type="button" size="sm" variant="secondary" aria-pressed={editing === s.id} onClick={() => setEditing(editing === s.id ? null : s.id)}>
                             Edit
                           </PocketButton>
-                          <PocketButton type="button" size="sm" variant="secondary" disabled={pause.isPending} onClick={() => pause.mutate(s)}>
-                            {s.paused ? 'Resume' : 'Pause'}
-                          </PocketButton>
+                          {s.paused && onlyThePhone ? null : (
+                            <PocketButton type="button" size="sm" variant="secondary" disabled={pause.isPending} onClick={() => pause.mutate(s)}>
+                              {s.paused ? 'Resume' : 'Pause'}
+                            </PocketButton>
+                          )}
                           <PocketButton type="button" size="sm" variant="secondary" disabled={stop.isPending} onClick={() => stop.mutate(s.id)}>
                             Stop
                           </PocketButton>
@@ -1473,6 +1494,9 @@ function StandingOrders({
                     </>
                   }
                 />
+                {s.active && s.paused && onlyThePhone ? (
+                  <OnThePhone>Resume this standing order with a passkey on this browser: add this browser first.</OnThePhone>
+                ) : null}
                 {editing === s.id && s.active ? <StandingOrderEdit order={s} payees={payees} done={() => setEditing(null)} /> : null}
               </li>
             ))}
@@ -1482,7 +1506,7 @@ function StandingOrders({
         )}
         {stop.isError || pause.isError ? (
           <div className="mt-3">
-            <Said ok={false}>{refusalText(stop.error ?? pause.error)}</Said>
+            <Said ok={false}>{stop.error ? refusalText(stop.error) : scheduleRefusal(pause.error)}</Said>
           </div>
         ) : null}
       </PocketCard>
@@ -1493,7 +1517,7 @@ function StandingOrders({
           data-testid="new-standing-order"
           onSubmit={(e) => {
             e.preventDefault()
-            if (complete && !create.isPending) create.mutate()
+            if (complete && !onlyThePhone && !create.isPending) create.mutate()
           }}
         >
           <div className="grid gap-3 wide:grid-cols-2">
@@ -1543,12 +1567,16 @@ function StandingOrders({
               <PocketInput aria-label="Standing order memo" placeholder="What the payee sees" className="font-sans" value={memo} onChange={(e) => setMemo(e.target.value)} />
             </Field>
           </div>
-          <div>
-            <PocketButton type="submit" variant="primary" disabled={!complete || create.isPending} disabledReason={create.isPending ? undefined : why}>
-              {create.isPending ? 'Setting up…' : 'Set up standing order'}
-            </PocketButton>
-          </div>
-          {create.isError ? <Said ok={false}>{refusalText(create.error)}</Said> : null}
+          {onlyThePhone ? (
+            <OnThePhone>Set up this standing order with a passkey on this browser: add this browser first.</OnThePhone>
+          ) : (
+            <div>
+              <PocketButton type="submit" variant="primary" disabled={!complete || create.isPending} disabledReason={create.isPending ? undefined : why}>
+                {create.isPending ? 'Setting up…' : 'Set up standing order'}
+              </PocketButton>
+            </div>
+          )}
+          {create.isError ? <Said ok={false}>{scheduleRefusal(create.error)}</Said> : null}
           {made !== null ? (
             <Said ok>
               <span className="font-figure">{formatMinor(made.amount_minor ?? 0, made.currency ?? 'GBP')}</span> every {made.every}, first on{' '}
