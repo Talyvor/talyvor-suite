@@ -145,11 +145,26 @@ func TestHelpTypedInstructionsChangeNothing(t *testing.T) {
 func TestHelpCutsCardNumbersCodesAndKeys(t *testing.T) {
 	l := &helpLens{said: `{"answer":"Open Cards.","page":"","known":true,"team":false}`}
 	a := newHelpApp(t, l, testHelpKey, 0)
+	// A clock whose nanoseconds print both 9911 and 4242: the secrets are looked for in the text, never in a time.
+	a.help.now = func() time.Time { return time.Date(2026, 11, 30, 3, 25, 18, 424299110, time.UTC) }
 	helpReply(t, a, `{"question":"Where do I see card 4242 4242 4242 4242? my passcode is 9911, code 482913, key sk-live_abcdEFGH12345678xyz"}`)
 	sent, _ := json.Marshal(l.bodies[0])
 	kept := doJSON(a, http.MethodGet, "/api/help/chat", "").Body.String()
+	var stored struct {
+		Messages []helpMessage `json:"messages"`
+	}
+	if err := json.Unmarshal([]byte(kept), &stored); err != nil || len(stored.Messages) == 0 {
+		t.Fatalf("GET /api/help/chat = %s", kept)
+	}
+	// Every stored message as it was kept, less its time.
+	var words strings.Builder
+	for _, m := range stored.Messages {
+		m.At = time.Time{}
+		raw, _ := json.Marshal(m)
+		words.Write(raw)
+	}
 	for _, secret := range []string{"4242", "9911", "482913", "abcdEFGH12345678"} {
-		if strings.Contains(string(sent), secret) || strings.Contains(kept, secret) {
+		if strings.Contains(string(sent), secret) || strings.Contains(words.String(), secret) {
 			t.Errorf("%s reached the model or the store:\nmodel %s\nstore %s", secret, sent, kept)
 		}
 	}
