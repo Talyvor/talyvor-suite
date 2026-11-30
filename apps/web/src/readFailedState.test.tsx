@@ -56,7 +56,10 @@ async function underEmptyLens(address: string) {
   const main = () => document.querySelector('main')?.textContent ?? ''
   // A screen that reads something must come to say the read failed; one that reads nothing settles.
   // A timeout is not thrown from here: the caller reports that screen as silent, not as a crash.
-  await waitFor(() => expect(own().length === 0 || READ_FAILED.test(main())).toBe(true), { timeout: 2000 }).catch(
+  // B68.8 — 5 s, not 2: `/` is swept first and pays the cold start of Chats (the list beside what waits and the agents),
+  // which on a loaded runner took past 2 s while it says "Couldn’t load your chats" in under 0.6 s on a laptop. The wait
+  // is only how long a screen may take; every screen must still come to say its read failed.
+  await waitFor(() => expect(own().length === 0 || READ_FAILED.test(main())).toBe(true), { timeout: 5000 }).catch(
     () => {},
   )
   // and the reads still in flight when the first failure appeared get to land, and throw if they do.
