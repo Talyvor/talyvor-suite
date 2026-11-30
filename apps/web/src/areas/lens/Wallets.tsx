@@ -40,6 +40,7 @@ import {
 import { DESIGN_ATTR } from '../../pocketPending'
 import { AgentFundingButtons } from './AgentFunding'
 import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
+import { HeldActions, useHeldNotice } from './accountHeld'
 import { AllStatements, ApprovalsWaiting, DRAG_TYPE, MoveBetweenAgents, movePairs } from './WalletsTogether'
 
 // Wallets.tsx — B59.53: Wallets on the web, the twin of the phone's (B59.33). Each side the account's kind shows (SPEC
@@ -115,8 +116,10 @@ export function WalletsScreen() {
   const asked = params.get('do')
   const open = (a: WalletAction | null) => setParams(a ? { do: a } : {}, { replace: true })
   const all = accounts.data?.accounts ?? []
+  // B30.150 — a held account opens none of the money dialogs, even from a link that asks for one.
+  const held = useHeldNotice()
   const action: WalletAction | null =
-    asked === 'top-up' || (asked === 'withdraw' && shows?.bankTransfers) || (asked === 'convert' && shows?.convert) ? (asked as WalletAction) : null
+    held !== undefined ? null : asked === 'top-up' || (asked === 'withdraw' && shows?.bankTransfers) || (asked === 'convert' && shows?.convert) ? (asked as WalletAction) : null
   const sides = shows ? walletSides(all, shows) : []
   const agentAccounts = sides.flatMap((s) => s.agentAccounts)
   const movable = movePairs(agentAccounts)
@@ -158,29 +161,36 @@ export function WalletsScreen() {
                 )}
               </section>
             ))}
-            <div className="flex flex-wrap gap-2" data-testid="wallets-actions">
-              <PocketButton type="button" icon={<Icon name="plus" size={18} />} onClick={() => open('top-up')}>
-                Add money
-              </PocketButton>
-              <PocketButton asChild variant="white">
-                <Link to="/money/pay">Pay</Link>
-              </PocketButton>
-              {shows.bankTransfers ? (
-                <PocketButton type="button" variant="white" onClick={() => open('withdraw')}>
-                  Withdraw
+            {held !== undefined ? (
+              <HeldActions
+                words={['Add money', 'Pay', ...(shows.bankTransfers ? ['Withdraw'] : []), ...(shows.convert ? ['Convert'] : []), ...(shows.instantTransfer ? ['Instant transfer'] : [])]}
+                notice={held}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-2" data-testid="wallets-actions">
+                <PocketButton type="button" icon={<Icon name="plus" size={18} />} onClick={() => open('top-up')}>
+                  Add money
                 </PocketButton>
-              ) : null}
-              {shows.convert ? (
-                <PocketButton type="button" variant="white" onClick={() => open('convert')}>
-                  Convert
-                </PocketButton>
-              ) : null}
-              {shows.instantTransfer ? (
                 <PocketButton asChild variant="white">
-                  <Link to="/money/pay/instant-transfer">Instant transfer</Link>
+                  <Link to="/money/pay">Pay</Link>
                 </PocketButton>
-              ) : null}
-            </div>
+                {shows.bankTransfers ? (
+                  <PocketButton type="button" variant="white" onClick={() => open('withdraw')}>
+                    Withdraw
+                  </PocketButton>
+                ) : null}
+                {shows.convert ? (
+                  <PocketButton type="button" variant="white" onClick={() => open('convert')}>
+                    Convert
+                  </PocketButton>
+                ) : null}
+                {shows.instantTransfer ? (
+                  <PocketButton asChild variant="white">
+                    <Link to="/money/pay/instant-transfer">Instant transfer</Link>
+                  </PocketButton>
+                ) : null}
+              </div>
+            )}
           </div>
           {agentAccounts.length > 0 ? (
             <PocketCard tone="white" aria-labelledby="wallets-agents" className="min-w-0 wide:col-span-5" data-testid="wallets-agents">

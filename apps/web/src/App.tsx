@@ -34,6 +34,7 @@ import {
 } from '@talyvor/ui/pocket'
 import { AuthGate } from './components/AuthGate'
 import { EveryAgentSwitch, KillBanner } from './components/EveryAgent'
+import { AccountHeldBanner } from './areas/lens/accountHeld'
 import { TalyButton } from './taly/TalyButton'
 import { useDocumentTitle } from './documentTitle'
 import { ApiError, UnreadableError } from './lib/api'
@@ -830,6 +831,8 @@ function ConsoleShell() {
     >
       {/* B57.8 — while every agent is paused, on every page, with its own Start every agent again. */}
       <KillBanner />
+      {/* B30.150 — while Lens holds the account for review, on every page: the one sentence, and money actions greyed out. */}
+      <AccountHeldBanner />
       {/* ABOVE THE CONTENT, ON EVERY ROUTE. When the workspace credential dies, every panel
           below is empty for one reason; this says it once. Renders nothing when nothing is
           refused, so it costs an unbroken app a null. */}

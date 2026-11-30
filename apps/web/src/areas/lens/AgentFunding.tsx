@@ -9,6 +9,7 @@ import { BOOK_KEY } from './AgentBank'
 import { MONEY_ACCOUNTS_KEY } from './Invoices'
 import { readFailure } from './WalletMoney'
 import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
+import { useHeldNotice } from './accountHeld'
 import { type CurrencyAccount, agentBankApi, newMoveKey, refusalText, useAccount } from './agentBankApi'
 
 // AgentFunding.tsx — B61.84: Add money and Take back, as Pocket Live's fund and take panels draw them. The owner or an
@@ -81,6 +82,7 @@ export function AgentFundingDialog({
   currency?: string
   onClose: () => void
 }) {
+  const held = useHeldNotice()
   const qc = useQueryClient()
   const { shows } = useAccount()
   const read = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts })
@@ -161,7 +163,7 @@ export function AgentFundingDialog({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={!ready} disabledReason={why} onClick={() => setConfirming(true)}>
+            <Button type="button" disabled={!ready} disabledReason={held ?? why} onClick={() => setConfirming(true)}>
               Continue
             </Button>
           </>

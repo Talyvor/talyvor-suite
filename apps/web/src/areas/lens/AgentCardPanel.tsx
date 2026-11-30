@@ -9,6 +9,7 @@ import { WorkspaceLabel } from '../../labels/workspace'
 import { AgentCard as AgentCardFace } from '../../cards/AgentCard'
 import { CardDisputesAndRefunds, CardExport } from './CardDisputes'
 import { SingleUseCards } from './SingleUseCards'
+import { useHeldNotice } from './accountHeld'
 import { DESIGN_ATTR } from '../../pocketPending'
 
 // AgentCardPanel.tsx — B19.24: an agent's card on Agent Wallets. Lens (B19.12) issues an agent a virtual
@@ -110,6 +111,7 @@ const FIELDS: { key: keyof Cardholder; label: string; required: boolean; width: 
 
 /** B57.20: the agent's page opens it in a dialog, and closes that once the card is issued. */
 export function IssueCard({ agent, onIssued }: { agent: Agent; onIssued?: () => void }) {
+  const held = useHeldNotice()
   const qc = useQueryClient()
   const [holder, setHolder] = useState<Cardholder>({
     first_name: '',
@@ -136,7 +138,7 @@ export function IssueCard({ agent, onIssued }: { agent: Agent; onIssued?: () => 
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        if (ready && !issue.isPending) issue.mutate()
+        if (ready && held === undefined && !issue.isPending) issue.mutate()
       }}
     >
       <p className="text-body text-ink-2">
@@ -167,7 +169,7 @@ export function IssueCard({ agent, onIssued }: { agent: Agent; onIssued?: () => 
         </p>
       ) : null}
       <div>
-        <Button type="submit" disabled={!ready || issue.isPending}>
+        <Button type="submit" disabled={!ready || issue.isPending} disabledReason={held}>
           {issue.isPending ? 'Issuing…' : 'Issue a card'}
         </Button>
       </div>
