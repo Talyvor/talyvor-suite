@@ -108,6 +108,9 @@ export function rulesInWords(
     out.push({ title: `At most ${lead(r.monthly_limit_ulxc)} a month`, line: from })
   }
   if (r.active_from && r.active_until) out.push({ title: `Only from ${r.active_from} to ${r.active_until}`, line: `${zone} time` })
+  // B57.243 — its quiet hours (B41.9), in the Rules page's row's words.
+  if (r.quiet_from && r.quiet_until)
+    out.push({ title: `Quiet hours from ${r.quiet_from} to ${r.quiet_until}`, line: `Every payment in them waits for your approval · ${zone} time` })
   // B57.198 — the launch pack's W4 row: "Merchants and categories", "Software, hosting, freight".
   const shops = r.allowed_merchant_categories ?? []
   const neverShops = r.blocked_merchant_categories ?? []
