@@ -69,4 +69,8 @@ describe('approval-expiry (B17.593)', () => {
   it('SKIPs on a Lens that cannot bring an approval to its end', async () => {
     await expect(runAgainstStub('', false)).rejects.toThrow(/talyvor-lens B62\.13/)
   })
+
+  it("names B28.314, Lens's side of B28.39, so the B28 report counts it as tested", () => {
+    expect(approvalExpiry().items).toContain('B28.314')
+  })
 }, 60_000)
