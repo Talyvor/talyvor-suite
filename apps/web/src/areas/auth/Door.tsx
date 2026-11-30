@@ -46,6 +46,10 @@ import {
 // number, its code and a passcode chosen twice, and then proves the email with a code mailed to it (in Sandbox, on the
 // screen) before sign-up's steps, which start with the name.
 //
+// B57.252 — Sign up's steps drawn as Pocket's su steps and P1: the step bar under the top ("Step n of 6", a bar a step,
+// tangerine once reached), and the other way in as the second choice under the main button, as P1's "Sign in instead":
+// "Log in instead" on Sign up's first question, "Sign up instead" on Log in's phone number.
+//
 // There is no password anywhere: the passcode is six numeric digits, masked, and it is the only secret typed here.
 // Every refusal is Lens's own sentence (relayed by the BFF), which says what to do next.
 
@@ -104,6 +108,9 @@ export const DOOR_WORDS = {
   fasterLead: 'Make a passkey on this browser. Next time Face ID, Touch ID or this device’s PIN signs you in, with no code.',
   makePasskey: 'Make a passkey',
   notNow: 'Not now',
+  stepOf: (n: number, of: number) => `Step ${n} of ${of}`,
+  logInInstead: 'Log in instead',
+  signUpInstead: 'Sign up instead',
 } as const
 
 /** The digits a box can hold: everything else typed or pasted is dropped. */
@@ -275,6 +282,35 @@ export function CountryPicker({ value, onChange }: { value: string; onChange: (c
   )
 }
 
+/** B57.252 — Sign up's steps at the door, in order; "Type it again" is the passcode's step still. */
+const SIGNUP_DOOR_STEPS = ['name', 'email', 'phone', 'code', 'choose', 'emailCode'] as const
+
+/** P1's step bar: a bar a step, tangerine once reached, then "Step n of 6". */
+function DoorSteps({ at }: { at: number }) {
+  const of = SIGNUP_DOOR_STEPS.length
+  return (
+    <p data-testid="door-steps" className="flex items-center gap-1.5 text-body font-semibold text-ink-2">
+      {SIGNUP_DOOR_STEPS.map((s, i) => (
+        <span key={s} aria-hidden="true" data-step-bar={i < at ? 'reached' : 'ahead'} className={cn('h-1.5 w-7 rounded-pill', i < at ? 'bg-tangerine' : 'bg-cloud-2')} />
+      ))}
+      <span className="ml-2.5">{DOOR_WORDS.stepOf(at, of)}</span>
+    </p>
+  )
+}
+
+/** P1's second choice under the main button: text, the other way in. */
+function OtherWay({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn('justify-self-center rounded-control px-3 py-2.5 text-reading font-semibold text-ink transition-colors duration-200 hover:text-ink-2', pocketFocusRing)}
+    >
+      {children}
+    </button>
+  )
+}
+
 const sentence = (err: unknown) => (err instanceof Error && err.message ? err.message : DOOR_FAILED)
 
 type Step =
@@ -403,6 +439,10 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
     })
 
 
+  /** Where Sign up is in its steps, for the step bar; nothing on Log in, the door or "Sign in faster". */
+  const signupAt = SIGNUP_DOOR_STEPS.indexOf((step.at === 'again' ? 'choose' : step.at) as (typeof SIGNUP_DOOR_STEPS)[number]) + 1
+  const steps = way === 'signup' && signupAt > 0 ? <DoorSteps at={signupAt} /> : null
+
   if (step.at === 'door') {
     const keyFirst = canKey && signedInHere()
     return (
@@ -445,6 +485,7 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
     return (
       <>
         <DoorTop sandbox={sandbox} onBack={() => go(asking ? { at: 'door' } : { at: 'name' })} />
+        {steps}
         <form
           noValidate
           className="grid w-full gap-3.5"
@@ -482,6 +523,16 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
           >
             {busy ? 'Sending…' : 'Continue'}
           </Button>
+          {asking ? (
+            <OtherWay
+              onClick={() => {
+                setWay('login')
+                go({ at: 'phone' })
+              }}
+            >
+              {DOOR_WORDS.logInInstead}
+            </OtherWay>
+          ) : null}
         </form>
       </>
     )
@@ -492,6 +543,7 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
     return (
       <>
         <DoorTop sandbox={sandbox} onBack={() => go({ at: 'email' })} />
+        {steps}
         <Question title={DOOR_WORDS.emailCodeTitle} lead={DOOR_WORDS.emailSentTo(step.email)} />
         <DigitBoxes
           label="The email code"
@@ -527,6 +579,7 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
     return (
       <>
         <DoorTop sandbox={sandbox} onBack={() => go({ at: 'phone' })} />
+        {steps}
         <Question title={DOOR_WORDS.codeTitle} lead={DOOR_WORDS.sentTo(step.shown)} />
         <DigitBoxes
           label="The code"
@@ -575,6 +628,7 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
     return (
       <>
         <DoorTop sandbox={sandbox} onBack={back} />
+        {steps}
         <Question title={words.title} lead={words.lead} />
         <DigitBoxes
           key={step.at}
@@ -639,6 +693,7 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
   return (
     <>
       <DoorTop sandbox={sandbox} onBack={() => go(way === 'signup' ? { at: 'email' } : { at: 'door' })} />
+        {steps}
       {canKey && way === 'login' ? (
         <Button
           variant={keyFirst ? 'primary' : 'outline'}
@@ -696,6 +751,16 @@ export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
         >
           {busy ? 'Sending…' : 'Continue'}
         </Button>
+        {way === 'login' ? (
+          <OtherWay
+            onClick={() => {
+              setWay('signup')
+              go({ at: 'name' })
+            }}
+          >
+            {DOOR_WORDS.signUpInstead}
+          </OtherWay>
+        ) : null}
       </form>
       {foot}
     </>

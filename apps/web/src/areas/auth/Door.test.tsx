@@ -577,3 +577,66 @@ describe('B61.160 — Sign up and Log in at the door', () => {
     expect(sent.filter((s) => s.url === '/auth/phone/join')).toHaveLength(1)
   })
 })
+
+// B57.252 — Sign up's steps drawn as Pocket's su steps and P1: the step bar under the top, and the other way in as the
+// second choice under the main button.
+describe('B57.252 — the door’s Sign up and Log in, in Pocket', () => {
+  const stepBar = () => screen.getByTestId('door-steps')
+
+  it('Sign up carries P1’s step bar on each of its six steps, a bar a step reached; Log in has none', async () => {
+    mockDoor({
+      '/auth/phone/start': START,
+      '/auth/phone/finish': fresh,
+      '/auth/phone/join': () => ({ body: { signed_in: true, signup_unfinished: true, account_id: '' } }),
+      '/auth/signup/email/code': (b) => ({ body: { sent: false, email: b.email, sandbox: true, sandbox_code: '730215' } }),
+    })
+    at('/signup')
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Talyvor' })
+    expect(screen.queryByTestId('door-steps')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your name?' })
+    expect(stepBar()).toHaveTextContent('Step 1 of 6')
+    expect(stepBar().querySelectorAll('[data-step-bar="reached"]')).toHaveLength(1)
+    expect(stepBar().querySelectorAll('[data-step-bar]')).toHaveLength(6)
+    fireEvent.change(screen.getByLabelText('Your full name'), { target: { value: 'Maya Lind' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your email?' })
+    expect(stepBar()).toHaveTextContent('Step 2 of 6')
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: 'maya@northwind.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your phone number?' })
+    expect(stepBar()).toHaveTextContent('Step 3 of 6')
+    await throughPhone()
+    expect(stepBar()).toHaveTextContent('Step 4 of 6')
+    paste('The code', '482913')
+    await screen.findByRole('heading', { level: 1, name: 'Choose a passcode' })
+    expect(stepBar()).toHaveTextContent('Step 5 of 6')
+    typeDigits('Passcode', '135790')
+    await screen.findByRole('heading', { level: 1, name: 'Type it again' })
+    expect(stepBar()).toHaveTextContent('Step 5 of 6')
+    typeDigits('Passcode', '135790')
+    await screen.findByRole('heading', { level: 1, name: 'Check your email' })
+    expect(stepBar()).toHaveTextContent('Step 6 of 6')
+    expect(stepBar().querySelectorAll('[data-step-bar="reached"]')).toHaveLength(6)
+    cleanup()
+    mockDoor()
+    at('/signin')
+    await screen.findByRole('heading', { level: 1, name: 'What’s your phone number?' })
+    expect(screen.queryByTestId('door-steps')).toBeNull()
+  })
+
+  it('"Log in instead" under Sign up’s first question, and "Sign up instead" under Log in’s phone number', async () => {
+    mockDoor()
+    at('/signup')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign up' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your name?' })
+    fireEvent.click(screen.getByRole('button', { name: 'Log in instead' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your phone number?' })
+    expect(screen.queryByTestId('door-steps')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Log in instead' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up instead' }))
+    await screen.findByRole('heading', { level: 1, name: 'What’s your name?' })
+    expect(stepBar()).toHaveTextContent('Step 1 of 6')
+    expect(screen.queryByRole('button', { name: 'Sign up instead' })).toBeNull()
+  })
+})
