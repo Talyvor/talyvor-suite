@@ -43,6 +43,7 @@ import { workspaceRoles } from './workspaceRoles.ts'
 import { workspaceRolesLens } from './workspaceRolesLens.ts'
 import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
+import { fundRequestLink } from './fundRequestLink.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
 import { sandboxAgent } from './sandboxAgent.ts'
@@ -5600,6 +5601,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B17.557 — Add money and Take back on the agent's page (B61.84, Lens B61.66), once a run, on a workspace of its own: $10.00 in and
   // $4.00 back each post once on the company's and the agent's statements, and a Viewer's move is refused 403 with nothing posted.
   if (i === 7) list.push(agentFunding())
+  // B17.600 — a fund request approved from its link (B28.471, Lens B28.73), once a run, on a workspace of its own: the owner's SDK asks
+  // on its key and gets the link, nothing moved and the key refused when it approves; Approve on the sheet funds the agent once,
+  // one fund line under the request's key, and a second request declined from its link moves nothing.
+  if (i === 7) list.push(fundRequestLink())
   // B17.592 — an agent's end date (B28.35, Lens B28.311), once a run, on a workspace of its own: saved on its page, at it Lens's sweep
   // ends it — one withdraw of its balance, its USD account back to the company's once on both statements — and its next payment is refused.
   if (i === 7) list.push(agentEndDate())

@@ -216,6 +216,11 @@
 // key reads the approvals list with both left out. Its defects:
 //   decision-unrecorded — neither is kept: the approval reads back decided by no one, with no note
 //   decision-note-to-agent — an agent's own key reads both
+//
+// B17.600 adds fund requests (Lens B28.73, the app's side B28.471): a key of the owner's files one for an agent with an
+// Idempotency-Key and gets its approval link; nothing moves until a person signed in approves it from that link, which funds
+// the agent once, its fund posting's ref the request's key, and a decline moves nothing. A key cannot decide one. Its defect:
+//   fund-request-unfunded — approving marks the request approved and funds nothing
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -375,6 +380,11 @@ function statementView(st: PeriodStatement, url: URL): PeriodStatement | string 
 }
 
 interface Posting { posting_id: number; entry_id: string; at: string; ws: string; account: string; kind: string; amount_ulxc: number; counterparty: string; ref?: string; model?: string }
+/** B17.600 — Lens economy.AgentFundRequest (B28.73). */
+interface FundRequest {
+  id: string; ws: string; agent_id: string; amount_ulxc: number; idempotency_key: string; status: 'pending' | 'approved' | 'declined'
+  requested_by: string; created_at: string; decided_at?: string; decided_by?: string; approval_url: string
+}
 interface Approval extends TwoApprovals {
   id: string; ws: string; agent_id: string; amount_ulxc: number; model: string; status: string; created_at: string; decided_at?: string; fingerprint: string
   /** B17.593 — when an approved one stops being usable: 24 hours from the tap (Lens B50.18) */
@@ -630,6 +640,7 @@ export class Bank {
   private readonly keyByID = new Map<string, string>()
   private readonly postings: Posting[] = []
   private readonly approvals: Approval[] = []
+  private readonly fundRequests: FundRequest[] = []
   /** B17.558 — the payee each payment out's approval showed the owner (Lens B62.1), and why a payment under one was stopped (B62.9). */
   private readonly shownPayee = new Map<string, { kind: string; id: string; name: string }>()
   private readonly stoppedPayment = new Map<string, { changed: string; at: string }>()
@@ -3058,6 +3069,64 @@ export class Bank {
   }
 
   /** A route under /v1/workspaces/{ws}: answers true when it was one of the bank's or the marketplace's. */
+  /**
+   * B17.600 — Lens B28.73's fund requests, on a workspace's own credential: `by` names it as Lens does ("jwt:user:<id>" or
+   * "workspace_key:key:<id>"), and only a person signed in (`signedIn`) may ask for the challenge, approve or decline.
+   */
+  async fundRequestRoute(req: IncomingMessage, res: ServerResponse, ws: BankWorkspace, rest: string, by: string, signedIn: boolean): Promise<boolean> {
+    const { json } = this.d
+    const method = req.method ?? 'GET'
+    const out = (r: FundRequest, balance: number | null = null) => {
+      const { ws: _ws, ...rest } = r
+      return { ...rest, balance_ulxc: balance }
+    }
+    let m = /^\/agents\/([^/]+)\/fund-requests$/.exec(rest)
+    if (m !== null && method === 'POST') {
+      const a = this.agents.get(m[1])
+      if (a === undefined || a.ws !== ws.id) return json(res, 404, { error: 'economy: agent not found' }), true
+      const key = String(req.headers['idempotency-key'] ?? '')
+      const n = (await this.body<{ amount_ulxc?: number }>(req)).amount_ulxc ?? 0
+      if (!(n > 0)) return json(res, 400, { error: 'body must be {"amount_ulxc": <positive µLXC>}' }), true
+      if (key === '') return json(res, 400, { error: 'economy: a fund request needs an Idempotency-Key' }), true
+      const had = this.fundRequests.find((r) => r.ws === ws.id && r.idempotency_key === key)
+      if (had !== undefined) {
+        return (had.agent_id === a.id && had.amount_ulxc === n ? json(res, 200, out(had)) : json(res, 409, { error: 'economy: that Idempotency-Key was used for another request' })), true
+      }
+      const fr: FundRequest = { id: id('afr_'), ws: ws.id, agent_id: a.id, amount_ulxc: n, idempotency_key: key, status: 'pending', requested_by: by,
+        created_at: new Date().toISOString(), approval_url: '' }
+      fr.approval_url = `${process.env.STUB_APP_URL || 'https://app.talyvor.com'}/agents/${a.id}?fund_request=${fr.id}`
+      this.fundRequests.push(fr)
+      return json(res, 201, out(fr)), true
+    }
+    m = /^\/agents\/fund-requests\/([^/]+)(\/challenge|\/approve|\/decline)?$/.exec(rest)
+    if (m === null) return false
+    const r = this.fundRequests.find((x) => x.id === m?.[1] && x.ws === ws.id)
+    if (r === undefined) return json(res, 404, { error: 'economy: no such fund request' }), true
+    if (m[2] === undefined) return (method === 'GET' ? json(res, 200, out(r)) : json(res, 405, { error: 'method not allowed' })), true
+    if (method !== 'POST') return json(res, 405, { error: 'method not allowed' }), true
+    if (!signedIn) return json(res, 403, { error: 'a person signed in to the workspace decides a fund request, from its approval link: a key cannot' }), true
+    const now = new Date().toISOString()
+    const account = `agent:${r.agent_id}`
+    if (m[2] === '/challenge') {
+      return json(res, 200, { challenge: randomBytes(32).toString('base64url'), allow_credentials: null, user_verification: 'required', fund_request: out(r) }), true
+    }
+    if (m[2] === '/decline') {
+      if (r.status !== 'pending') return json(res, 409, { error: `economy: the fund request was already decided: it is ${r.status}` }), true
+      Object.assign(r, { status: 'declined', decided_at: now, decided_by: by })
+      return json(res, 200, out(r)), true
+    }
+    if (r.status === 'declined') return json(res, 409, { error: 'economy: the fund request was already decided: it was declined' }), true
+    // As Lens's FundAgent under the request's key: a key already posted moves nothing again.
+    const posted = this.postings.some((p) => p.account === account && p.kind === 'fund' && p.ref === r.idempotency_key)
+    if (!posted && !this.broken('fund-request-unfunded')) {
+      const free = ws.balance - (this.book(ws) as { allocated_ulxc: number }).allocated_ulxc
+      if (r.amount_ulxc > free) return json(res, 409, { error: `economy: there are only ${lxc(free)} LXC to move` }), true
+      this.post(ws.id, 'fund', [['workspace', -r.amount_ulxc, account], [account, r.amount_ulxc, 'workspace']], r.idempotency_key)
+    }
+    if (r.status === 'pending') Object.assign(r, { status: 'approved', decided_at: now, decided_by: by })
+    return json(res, 200, out(r, this.balance(account))), true
+  }
+
   async workspaceRoute(req: IncomingMessage, res: ServerResponse, ws: BankWorkspace, rest: string, url: URL, agent?: Agent,
     person = agent === undefined ? `user:${ws.id}` : ''): Promise<boolean> {
     const { json } = this.d
