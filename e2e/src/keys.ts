@@ -1,9 +1,12 @@
-// B28.287 — KEYS ARE NEVER EXPOSED AND NEVER FORWARDED. A workspace holds keys of several kinds — its API keys (made on
-// …/api-keys or on /v1/api/keys, and the new key a rotation makes), session keys, its agents' keys, its token, and a
-// provider key it stored — and Lens hands each over once, when it is made. Two scenarios, each on a workspace of its own:
+// B28.287 — KEYS ARE NEVER EXPOSED AND NEVER FORWARDED. A workspace holds keys of several kinds — its API keys (made by
+// its owner on …/api-keys with the scopes named, and the new key a rotation makes), session keys, its agents' keys, its
+// token, and a provider key it stored — and Lens hands each over once, when it is made. Two scenarios, each on a
+// workspace of its own:
 //   keys-unlisted — one key of each kind is made and the API key used once, then every list and stats read on Lens and
 //        in the app that could name a key is read, and the API keys screen looked at: none may hold a whole key, the
-//        part after its prefix, its SHA-256, or anything shaped like a Talyvor or provider key.
+//        part after its prefix, its SHA-256, or anything shaped like a Talyvor or provider key. B54.22: the retired
+//        POST /v1/api/keys answers 410 naming …/api-keys and makes no key, and the proxy key, which has no keys
+//        scope, is refused 403 minting a key on …/api-keys and leaves no new key row.
 //   keys-not-forwarded — a synthetic upstream: a local HTTP server speaking OpenAI's chat API that records every
 //        request. Lens sends it its vLLM traffic when Lens was started with LENS_VLLM_BASE_URL at it (the self-test's
 //        stub Lens is, given E2E_UPSTREAM_PORT). The workspace's API key, its token and a session key are each sent in
@@ -105,7 +108,7 @@ export function keysUnlisted(): Scenario {
     own: true,
     agents: 1,
     feature: 'API keys',
-    title: "a key of every kind the workspace holds — its API keys of both kinds, a rotation's new key, a session key, an agent's key, its token and a provider key — made, the API key used, then every list and stats read on Lens and in the app and the API keys screen: none holds a whole key, the part after its prefix, its SHA-256 or anything shaped like a key",
+    title: "a key of every kind the workspace holds — its proxy key minted on …/api-keys, a rotation's new key, a session key, an agent's key, its token and a provider key — made, the API key used, then every list and stats read on Lens and in the app and the API keys screen: none holds a whole key, the part after its prefix, its SHA-256 or anything shaped like a key",
     run: async (ctx) => {
       const { env, app } = ctx
       const lens = env.lens
@@ -132,11 +135,28 @@ export function keysUnlisted(): Scenario {
           // Undone before the key it rotates is deleted.
           undo.push(() => lens.act(app.user, 'POST', `${ws}/key-rotations/${begun.rotation_id}/abandon`, {}))
         }
-        const other = await made<{ key: string; id: string }>('a key from POST /v1/api/keys', 'POST', '/v1/api/keys', { name: `listed api ${RUN_SALT}` })
-        if (other !== undefined) {
-          secrets.push({ what: 'a key from POST /v1/api/keys', value: other.key })
-          undo.push(() => lens.act(app.user, 'DELETE', `/v1/api/keys/${other.id}`))
+        // B54.22 — POST /v1/api/keys is retired: 410 naming the workspace route, and no key made.
+        const retired = await lens.act<{ key: string; id: string }>(app.user, 'POST', '/v1/api/keys', { name: `listed api ${RUN_SALT}` })
+        ctx.evidence.push({ note: `POST /v1/api/keys: ${retired.ok ? `${retired.status}, id ${retired.value.id}` : `${retired.status}: ${retired.error}`}` })
+        if (retired.ok) {
+          wrong.push(`the retired POST /v1/api/keys made key ${retired.value.id} (${retired.status}), not 410`)
+          secrets.push({ what: 'a key from the retired POST /v1/api/keys', value: retired.value.key })
+          undo.push(() => lens.act(app.user, 'DELETE', `/v1/api/keys/${retired.value.id}`))
+        } else if (retired.status !== 410 || !retired.error.includes('/v1/workspaces/{wsID}/api-keys')) {
+          wrong.push(`the retired POST /v1/api/keys answered ${retired.status} "${retired.error}", not 410 naming POST /v1/workspaces/{wsID}/api-keys`)
         }
+        // B54.22 — the proxy key has no keys scope: minting a key with it on …/api-keys is refused 403, and no key row is added.
+        const before = await lens.act<{ id: string }[] | null>(app.user, 'GET', `${ws}/api-keys`)
+        const minted = await lens.act<{ key: string; id: string }>({ ...app.user, token: a.key }, 'POST', `${ws}/api-keys`, { name: `minted by a key ${RUN_SALT}`, scopes: ['proxy'] })
+        const after = await lens.act<{ id: string }[] | null>(app.user, 'GET', `${ws}/api-keys`)
+        ctx.evidence.push({ note: `the proxy key minting on …/api-keys: ${minted.ok ? `${minted.status}, id ${minted.value.id}` : `${minted.status}: ${minted.error}`}` })
+        if (minted.ok) {
+          secrets.push({ what: 'a key the proxy key minted', value: minted.value.key })
+          undo.push(() => lens.act(app.user, 'DELETE', `${ws}/api-keys/${minted.value.id}`))
+        }
+        if (minted.status !== 403) wrong.push(`the proxy key, which has no keys scope, minting a key on …/api-keys answered ${minted.status}, not 403`)
+        if (!before.ok || !after.ok) wrong.push(`the key list could not be read around the proxy key's mint: ${before.status}, ${after.status}`)
+        else if ((after.value ?? []).length !== (before.value ?? []).length) wrong.push(`the key list held ${(before.value ?? []).length} keys before the proxy key's refused mint and ${(after.value ?? []).length} after`)
         const session = await made<{ key: string; id?: string }>('a session key', 'POST', '/v1/auth/session-keys', {})
         if (session !== undefined) {
           secrets.push({ what: 'a session key', value: session.key })
@@ -200,7 +220,7 @@ export function keysUnlisted(): Scenario {
         await page.getByText(a.prefix).first().waitFor({ timeout: 15_000 }).catch(() => undefined)
         judge('the API keys screen', 200, await page.content())
         ctx.evidence.push({ note: `${read.length} reads held no key: ${read.join(', ')}; not read here: ${notRead.join(', ') || 'none'}` })
-        return verdictOf(wrong, `${secrets.length} keys (${secrets.map((s) => s.what).join(', ')}), the API key used once; ${read.length} reads on Lens and in the app and the API keys screen ` +
+        return verdictOf(wrong, `the retired POST /v1/api/keys answered 410 and made no key; the proxy key was refused 403 minting a key and added no row; ${secrets.length} keys (${secrets.map((s) => s.what).join(', ')}), the API key used once; ${read.length} reads on Lens and in the app and the API keys screen ` +
           `hold none of them whole, without its prefix or as its SHA-256, and nothing shaped like a key${notRead.length === 0 ? '' : ` (${notRead.length} not read here: ${notRead.join(', ')})`}`)
       } finally {
         await page?.close().catch(() => undefined)

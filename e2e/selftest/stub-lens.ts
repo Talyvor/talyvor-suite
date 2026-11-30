@@ -1752,6 +1752,10 @@ createServer(async (req, res) => {
       res.writeHead(204).end()
       return
     }
+    // B54.22 — retired in Lens #1006: keys carry the scopes their owner names, on the workspace's own route.
+    if (p === '/v1/api/keys' && req.method === 'POST') {
+      return json(res, 410, { error: "POST /v1/api/keys is retired: the workspace's owner mints a key with explicit scopes with POST /v1/workspaces/{wsID}/api-keys" })
+    }
     if (p === '/v1/auth/session-keys' && req.method === 'POST') {
       const key = 'tlv_sk_' + randomBytes(24).toString('hex')
       byKey.set(key, ws)
@@ -1820,6 +1824,8 @@ createServer(async (req, res) => {
         return json(res, 200, ws.guardrails)
       }
       if (rest === '/api-keys' && req.method === 'POST') {
+        // B54.22 — as Lens's keyOwnerOnly: a workspace or session key has no keys scope, so only the owner's token mints.
+        if (byKey.has(bearer)) return json(res, 403, { error: "only the workspace's owner, signed in, may create, rotate or revoke its keys" })
         const { name = '', scopes = [] } = JSON.parse((await read(req)) || '{}') as { name?: string; scopes?: string[] }
         const key = 'tlv_' + randomBytes(24).toString('hex')
         const k = { id: randomBytes(16).toString('hex'), workspace_id: ws.id, key_prefix: key.slice(0, 12), name, scopes, created_at: new Date().toISOString(), key }

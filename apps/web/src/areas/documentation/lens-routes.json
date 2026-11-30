@@ -101,7 +101,7 @@
         { "method": "GET", "path": "/v1/workspaces/{wsID}", "does": "One workspace" },
         { "method": "GET", "path": "/v1/workspaces/{wsID}/config", "does": "Read the workspace's configuration" },
         { "method": "PUT", "path": "/v1/workspaces/{wsID}/config", "does": "Change the workspace's configuration" },
-        { "method": "POST", "path": "/v1/workspaces/{wsID}/api-keys", "does": "Mint a key" },
+        { "method": "POST", "path": "/v1/workspaces/{wsID}/api-keys", "does": "Mint a key with the scopes you name, such as proxy (the workspace's owner, signed in)" },
         { "method": "GET", "path": "/v1/workspaces/{wsID}/api-keys", "does": "List keys (never their secrets)" },
         { "method": "DELETE", "path": "/v1/workspaces/{wsID}/api-keys/{keyID}", "does": "Revoke a key" },
         { "method": "GET", "path": "/v1/workspaces/{wsID}/api-keys/{keyID}/usage", "does": "What one key has spent" },
@@ -110,7 +110,6 @@
         { "method": "GET", "path": "/v1/workspaces/{wsID}/key-rotations/{rotationID}", "does": "Where a rotation stands" },
         { "method": "POST", "path": "/v1/workspaces/{wsID}/key-rotations/{rotationID}/complete", "does": "Finish a rotation and retire the old key" },
         { "method": "POST", "path": "/v1/workspaces/{wsID}/key-rotations/{rotationID}/abandon", "does": "Abandon a rotation and keep the old key" },
-        { "method": "POST", "path": "/v1/api/keys", "does": "Mint a key for the calling workspace" },
         { "method": "DELETE", "path": "/v1/api/keys/{keyID}", "does": "Revoke a key of the calling workspace" }
       ]
     },
