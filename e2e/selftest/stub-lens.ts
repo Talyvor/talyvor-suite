@@ -1612,6 +1612,7 @@ createServer(async (req, res) => {
     if (await bank.agentApprove(req, res, bearer, p)) return // B45.28: an approver agent, on its own key
     if (await bank.agentUse(req, res, bearer, p)) return
     if (await bank.agentTaxProfile(req, res, bearer, p)) return
+    if (await bank.agentApprovalsRead(req, res, bearer, p)) return // B17.594: the approvals list, its decision record left out
     if (await bank.moderatorRoute(req, res, bearer, p)) return
     // B32.98 — the platform-reporting export and its runs, on the global admin key.
     if (await bank.platformReportRoute(req, res, bearer, url)) return

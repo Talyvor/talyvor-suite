@@ -210,6 +210,12 @@
 // finds it expired, unused, and files a fresh one, nothing paid. The synthetic key brings a test workspace's approved, unused
 // approval's end to now (POST /v1/synthetic/workspaces/{ws}/agents/approvals/{id}/expire, talyvor-lens B62.13). Its defect:
 //   approval-never-expires — the end is kept and never reached: the approval pays the retry whenever it comes
+//
+// B17.594 adds the decision record (Lens B28.317): an approve or a deny keeps who decided it (decided_by, from the credential,
+// "jwt:user:<id>" for the owner) and the note sent with it (decision_note, trimmed, at most 200 characters), and an agent's own
+// key reads the approvals list with both left out. Its defects:
+//   decision-unrecorded — neither is kept: the approval reads back decided by no one, with no note
+//   decision-note-to-agent — an agent's own key reads both
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -371,6 +377,8 @@ interface Approval extends TwoApprovals {
   id: string; ws: string; agent_id: string; amount_ulxc: number; model: string; status: string; created_at: string; decided_at?: string; fingerprint: string
   /** B17.593 — when an approved one stops being usable: 24 hours from the tap (Lens B50.18) */
   expires_at?: string
+  /** B17.594 — who approved or declined it, and the note they kept with it (Lens B28.317) */
+  decided_by?: string; decision_note?: string
   /** Who a payment goes to, and its memo (Lens economy.AgentApproval since B23.5); none for a request to a model. */
   payee?: { kind: string; id: string; name: string }; memo?: string
 }
@@ -1547,6 +1555,22 @@ export class Bank {
       return this.workspaceRoute(req, res, who.ws, m[2], new URL(req.url ?? path, this.d.base), who.agent)
     }
     return this.tax.route(req, res, who.ws.id, m[2], new Date().toISOString(), true)
+  }
+
+  /**
+   * B17.594 — the approvals list on one of a workspace's agents' own keys, as Lens B28.317 answers it: who decided each one and
+   * the note they kept are left out. STUB_BREAK=decision-note-to-agent leaves them in.
+   */
+  async agentApprovalsRead(req: IncomingMessage, res: ServerResponse, key: string, path: string): Promise<boolean> {
+    const m = /^\/v1\/workspaces\/([^/]+)\/agents\/approvals$/.exec(path)
+    const who = this.agentOfKey(key)
+    if (m === null || who === undefined || req.method !== 'GET') return false
+    if (who.ws.id !== m[1]) return this.d.json(res, 403, { error: 'forbidden' }), true
+    const out = this.approvals.filter((a) => a.ws === who.ws.id).map((a) => {
+      const { decided_by: _by, decision_note: _note, ...kept } = this.approvalOut(a)
+      return this.broken('decision-note-to-agent') ? this.approvalOut(a) : kept
+    })
+    return this.d.json(res, 200, { approvals: out }), true
   }
 
   /**
@@ -3073,7 +3097,7 @@ export class Bank {
       // The stub checks the assertion names one of the workspace's passkeys; Lens verifies its signature too.
       const keys = this.passkeys.get(ws.id) ?? []
       const decision = await this.body<{ assertion?: { credential_id?: string; device_id?: string; challenge?: string; signature?: string }
-        always_allow?: { amount_ulxc: number; per: 'day' | 'month' } }>(req)
+        always_allow?: { amount_ulxc: number; per: 'day' | 'month' }; note?: string }>(req)
       const assertion = decision.assertion
       // B40.28 — or one of its device keys signed it, refused once that key is revoked (stub-device-keys.ts).
       if (assertion?.device_id !== undefined) {
@@ -3098,6 +3122,12 @@ export class Bank {
         a.decided_at = now
         // B17.593 — an approved one lasts 24 hours from the tap (Lens B50.18).
         if (m[2] === 'approve') a.expires_at = new Date(Date.parse(now) + 24 * 3_600_000).toISOString()
+        // B17.594 — Lens B28.317: who decided, from the credential, never the body, and the note, trimmed and capped.
+        if (!this.broken('decision-unrecorded')) {
+          a.decided_by = `jwt:${person}`
+          const note = (decision.note ?? '').trim().slice(0, 200)
+          if (note !== '') a.decision_note = note
+        }
       }
       // B45.28 — the owner's signed approval is kept as an AP2 v0.2 closed Payment Mandate.
       if (m[2] === 'approve' && assertion !== undefined) {

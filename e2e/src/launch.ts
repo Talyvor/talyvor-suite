@@ -69,7 +69,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'phone-card-replace',
   ],
   payments: [
-    'agent-approval', 'agent-approval-denied', 'agent-approval-push', 'approval-expiry', 'approval-own-request', 'approval-reused', 'approval-stopped-payee', 'approvals-badge',
+    'agent-approval', 'agent-approval-denied', 'agent-approval-push', 'approval-decision-record', 'approval-expiry', 'approval-own-request', 'approval-reused', 'approval-stopped-payee', 'approvals-badge',
     'approvals-inbox', 'approve-always-allow', 'batch-approval-pays-once', 'bills-duplicate-changed-details', 'bills-inbox',
     'bills-pay-all-due', 'compliance', 'invoice-pay-link', 'invoices-screen', 'mcp-pay-retried-once', 'mcp-sdk-agent-pay',
     'monitoring', 'money-tampered', 'outside-payees', 'pay-screen', 'pay-payee-by-name', 'pay-saved-payee-by-name', 'payee-cooling-off', 'payee-details-lock', 'payment-request-batch', 'payments-out', 'bulk-payouts', 'mandate-asked', 'limit-request', 'money-mandates', 'standing-orders', 'agent-allowances', 'agent-card-account',

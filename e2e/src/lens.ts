@@ -437,6 +437,9 @@ export interface AgentApproval {
   /** B17.593 — when it was decided, and when it stops being usable: an approved one 24 hours from the tap (Lens B50.18) */
   decided_at?: string
   expires_at?: string
+  /** B17.594 — who approved or declined it, "jwt:user:<id>" for the owner, and the note they kept (Lens B28.317); an agent's key reads neither */
+  decided_by?: string
+  decision_note?: string
 }
 
 /** Lens economy.AgentStatementLine: one posting on an agent's account. */
