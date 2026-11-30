@@ -44,6 +44,7 @@ import { workspaceRolesLens } from './workspaceRolesLens.ts'
 import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
+import { decisionRecord } from './decisionRecord.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
 import { phoneCardReplace } from './phoneCardReplace.ts'
@@ -5609,6 +5610,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // says until when it lasts; brought to its end, the retry is held for a fresh approval with nothing on either agent's account,
   // and Approvals says it lapsed. A SKIP until Lens lets the testers bring an approval to its end (talyvor-lens B62.13).
   if (i === 9) list.push(approvalExpiry())
+  // B17.594 — the decision record on every approval (B28.42, Lens B28.317), once a run, on a workspace of its own: the owner
+  // approves one payment and declines another from the approval sheet, each with a note; Lens keeps who decided and the note,
+  // the approved retry is paid once on the ledger, the agent's own key reads neither, and Approvals says "by you" and each note.
+  if (i === 9) list.push(decisionRecord())
   // B30.136 — bulk payouts, once a run, on a workspace of its own: a CSV of 50 payouts from the company's GBP account reads 48
   // valid and two invalid with their reasons and moves nothing; approved once, 48 payments out leave the account, its balance
   // down by exactly the total; approved again, nothing is paid twice.
