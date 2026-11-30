@@ -44,6 +44,7 @@ import { workspaceRolesLens } from './workspaceRolesLens.ts'
 import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
 import { fundRequestLink } from './fundRequestLink.ts'
+import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
 import { agentKeyOwnApprovals } from './agentKeyOwnApprovals.ts'
@@ -5607,6 +5608,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // on its key and gets the link, nothing moved and the key refused when it approves; Approve on the sheet funds the agent once,
   // one fund line under the request's key, and a second request declined from its link moves nothing.
   if (i === 7) list.push(fundRequestLink())
+  // B17.604 — the same link with a passkey on (B28.478, Lens B50.67), once a run, on a workspace of its own: Lens refuses the owner's
+  // unsigned approval with nothing funded, and Approve on the sheet sends exactly {assertion}: one fund line under the request's key.
+  if (i === 7) list.push(fundRequestPasskey())
   // B17.592 — an agent's end date (B28.35, Lens B28.311), once a run, on a workspace of its own: saved on its page, at it Lens's sweep
   // ends it — one withdraw of its balance, its USD account back to the company's once on both statements — and its next payment is refused.
   if (i === 7) list.push(agentEndDate())
