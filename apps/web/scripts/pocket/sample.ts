@@ -199,9 +199,13 @@ const SAMPLE: Record<string, unknown> = {
   },
   // B61.64 — Research pays by card only in the categories the launch pack's rules screen names (W4).
   '/api/agents/agt_research/rules': { ...RULES({ above: 2_500, perRequest: 10_000, daily: 5_000, monthly: 20_000, models: ['claude-sonnet-5', 'claude-haiku-4-5'], hours: ['08:00', '20:00'] }), allowed_merchant_categories: ['software', 'hosting', 'freight'], blocked_merchant_categories: [] },
-  // B57.246 — payees outside the UK and the EU ask you (Lens B41.110's country rules).
+  // B57.246 — payees outside the UK and the EU ask you (Lens B41.110's country rules); B57.243 — and every payment
+  // it starts overnight waits for you (B41.9's quiet hours).
   '/api/agents/agt_sales/rules': {
     ...RULES({ above: 500, perRequest: 1_000, daily: 2_000, monthly: 15_000, models: ['claude-haiku-4-5'] }),
+    timezone: SAMPLE_TIME_ZONE,
+    quiet_from: '22:00',
+    quiet_until: '07:00',
     payee_countries: { GB: 'allow', EU: 'allow', '*': 'ask' },
     payee_currencies: {},
   },

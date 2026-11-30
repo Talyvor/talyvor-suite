@@ -169,6 +169,14 @@ describe('An agent’s page (B57.20)', () => {
     )
   })
 
+  // B57.243 — and its quiet hours (B41.9), in the Rules page's words.
+  it('says its quiet hours on its rules card', async () => {
+    await open(summary(), { quiet_from: '22:00', quiet_until: '07:00' })
+    const rules = screen.getByTestId('agent-page-rules')
+    await within(rules).findByText('Quiet hours from 22:00 to 07:00')
+    expect(rules).toHaveTextContent('Quiet hours from 22:00 to 07:00Every payment in them waits for your approval · London time')
+  })
+
   // B57.111 — its spend by day, model and destination is the page's own card, and today's view under it no longer repeats it.
   it('draws its spend by day, model and destination once, on the page', async () => {
     await open(summary())
