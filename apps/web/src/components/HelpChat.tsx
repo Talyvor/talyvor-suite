@@ -14,14 +14,14 @@ import {
   useHelpChat,
 } from '../areas/lens/helpChat'
 import { useFirstName } from '../areas/lens/Home'
-import { useWorkspaceAreas } from '../lib/workspaceAreas'
 
-// HelpChat.tsx — B61.38: the Help panel, opened by Help at the bottom right of every signed-in page and from Settings, Help.
+// HelpChat.tsx — B61.38: the Help panel, opened from Settings, Help, and by ?help=open on any signed-in page. B68.7 — the
+// floating Help button went with the rail of four (talyvor-chat CHAT-DESIGN.md 1: Help is a chat).
 // Answers are written by AI from Talyvor's own help pages; when it does not know, or the question is one our team
 // answers, the reply offers "Send it to our team", which files the chat so far in the help inbox and opens the person's
 // own email to Talyvor with their question. A line from our team says so, so our team can answer in the same panel.
-// B57.175 — drawn as Pocket Live's Help box (design/pocket-live, web view help): Help floats at the bottom right, the
-// box opens above it, Help greets the person, offers three questions to start, and the chat is bubbles over a pill.
+// B57.175 — drawn as Pocket Live's Help box (design/pocket-live, web view help): the box opens at the bottom right, Help
+// greets the person, offers three questions to start, and the chat is bubbles over a pill.
 
 export const HELP_PARAM = 'help'
 
@@ -36,32 +36,6 @@ export const helpHref = (pathname: string, search = '') => {
   const q = new URLSearchParams(search)
   q.set(HELP_PARAM, 'open')
   return `${pathname}?${q.toString()}`
-}
-
-/** Help, at the bottom right of every signed-in page (Pocket Live's .wb .help). Taly's button takes the corner where
- * the workspace has Chat, so Help sits beside it there. */
-export function HelpButton() {
-  const { pathname, search } = useLocation()
-  const navigate = useNavigate()
-  const beside = useWorkspaceAreas().has('chat')
-  return (
-    // Its own landmark, as it sits outside the page's main and the top bar.
-    <aside aria-label="Help">
-    <button
-      type="button"
-      onClick={() => navigate(helpHref(pathname, search))}
-      className={cn(
-        'fixed bottom-5.5 z-30 flex h-10 items-center gap-2 rounded-pill bg-primary px-4 text-body font-semibold text-on-primary shadow-pocket',
-        beside ? 'right-20' : 'right-5.5',
-        'transition-press active:scale-97',
-        pocketFocusRing,
-      )}
-    >
-      <Icon name="chat" size={18} />
-      Help
-    </button>
-    </aside>
-  )
 }
 
 /** The panel, while the address asks for it. `pageName` names a page of the app by its path. */
