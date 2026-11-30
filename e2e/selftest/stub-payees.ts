@@ -1140,6 +1140,21 @@ export class PayeeDesk {
     return this.json(res, 201, out())
   }
 
+  /** B17.592 — Lens B28.311's end-date sweep: each of the agent's currency accounts back to the company's in its currency, one agent_funding_back each. */
+  sweepAgentAccounts(ws: string, agentID: string): void {
+    const accounts = this.accounts.get(ws) ?? []
+    for (const agent of accounts.filter((a) => a.purpose === 'agent' && a.agent_id === agentID && a.test_minor > 0)) {
+      const company = accounts.find((a) => a.purpose === 'company' && a.currency === agent.currency)
+      if (company === undefined) continue
+      const amount = agent.test_minor
+      for (const [a, by] of [[agent, -amount], [company, amount]] as const) {
+        a.test_minor += by
+        a.balance_minor += by
+        this.line(ws, a, 'agent_funding_back', by)
+      }
+    }
+  }
+
   /** B30.138 — the allowance routes (Lens B30.27's money_allowances_handler.go), on the owner's key: true when `path` was one of them. */
   private async allowanceRoute(req: IncomingMessage, res: ServerResponse, ws: string, path: string): Promise<boolean> {
     const list = this.allowances.get(ws) ?? []

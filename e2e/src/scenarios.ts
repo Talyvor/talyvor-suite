@@ -40,6 +40,7 @@ import { agentCardReplace } from './agentCardReplace.ts'
 import { passkeyRecovery } from './passkeyRecovery.ts'
 import { workspaceRoles } from './workspaceRoles.ts'
 import { workspaceRolesLens } from './workspaceRolesLens.ts'
+import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
@@ -5591,6 +5592,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B17.557 — Add money and Take back on the agent's page (B61.84, Lens B61.66), once a run, on a workspace of its own: $10.00 in and
   // $4.00 back each post once on the company's and the agent's statements, and a Viewer's move is refused 403 with nothing posted.
   if (i === 7) list.push(agentFunding())
+  // B17.592 — an agent's end date (B28.35, Lens B28.311), once a run, on a workspace of its own: saved on its page, at it Lens's sweep
+  // ends it — one withdraw of its balance, its USD account back to the company's once on both statements — and its next payment is refused.
+  if (i === 7) list.push(agentEndDate())
   // B17.558 — a payment whose payee changed after the owner approved it (Lens B62.1 and B62.9), once a run, on a workspace of its own:
   // stopped 403 with nothing on the agent's account, its statement or its payments out, and its approval reads back stopped because the
   // payee changed, on Lens and on Approvals' Decided row. A SKIP until Lens lets the testers change the payee (talyvor-lens B62.12).

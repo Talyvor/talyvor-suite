@@ -90,6 +90,10 @@ export interface Agent {
   keys?: string[]
   /** B32.85 — agent, or room for a room's wallet (Lens B32.32) */
   kind?: string
+  /** B28.35 — its end date, and once it passed, when Lens ended it and what it could not move back (Lens B28.311) */
+  ends_at?: string | null
+  ended_at?: string | null
+  end_left?: { what: string; why: string }[] | null
 }
 
 /** B28.377 — a prompt scheduled from Chat, as talyvor-lens B28.125 lists it (apps/bff/prompt_schedules.go). */

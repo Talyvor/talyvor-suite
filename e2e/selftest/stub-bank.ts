@@ -199,6 +199,12 @@
 // B17.509 adds every wallet list as a CSV (talyvor-lens B28.332): ?format=csv on the approvals, the schedules and an agent's
 // transfers answers the same list as name.csv, one row per item under a header of its fields. Its defect:
 //   list-csv-short — the CSV leaves out the list's last item
+//
+// B17.592 adds an agent's end date (Lens B28.311): PATCH …/agents/{id} {"ends_at"} keeps a future date (a later one, or none,
+// is refused 403 once the workspace has a passkey, as Lens asks for one), and a sweep each half second ends every agent whose date
+// passed: paused, its whole balance back to the workspace as one withdraw, each of its currency accounts back to the company's
+// as one agent_funding_back, and ended_at set. Its defect:
+//   end-date-ignored — the date is kept and nothing happens at it: the agent runs on with what it holds
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -308,6 +314,8 @@ interface Agent {
   handle?: string; topup?: { below_ulxc: number; to_ulxc: number }
   /** B32.85 — room for a room's wallet (Lens B32.32): one key nobody holds, and not counted toward the plan's agents. */
   kind?: 'room'
+  /** B17.592 — its end date, and when the sweep ended it (Lens B28.311) */
+  ends_at?: string; ended_at?: string
 }
 /** B28.32 — Lens B28.308's agent_rule_boosts: one of the agent's limits raised from the rules' value until a time. */
 interface Boost { rule: BoostRule; raised_from: number; value: number; until: string; created_by: string; created_at: string }
@@ -753,6 +761,7 @@ export class Bank {
     this.terms = new TermsDesk(d.json, (req) => this.body(req), (name) => this.broken(name), B30_CAPABILITIES)
     this.scan = new ScanDesk(d.json, (req) => this.body(req), (name) => this.broken(name), (ws, agentID) => this.agents.get(agentID)?.ws === ws)
     this.kya = new KYADesk(d.json, (req) => this.body(req), (name) => this.broken(name), (ws, agent) => this.kyaFacts(ws, agent))
+    setInterval(() => this.endAgentsDue(), 500).unref()
     this.trustDesk = new TrustDesk({ json: d.json, body: (req) => this.body(req), broken: (name) => this.broken(name),
       listing: (id, viewer) => { const l = this.listings.get(id); return l !== undefined && this.visible(l, viewer) ? l : undefined },
       paid: (listing, buyer) => this.uses.some((u) => u.listing_id === listing && u.buyer === buyer && u.charge === 'billed' && u.refunded_at === undefined),
@@ -912,6 +921,7 @@ export class Bank {
       spent_ulxc: this.postings.filter((p) => p.account === `agent:${a.id}` && (p.kind === 'spend' || p.kind === 'platform_fee')).reduce((s, p) => s - p.amount_ulxc, 0),
       keys: a.keys, created_at: a.created_at, paused_at: a.paused_at, paused_reason: a.paused_reason, owner_user_id: a.owner_user_id, verified: false,
       description: a.description ?? '', archived_at: a.archived_at, kind: a.kind ?? 'agent',
+      ends_at: a.ends_at ?? null, ended_at: a.ended_at ?? null, end_left: a.ended_at === undefined ? null : [],
     }))
     const allocated = agents.reduce((s, a) => s + a.balance_ulxc + a.pots_ulxc, 0)
     const paused = this.allPaused.get(ws.id)
@@ -1869,6 +1879,25 @@ export class Bank {
   }
 
   // ─── B25.4: money between owners, and what the moderators and a seller's Stripe account do ───
+
+  /**
+   * B17.592 — Lens B28.311's EndAgentsDue: every agent whose end date passed is paused with the date as its reason, its whole
+   * balance goes back to the workspace as one withdraw, each currency account back to the company's, and ended_at is set.
+   */
+  private endAgentsDue(): void {
+    if (this.broken('end-date-ignored')) return
+    const now = new Date()
+    for (const a of this.agents.values()) {
+      if (a.ends_at === undefined || a.ended_at !== undefined || a.archived_at !== undefined || Date.parse(a.ends_at) > now.getTime()) continue
+      a.paused_at = now.toISOString()
+      a.paused_reason = `its end date, ${a.ends_at}, has passed`
+      const swept = this.balance(`agent:${a.id}`)
+      if (swept > 0) this.post(a.ws, 'withdraw', [[`agent:${a.id}`, -swept, 'workspace'], ['workspace', swept, `agent:${a.id}`]], `end:${a.id}`)
+      this.payees.sweepAgentAccounts(a.ws, a.id)
+      this.kya.revoke(a.id, 'frozen')
+      a.ended_at = now.toISOString()
+    }
+  }
 
   private broken(name: string): boolean {
     return this.d.brk.split(',').includes(name)
@@ -3350,8 +3379,18 @@ export class Bank {
       const action = m[2] ?? ''
       // B28.21 — Lens B28.298's lifecycle: rename and describe; archive sweeps the balance in one withdraw and revokes the keys.
       if (action === '' && method === 'PATCH') {
-        const b = await this.body<{ name?: string | null; description?: string | null }>(req)
+        const b = await this.body<{ name?: string | null; description?: string | null; ends_at?: string | null }>(req)
         if (b.name != null && b.name.trim() === '') return json(res, 400, { error: "economy: invalid agent details: an agent's name cannot be blank" }), true
+        if (b.ends_at !== undefined) {
+          // B17.592 — Lens B28.311's setAgentEndsAt: a future date; none, or a later one, loosens control and takes a passkey.
+          const at = b.ends_at === null ? undefined : Date.parse(b.ends_at)
+          if (at !== undefined && (Number.isNaN(at) || at <= Date.now())) return json(res, 400, { error: 'economy: invalid agent details: an end date must be in the future' }), true
+          if (a.ends_at !== undefined && (at === undefined || at > Date.parse(a.ends_at)) && (this.passkeys.get(ws.id) ?? []).length > 0) {
+            return json(res, 403, { error: 'economy: a passkey assertion is required' }), true
+          }
+          a.ends_at = at === undefined ? undefined : new Date(at).toISOString()
+          a.ended_at = undefined
+        }
         if (b.name != null) a.name = b.name.trim()
         if (b.description != null) a.description = b.description.trim()
         return json(res, 200, (this.book(ws) as { agents: { id: string }[] }).agents.find((x) => x.id === a.id)), true
