@@ -178,6 +178,16 @@ describe('an agent’s rules page', () => {
     expect(off.find((s) => s.method === 'PUT')?.body).toMatchObject({ quiet_from: '', quiet_until: '' })
   })
 
+  // B57.246 — once on, the row says what its rules do, as the merchants row says its categories.
+  it('says what its country and currency rules do on their row', async () => {
+    mockBff({ payee_countries: { '*': 'ask', GB: 'allow' }, payee_currencies: {} })
+    window.history.pushState({}, '', '/agents/agt_1/rules')
+    render(<App />)
+    await screen.findByLabelText('Payees in any other country, for Research')
+    expect(screen.getByText('Allows payees in United Kingdom. Asks you about payees in any other country')).toBeInTheDocument()
+    expect(screen.queryByText('Block, or ask you about, payees by their country or the currency they’re paid in')).toBeNull()
+  })
+
   // B41.10 — country and currency rules (Lens B41.110): payees outside GB and the EU asked about are saved as
   // payee_countries {GB: allow, EU: allow, *: ask}; turned off, as {} and {}; a save that leaves them alone names neither.
   it('saves country and currency rules, clears them when turned off, and leaves them out of a save that does not change them', async () => {
