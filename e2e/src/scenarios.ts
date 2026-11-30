@@ -45,6 +45,7 @@ import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
+import { sandboxAgent } from './sandboxAgent.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
 import { phoneCardReplace } from './phoneCardReplace.ts'
@@ -5614,6 +5615,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // approves one payment and declines another from the approval sheet, each with a note; Lens keeps who decided and the note,
   // the approved retry is paid once on the ledger, the agent's own key reads neither, and Approvals says "by you" and each note.
   if (i === 9) list.push(decisionRecord())
+  // B17.595 — Sandbox agent (B28.75, Lens B28.345), once a run, on a workspace of its own: on /agents the owner makes a sandbox
+  // agent holding £25.00; every posting it made is test money, no live balance or credits move, and its card wears the Sandbox label.
+  if (i === 9) list.push(sandboxAgent())
   // B30.136 — bulk payouts, once a run, on a workspace of its own: a CSV of 50 payouts from the company's GBP account reads 48
   // valid and two invalid with their reasons and moves nothing; approved once, 48 payments out leave the account, its balance
   // down by exactly the total; approved again, nothing is paid twice.

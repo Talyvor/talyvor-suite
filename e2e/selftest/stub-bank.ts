@@ -327,6 +327,8 @@ interface Agent {
   kind?: 'room'
   /** B17.592 — its end date, and when the sweep ended it (Lens B28.311) */
   ends_at?: string; ended_at?: string
+  /** B17.595 — made by Sandbox agent (Lens B28.345), under this key, with this currency and amount */
+  sandbox?: { key: string; currency: string; amount_minor: number }
 }
 /** B28.32 — Lens B28.308's agent_rule_boosts: one of the agent's limits raised from the rules' value until a time. */
 interface Boost { rule: BoostRule; raised_from: number; value: number; until: string; created_by: string; created_at: string }
@@ -942,6 +944,8 @@ export class Bank {
       keys: a.keys, created_at: a.created_at, paused_at: a.paused_at, paused_reason: a.paused_reason, owner_user_id: a.owner_user_id, verified: false,
       description: a.description ?? '', archived_at: a.archived_at, kind: a.kind ?? 'agent',
       ends_at: a.ends_at ?? null, ended_at: a.ended_at ?? null, end_left: a.ended_at === undefined ? null : [],
+      // B17.595 — Lens marks an agent Sandbox agent made; STUB_BREAK=sandbox-unmarked is a Lens that does not.
+      sandbox: a.sandbox !== undefined && !this.broken('sandbox-unmarked'),
     }))
     const allocated = agents.reduce((s, a) => s + a.balance_ulxc + a.pots_ulxc, 0)
     const paused = this.allPaused.get(ws.id)
@@ -2451,6 +2455,33 @@ export class Bank {
     return false
   }
 
+  /**
+   * B17.595 — Lens B28.345: POST /v1/money/sandbox-agent {currency, amount_minor, idempotency_key}, on the owner's own token: an
+   * agent called "Sandbox agent", marked sandbox, holding amount_minor of test money in its account in currency (GBP, EUR or USD),
+   * once a key (stub-payees.ts sandboxMoney); the same key with another currency or amount is refused 409. 201 {agent, account}.
+   */
+  private async sandboxAgent(req: IncomingMessage, res: ServerResponse, ws: string): Promise<void> {
+    const { json } = this.d
+    const b = await this.body<{ currency?: string; amount_minor?: number; idempotency_key?: string }>(req)
+    const currency = (b.currency ?? '').trim().toUpperCase()
+    const amount = b.amount_minor ?? 0
+    const key = (b.idempotency_key ?? '').trim()
+    if (!['GBP', 'EUR', 'USD'].includes(currency)) return json(res, 400, { error: `economy: invalid sandbox agent: its account is in GBP, EUR or USD, not "${currency}"` })
+    if (!Number.isInteger(amount) || amount <= 0) return json(res, 400, { error: 'economy: invalid sandbox agent: it needs a positive amount_minor' })
+    if (key === '') return json(res, 400, { error: 'economy: invalid sandbox agent: it needs an idempotency_key' })
+    const listed = () => (this.book(this.d.workspace(ws) as BankWorkspace) as { agents: { id: string }[] }).agents
+    const had = [...this.agents.values()].find((a) => a.ws === ws && a.sandbox?.key === key)
+    if (had !== undefined) {
+      if (had.sandbox?.currency !== currency || had.sandbox.amount_minor !== amount) return json(res, 409, { error: 'economy: this idempotency key was used for a different request' })
+      return json(res, 201, { agent: listed().find((x) => x.id === had.id), account: this.payees.accountsOf(ws).find((x) => x.agent_id === had.id && x.currency === currency) })
+    }
+    const a: Agent = { id: id('agt_'), ws, name: 'Sandbox agent', owner_user_id: ws, created_at: new Date().toISOString(), keys: [], rules: noRules(),
+      wallet_kind: 'fiat', fiat_currency: currency, sandbox: { key, currency, amount_minor: amount } }
+    this.agents.set(a.id, a)
+    const account = this.payees.sandboxMoney(ws, a.id, currency, amount)
+    return json(res, 201, { agent: listed().find((x) => x.id === a.id), account })
+  }
+
   /** Writes a signed-in person makes outside their workspace: a report on a listing; and wallet lookups. */
   async publicWrite(req: IncomingMessage, res: ServerResponse, path: string, viewer: string): Promise<boolean> {
     const { json } = this.d
@@ -2462,6 +2493,7 @@ export class Bank {
     if (/^\/v1\/money\/accounts\/[^/]+\/test-money$/.test(path) && req.method === 'POST' && !this.terms.accepted(viewer, 'payments_in')) {
       return json(res, 403, { error: 'Receiving money from outside Talyvor needs its terms accepted before it is used: this workspace has not accepted version 1 of them. Read them and accept them, then try again' }), true
     }
+    if (path === '/v1/money/sandbox-agent' && req.method === 'POST') return this.sandboxAgent(req, res, viewer), true
     if (this.launch.moneyRoute(req, res, viewer, path)) return true
     if (await this.payees.route(req, res, viewer, path)) return true
     if (await this.permissionMandates.route(req, res, viewer, path)) return true

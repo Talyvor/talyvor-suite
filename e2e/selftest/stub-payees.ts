@@ -325,7 +325,7 @@ export class PayeeDesk {
   /** B30.148 — each completed payment's entry, by the payment's id. */
   private readonly entries = new Map<string, { entry_id: string; created_at: string; postings: EntryPosting[] }>()
   /** B48.27 — each workspace's wallet ledger lines, newest first, and the addresses its owner proved they hold. */
-  private readonly lines = new Map<string, { account_id: string; agent_id?: string; currency: string; kind: string; amount_minor: number; at: string; entry_id?: string; partner_ref?: string; counterparty?: string }[]>()
+  private readonly lines = new Map<string, { account_id: string; agent_id?: string; currency: string; kind: string; amount_minor: number; at: string; entry_id?: string; partner_ref?: string; counterparty?: string; funding?: string }[]>()
   /** B56.28 — each invoice's payment by an agent account, by `${invoice id}\n${account id}`: a retry answers it. */
   private readonly invoicePaidBy = new Map<string, unknown>()
   /** B30.133 — the sandbox webhook ids taken. */
@@ -1214,6 +1214,36 @@ export class PayeeDesk {
     }
   }
 
+  /**
+   * B17.595 — Lens B28.345's CreateSandboxAgent, for agent `agentID` the desk's caller just made: the company's and the agent's
+   * accounts in `currency` (opened when there are none), `amount` of test money in from the Test partner to the company's, then
+   * on to the agent's, so only the agent's test balance ends up changed. STUB_BREAK=sandbox-live is a Lens that moves it as live
+   * money instead. The agent's account, as it is after.
+   */
+  sandboxMoney(ws: string, agentID: string, currency: string, amount: number): Account {
+    const open = (agent: string): Account => {
+      const accounts = this.accounts.get(ws) ?? []
+      const had = accounts.find((a) => a.currency === currency && (agent === '' ? a.purpose === 'company' : a.agent_id === agent))
+      if (had !== undefined) return had
+      const company = accounts.find((a) => a.currency === currency && a.purpose === 'company')
+      const a: Account = { id: `macc_${randomUUID()}`, workspace_id: ws, ...(agent === '' ? {} : { agent_id: agent, parent_account_id: company?.id }), currency,
+        purpose: agent === '' ? 'company' : 'agent', status: 'open', name: `${currency} account`, balance_minor: 0, test_minor: 0, live_minor: 0, created_at: new Date().toISOString() }
+      this.accounts.set(ws, [...accounts, a])
+      return a
+    }
+    const company = open('')
+    const agent = open(agentID)
+    const funding = this.broken('sandbox-live') ? 'live' : 'test'
+    const [paidIn, moved] = [`me_${randomUUID()}`, `me_${randomUUID()}`]
+    for (const [a, by, kind, entry] of [[company, amount, 'payment_in', paidIn], [company, -amount, 'agent_funding', moved], [agent, amount, 'agent_funding', moved]] as const) {
+      if (funding === 'live') a.live_minor += by
+      else a.test_minor += by
+      a.balance_minor += by
+      this.line(ws, a, kind, by, entry, { funding })
+    }
+    return agent
+  }
+
   /** B30.138 — the allowance routes (Lens B30.27's money_allowances_handler.go), on the owner's key: true when `path` was one of them. */
   private async allowanceRoute(req: IncomingMessage, res: ServerResponse, ws: string, path: string): Promise<boolean> {
     const list = this.allowances.get(ws) ?? []
@@ -1350,17 +1380,17 @@ export class PayeeDesk {
     this.line(ws, account, kind, amount, `me_${randomUUID()}`)
   }
 
-  private line(ws: string, account: Account, kind: string, amount: number, entryID?: string, ref: { partner_ref?: string; counterparty?: string } = {}): void {
+  private line(ws: string, account: Account, kind: string, amount: number, entryID?: string, ref: { partner_ref?: string; counterparty?: string; funding?: string } = {}): void {
     const at = new Date().toISOString()
     this.lines.set(ws, [{ account_id: account.id, ...(account.agent_id === undefined ? {} : { agent_id: account.agent_id }), currency: account.currency, kind,
       amount_minor: amount, at, ...(entryID === undefined ? {} : { entry_id: entryID }), ...ref }, ...(this.lines.get(ws) ?? [])])
     this.onLine(account.id, { entry_id: entryID ?? `me_${randomUUID()}`, line: 1, at, kind, amount_minor: amount, funding: 'test', state: 'completed', ...ref })
   }
 
-  /** B56.28 — account `id`'s postings as statement lines, oldest first, all test money. */
+  /** B56.28 — account `id`'s postings as statement lines, oldest first, test money unless a line says live (B17.595). */
   statementLines(ws: string, id: string): { entry_id: string; line: number; at: string; kind: string; amount_minor: number; funding: string; state: string; partner_ref?: string; counterparty?: string }[] {
     return (this.lines.get(ws) ?? []).filter((l) => l.account_id === id).reverse()
-      .map((l, i) => ({ entry_id: l.entry_id ?? `me_line_${i}`, line: 1, at: l.at, kind: l.kind, amount_minor: l.amount_minor, funding: 'test', state: 'completed',
+      .map((l, i) => ({ entry_id: l.entry_id ?? `me_line_${i}`, line: 1, at: l.at, kind: l.kind, amount_minor: l.amount_minor, funding: l.funding ?? 'test', state: 'completed',
         ...(l.partner_ref === undefined ? {} : { partner_ref: l.partner_ref }), ...(l.counterparty === undefined ? {} : { counterparty: l.counterparty }) }))
   }
 
