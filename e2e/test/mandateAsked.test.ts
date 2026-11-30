@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 /** The owner registers a software passkey, Lens refuses the unsigned approval, and the approval goes up signed over its challenge. */
-const withPasskey: ApproveAsked = async (ctx, id, _asker, unsigned) => {
+const withPasskey: ApproveAsked = async (ctx, id, _asker, _payee, unsigned) => {
   const reg = await step<{ challenge: string; rp_id: string }>(ctx, 'POST', '/v1/workspaces/{ws}/agents/passkeys/challenge', {}, 'the owner asks to register a passkey')
   if (!reg.ok) return `the passkey registration challenge was refused: ${reg.error}`
   const key = softPasskey(reg.value.rp_id)
@@ -70,5 +70,11 @@ describe('mandate-asked (B17.559)', () => {
     const { verdict } = await runAgainstStub('mandate-ask-active')
     expect(verdict).toMatchObject({ pass: false })
     expect(verdict.detail).toMatch(/^the agent's ask must be recorded requested; Lens answered 201, active/)
+  })
+
+  it("FAILs when Lens names the payee in the agent's own words", async () => {
+    const { verdict } = await runAgainstStub('mandate-ask-payee-words')
+    expect(verdict).toMatchObject({ pass: false })
+    expect(verdict.detail).toMatch(/^the agent's ask must name its payee by the company's own name "[^"]+", never the agent's words; Lens recorded "Asked Supplier /)
   })
 }, 60_000)

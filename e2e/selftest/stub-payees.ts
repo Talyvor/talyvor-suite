@@ -1548,7 +1548,9 @@ export class PayeeDesk {
       const m: StubMandate = { id: `mdt_${randomUUID()}`, workspace_id: ws, agent_id: account.agent_id ?? '', account_id: account.id, currency: account.currency,
         ...(company === '' ? { payee_business_id: business, payee_id: g.payee_id } : { payee_workspace_id: company }),
         ...(company === '' ? { hold_account_id: `macc_hold_${randomUUID()}` } : {}),
-        payee_name: (g.payee_name ?? '').trim() || payee?.name || company, max_per_pull_minor: pull, max_per_month_minor: month, pulled_this_month_minor: 0,
+        // An agent's ask is named by its payee's own name, never the agent's words (Lens B50.42); the stub's company is named by its
+        // id, as the stub's GET /v1/workspaces/{id}/name answers. STUB_BREAK=mandate-ask-payee-words keeps the agent's words.
+        payee_name: (asker === '' || this.broken('mandate-ask-payee-words') ? (g.payee_name ?? '').trim() : '') || payee?.name || company, max_per_pull_minor: pull, max_per_month_minor: month, pulled_this_month_minor: 0,
         // STUB_BREAK=mandate-ask-active — an agent's ask is made active at once, with no owner's approval.
         expires_at: new Date(g.expires_at ?? '').toISOString(), status: asker === '' || this.broken('mandate-ask-active') ? 'active' : 'requested', created_at: new Date().toISOString() }
       this.mandates.set(ws, [m, ...list])

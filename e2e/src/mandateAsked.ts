@@ -1,7 +1,9 @@
 // B55.56 — a mandate an agent asked for, once a run, on a workspace of its own (registered by B17.559). The owner adds
 // £100.00 to the agent's GBP account from the company's, and the agent's own key asks Lens for a mandate on it, to another
 // Talyvor company: Lens records it requested, and the company's pull is refused with nothing moved. With a passkey on, the
-// owner's unsigned approval is refused on Lens. B55.40: the request waits on Approvals in words, and the owner's Review then
+// owner's unsigned approval is refused on Lens. The ask names its payee in the agent's own words, and Lens names it by the
+// payee company's own name instead (B50.42), on Lens's record and on Approvals. B55.40: the request waits on Approvals in words,
+// naming that company, and the owner's Review then
 // Approve there goes up signed; Lens records the mandate active. The company then pulls £5.00: one mandate_pull entry on the
 // ledger, the agent's account −500 and the company's +500, the accounts holding exactly that, and the mandate counts £5.00
 // pulled this month.
@@ -15,19 +17,21 @@ import type { Scenario, ScenarioCtx } from './scenarios.ts'
 import { said } from './routes.ts'
 
 const PULL_MINOR = 500
+/** The payee as the agent's ask names it: words the owner must never be shown for where the money goes (B50.42). */
+const AGENT_WORDS = `Asked Supplier ${RUN_SALT}`
 
-interface Mandate { id: string; status: string; pulled_this_month_minor: number }
+interface Mandate { id: string; status: string; payee_name: string; pulled_this_month_minor: number }
 /** One pull as Lens answers it (economy.MandatePull): its entry's postings are the ledger's rows. */
 interface Pull { entry?: { kind: string; postings: { account_id: string; amount_minor: number }[] | null } }
 
 /**
  * The owner turns on a passkey, `unsigned` then checks Lens refuses an unsigned approval, and the owner approves the request
- * signed with that passkey: a reason when any of it does not hold.
+ * from `asker` to let `payee` pull, signed with that passkey: a reason when any of it does not hold.
  */
-export type ApproveAsked = (ctx: ScenarioCtx, id: string, asker: string, unsigned: () => Promise<string | undefined>) => Promise<string | undefined>
+export type ApproveAsked = (ctx: ScenarioCtx, id: string, asker: string, payee: string, unsigned: () => Promise<string | undefined>) => Promise<string | undefined>
 
 /** ApproveAsked on the web app's Approvals, with the browser's virtual passkey. */
-export const onApprovals: ApproveAsked = async (ctx, id, asker, unsigned) => {
+export const onApprovals: ApproveAsked = async (ctx, id, asker, payee, unsigned) => {
   const page = await ctx.app.tab('/approvals')
   try {
     const made = await turnOnPasskey(ctx, page)
@@ -43,7 +47,7 @@ export const onApprovals: ApproveAsked = async (ctx, id, asker, unsigned) => {
     const row = page.locator(`[data-mandate="${id}"]`)
     const words = (await row.innerText().catch(() => '')).trim()
     ctx.evidence.push({ note: `the request on Approvals: ${words.slice(0, 300)}` })
-    if (!words.includes(`${asker} asks to let Asked Supplier ${RUN_SALT} pull up to £100.00 a month`)) {
+    if (!words.includes(`${asker} asks to let ${payee} pull up to £100.00 a month`) || words.includes(AGENT_WORDS)) {
       return `Approvals does not list the agent's mandate request in words; its row reads "${words.slice(0, 200)}"`
     }
     await row.getByRole('button', { name: 'Review' }).click()
@@ -87,13 +91,15 @@ export function mandateAsked(approve: ApproveAsked = onApprovals): Scenario {
       const into = await account(ctx, 'GBP', 0, undefined, company)
 
       // The agent's own key asks: Lens records it requested, and nothing can be pulled within it.
-      const grant = { account_id: from.id, payee_workspace_id: company.workspaceID, payee_name: `Asked Supplier ${RUN_SALT}`,
+      const grant = { account_id: from.id, payee_workspace_id: company.workspaceID, payee_name: AGENT_WORDS,
         max_per_pull_minor: 1_000, max_per_month_minor: 10_000, expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString() }
       const asked = await lens.as(k.value.key, 'POST', '/v1/money/mandates', { grant })
       ctx.evidence.push({ note: `${agent.name}'s own key asks for a mandate`, answer: `${asked.status} ${asked.text.slice(0, 300)}` })
       let m: Mandate
       try { m = JSON.parse(asked.text) as Mandate } catch { return fail(`the agent's ask answered ${asked.status} ${asked.text.slice(0, 200)}`) }
       if (asked.status !== 201 || m.status !== 'requested') return fail(`the agent's ask must be recorded requested; Lens answered ${asked.status}, ${m.status}`)
+      const payee = await lens.workspaceName(company)
+      if (m.payee_name !== payee) return fail(`the agent's ask must name its payee by the company's own name "${payee}", never the agent's words; Lens recorded "${m.payee_name}"`)
       const pull = async (note: string) => {
         const r = await lens.act<Pull>(company, 'POST', `/v1/money/mandates/${m.id}/pull`, { amount_minor: PULL_MINOR, idempotency_key: `e2e-${randomUUID()}`, funding: 'test', memo: note })
         ctx.evidence.push({ note: `the payee pulls £5.00, ${note}`, answer: said(r) })
@@ -109,7 +115,7 @@ export function mandateAsked(approve: ApproveAsked = onApprovals): Scenario {
         const r = await step(ctx, 'POST', `/v1/money/mandates/${m.id}/approve`, {}, 'the owner approves on Lens, unsigned')
         return r.status === 403 ? undefined : `with a passkey, an unsigned approval must be refused 403; Lens answered ${said(r)}`
       }
-      const approved = await approve(ctx, m.id, agent.name, unsigned)
+      const approved = await approve(ctx, m.id, agent.name, payee, unsigned)
       if (approved !== undefined) return fail(approved)
 
       const listed = await step<{ granted: Mandate[] | null }>(ctx, 'GET', '/v1/money/mandates?status=active', undefined, 'Lens\'s record of the active mandates')
