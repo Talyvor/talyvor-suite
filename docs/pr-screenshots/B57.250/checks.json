@@ -1,0 +1,5 @@
+[
+  { "route": "/", "screen": "w-home", "answers": { "/api/workspace/account": { "account_type": "business", "money_kind": "hybrid", "under_review": true, "notice": "We’re checking a few details on your account. We’ll be in touch." } } },
+  { "route": "/money/pay", "screen": "w-pay", "answers": { "/api/workspace/account": { "account_type": "business", "money_kind": "hybrid", "under_review": true, "notice": "We’re checking a few details on your account. We’ll be in touch." } } },
+  { "route": "/money/wallets", "answers": { "/api/workspace/account": { "account_type": "business", "money_kind": "hybrid", "under_review": true, "notice": "We’re checking a few details on your account. We’ll be in touch." } } }
+]

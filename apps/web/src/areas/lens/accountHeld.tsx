@@ -32,7 +32,11 @@ export function useHeldNotice(): string | undefined {
   }).data;
 }
 
-/** On every page while the account is held, drawn where KillBanner draws Every agent is paused. */
+/**
+ * On every page while the account is held, drawn where KillBanner draws Every agent is paused (B57.250): the reference's
+ * notice frame (pocket.css .killbar: 14px above and below, 18px before, 16px after), in the calm colours of its notes
+ * (.note2: a cloud ground, the icon in ink-2) rather than the paused notice's red, with no button: there is nothing to press.
+ */
 export function AccountHeldBanner() {
   const notice = useHeldNotice();
   if (notice === undefined) return null;
@@ -40,7 +44,7 @@ export function AccountHeldBanner() {
     <div
       role="status"
       data-testid="account-held"
-      className="mb-4.5 flex items-center gap-2.5 rounded-inset bg-cloud-2 px-4.5 py-3.5"
+      className="mb-4.5 flex items-center gap-2.5 rounded-inset bg-cloud-2 py-3.5 pl-4.5 pr-4"
     >
       <Icon name="clock" className="shrink-0 text-ink-2" />
       <p className="text-body text-ink">{notice}</p>
@@ -64,7 +68,8 @@ export function HeldActions({
 }) {
   const reason = useId();
   return (
-    <div className={cn("grid gap-1", end && "wide:justify-items-end")}>
+    // B57.250 — the reason starts where the buttons start; from wide up, end moves the whole block to the right.
+    <div className={cn("grid justify-items-start gap-1", end && "wide:justify-end")}>
       <div className={cn("flex flex-wrap gap-2", end && "wide:justify-end")}>
         {words.map((w, i) => (
           <Button
