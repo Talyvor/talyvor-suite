@@ -9,6 +9,7 @@ import {
   DOOR_FAILED,
   doorNav,
   holdPasscode,
+  holdSignupName,
   makeSignInKey,
   passkeyHere,
   passkeySignIn,
@@ -20,6 +21,8 @@ import {
   rememberPasskeyHere,
   rememberSignedInHere,
   signedInHere,
+  signupEmailCheck,
+  signupEmailCode,
   thisBrowserName,
   type SignedIn,
 } from './doorApi'
@@ -37,6 +40,11 @@ import {
 // B57.184 — drawn as Pocket Live's `su0`, `su1`, `su2` and `lock`: Back and the Sandbox label across the top, the question
 // in the display face at 30 with its lead close under it, the country picker as a globe and the calling code, the code's and
 // the passcode's boxes centred, and the Sandbox code in a note.
+//
+// B61.160 — the first screen offers two choices, "Sign up" and "Log in" (Nick, 29 Nov). Log in is the phone number, the
+// code and the passcode (or the passkey), as above. Sign up asks the person's real name and email first, then the phone
+// number, its code and a passcode chosen twice, and then proves the email with a code mailed to it (in Sandbox, on the
+// screen) before sign-up's steps, which start with the name.
 //
 // There is no password anywhere: the passcode is six numeric digits, masked, and it is the only secret typed here.
 // Every refusal is Lens's own sentence (relayed by the BFF), which says what to do next.
@@ -57,6 +65,21 @@ export const PHONE_COUNTRIES: readonly (readonly [string, string, string])[] = [
 
 /** The door's words (Pocket Live's texts.json, the phone's su0 to su2 and lock; the rest are listed on the PR). */
 export const DOOR_WORDS = {
+  doorTitle: 'Welcome to Talyvor',
+  doorLead: 'New here? Sign up. Have an account? Log in.',
+  signUp: 'Sign up',
+  logIn: 'Log in',
+  nameTitle: 'What’s your name?',
+  nameLead: 'Your full name, as it is on your ID.',
+  nameLabel: 'Your full name',
+  nameNeeded: 'Type your full name.',
+  emailTitle: 'What’s your email?',
+  emailLead: 'We email you a code to check it’s yours.',
+  emailLabel: 'Your email',
+  emailNeeded: 'Type your email address.',
+  emailCodeTitle: 'Check your email',
+  emailSentTo: (email: string) => `We sent a code to ${email}.`,
+  sandboxEmailCode: (code: string) => `In Sandbox no email is sent. Your code is ${code.slice(0, 3)} ${code.slice(3)}.`,
   passkey: 'Sign in with a passkey',
   phoneTitle: 'What’s your phone number?',
   phoneLead: 'We text you a code to check it’s yours.',
@@ -255,12 +278,19 @@ export function CountryPicker({ value, onChange }: { value: string; onChange: (c
 const sentence = (err: unknown) => (err instanceof Error && err.message ? err.message : DOOR_FAILED)
 
 type Step =
+  | { at: 'door' }
+  | { at: 'name' }
+  | { at: 'email' }
   | { at: 'phone' }
   | { at: 'code'; phone: string; shown: string; sandboxCode?: string; sentAt: number }
   | { at: 'passcode'; check: string }
   | { at: 'choose'; check: string }
   | { at: 'again'; check: string; first: string }
   | { at: 'faster'; passcode: string }
+  | { at: 'emailCode'; email: string; sandboxCode?: string; sentAt: number }
+
+/** An address as far as the door can tell: something, an @, something with a dot. Lens and the BFF decide the rest. */
+const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
 
 /** Seconds before "Send again" is offered. */
 const SEND_AGAIN_AFTER = 30
@@ -270,13 +300,20 @@ export interface DoorProps {
   returnTo?: string
   /** What the door shows under its button, for a stranger (the access line on /signup). */
   foot?: React.ReactNode
+  /** B61.160 — where the door opens: its two choices, or /signin's Log in (today's flow, with Back to the choices). */
+  start?: 'door' | 'login'
 }
 
 /** The door, drawn in the auth card (Entry.tsx's EntryFrame, or AuthGate's card in place). */
-export function Door({ returnTo, foot }: DoorProps) {
+export function Door({ returnTo, foot, start = 'door' }: DoorProps) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [step, setStep] = useState<Step>({ at: 'phone' })
+  const [step, setStep] = useState<Step>(start === 'login' ? { at: 'phone' } : { at: 'door' })
+  /** B61.160 — which way the person took at the door; Sign up's name and email, and whether its session is open. */
+  const [way, setWay] = useState<'signup' | 'login'>('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [joined, setJoined] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tries, setTries] = useState(0)
@@ -288,7 +325,7 @@ export function Door({ returnTo, foot }: DoorProps) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => setCanKey(passkeysSupported()), [])
   useEffect(() => {
-    if (step.at !== 'code') return
+    if (step.at !== 'code' && step.at !== 'emailCode') return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [step.at])
@@ -321,10 +358,25 @@ export function Door({ returnTo, foot }: DoorProps) {
     navigate(to, { replace: true })
     await qc.resetQueries()
   }
+  /** B61.160 — Sign up's email code, mailed (or in Sandbox shown here) once the sign-up session is open. A failure stays
+   *  on the step, with Send again at once. */
+  const sendEmailCode = (to: string) =>
+    run(async () => {
+      setStep({ at: 'emailCode', email: to.trim(), sentAt: 0 })
+      const sent = await signupEmailCode(to)
+      setSandbox((was) => was || sent.sandbox)
+      setStep({ at: 'emailCode', email: sent.email, sandboxCode: sent.sandbox ? sent.sandbox_code : undefined, sentAt: Date.now() })
+      setNow(Date.now())
+    })
   const signedIn = async (got: SignedIn, passcode?: string) => {
     rememberSignedInHere()
     if (got.signup_unfinished) {
       holdPasscode(passcode)
+      if (way === 'signup') {
+        setJoined(true)
+        await sendEmailCode(email)
+        return
+      }
       await land('/signup')
     } else if (passcode && canKey && !passkeyHere()) {
       go({ at: 'faster', passcode })
@@ -350,6 +402,125 @@ export function Door({ returnTo, foot }: DoorProps) {
       await signedIn(await (join ? phoneJoin(check, passcode) : phoneSignIn(check, passcode)), passcode)
     })
 
+
+  if (step.at === 'door') {
+    const keyFirst = canKey && signedInHere()
+    return (
+      <>
+        <DoorTop sandbox={sandbox} />
+        <Question title={DOOR_WORDS.doorTitle} lead={DOOR_WORDS.doorLead} />
+        <div className="mt-2 grid w-full gap-3">
+          <Button
+            variant={keyFirst ? 'outline' : 'primary'}
+            size="lg"
+            className="w-full"
+            onClick={() => {
+              setWay('signup')
+              go({ at: 'name' })
+            }}
+          >
+            {DOOR_WORDS.signUp}
+          </Button>
+          <Button
+            variant={keyFirst ? 'primary' : 'outline'}
+            size="lg"
+            className="w-full"
+            onClick={() => {
+              setWay('login')
+              go({ at: 'phone' })
+            }}
+          >
+            {DOOR_WORDS.logIn}
+          </Button>
+        </div>
+        {foot}
+      </>
+    )
+  }
+
+  if (step.at === 'name' || step.at === 'email') {
+    const asking = step.at === 'name'
+    const value = asking ? name : email
+    const ready = asking ? name.trim() !== '' : looksLikeEmail(email)
+    return (
+      <>
+        <DoorTop sandbox={sandbox} onBack={() => go(asking ? { at: 'door' } : { at: 'name' })} />
+        <form
+          noValidate
+          className="grid w-full gap-3.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!ready) return
+            if (asking) go({ at: 'email' })
+            // Once the sign-up session is open, a changed email gets its code straight away.
+            else if (joined) void sendEmailCode(email)
+            else go({ at: 'phone' })
+          }}
+        >
+          <Question title={asking ? DOOR_WORDS.nameTitle : DOOR_WORDS.emailTitle} lead={asking ? DOOR_WORDS.nameLead : DOOR_WORDS.emailLead} />
+          <label htmlFor={`door-${step.at}`} className="sr-only">
+            {asking ? DOOR_WORDS.nameLabel : DOOR_WORDS.emailLabel}
+          </label>
+          <Input
+            key={step.at}
+            id={`door-${step.at}`}
+            type={asking ? 'text' : 'email'}
+            inputMode={asking ? 'text' : 'email'}
+            autoComplete={asking ? 'name' : 'email'}
+            autoFocus
+            value={value}
+            maxLength={asking ? 200 : 254}
+            onChange={(e) => (asking ? setName(e.target.value) : setEmail(e.target.value))}
+          />
+          {said ? <Said>{said}</Said> : null}
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={busy}
+            disabledReason={ready ? undefined : asking ? DOOR_WORDS.nameNeeded : DOOR_WORDS.emailNeeded}
+          >
+            {busy ? 'Sending…' : 'Continue'}
+          </Button>
+        </form>
+      </>
+    )
+  }
+
+  if (step.at === 'emailCode') {
+    const wait = step.sentAt === 0 ? 0 : Math.max(0, SEND_AGAIN_AFTER - Math.floor((now - step.sentAt) / 1000))
+    return (
+      <>
+        <DoorTop sandbox={sandbox} onBack={() => go({ at: 'email' })} />
+        <Question title={DOOR_WORDS.emailCodeTitle} lead={DOOR_WORDS.emailSentTo(step.email)} />
+        <DigitBoxes
+          label="The email code"
+          oneTimeCode
+          disabled={busy}
+          resetKey={tries}
+          onDone={(code) =>
+            run(async () => {
+              await signupEmailCheck(step.email, code)
+              holdSignupName(name.trim())
+              await land('/signup')
+            })
+          }
+        />
+        {step.sandboxCode ? <Note icon="message">{DOOR_WORDS.sandboxEmailCode(step.sandboxCode)}</Note> : null}
+        {said ? <Said>{said}</Said> : null}
+        <div className="grid w-full justify-items-center">
+          <Button
+            variant="outline"
+            disabled={busy}
+            disabledReason={wait > 0 ? DOOR_WORDS.sendAgainIn(wait) : undefined}
+            onClick={() => void sendEmailCode(step.email)}
+          >
+            {DOOR_WORDS.sendAgain}
+          </Button>
+        </div>
+      </>
+    )
+  }
 
   if (step.at === 'code') {
     const wait = Math.max(0, SEND_AGAIN_AFTER - Math.floor((now - step.sentAt) / 1000))
@@ -462,12 +633,13 @@ export function Door({ returnTo, foot }: DoorProps) {
     )
   }
 
-  // The phone number: one field and one button. The passkey is the main action once this browser has signed in.
-  const keyFirst = canKey && signedInHere()
+  // The phone number: one field and one button. The passkey is the main action once this browser has signed in. B61.160:
+  // Back is the door, or on Sign up its email; Sign up offers no passkey sign-in, as it has none yet.
+  const keyFirst = way === 'login' && canKey && signedInHere()
   return (
     <>
-      <DoorTop sandbox={sandbox} />
-      {canKey ? (
+      <DoorTop sandbox={sandbox} onBack={() => go(way === 'signup' ? { at: 'email' } : { at: 'door' })} />
+      {canKey && way === 'login' ? (
         <Button
           variant={keyFirst ? 'primary' : 'outline'}
           size="lg"

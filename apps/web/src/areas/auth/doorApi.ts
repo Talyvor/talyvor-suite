@@ -99,6 +99,19 @@ export function safeReturnTo(raw: string | null): string | undefined {
 export const signupAccount = (body: { account_type: string; money_kind: string; name: string; country: string; registration_number?: string }) =>
   door<{ account_id: string }>('/auth/signup/account', body)
 
+export interface EmailCodeSent {
+  sent: boolean
+  email: string
+  sandbox: boolean
+  /** In Sandbox, when no email is sent, the code for the screen to show under the Sandbox label. */
+  sandbox_code?: string
+}
+
+/** B61.160 — sign-up's email, from the sign-up session: a code for it, then the code. A right code makes it the
+ *  person's email at Lens. */
+export const signupEmailCode = (email: string) => door<EmailCodeSent>('/auth/signup/email/code', { email })
+export const signupEmailCheck = (email: string, code: string) => door<{ email: string }>('/auth/signup/email/check', { email, code })
+
 /** What the browser says when the person closes the passkey prompt, or it times out. */
 const PASSKEY_STOPPED = 'No passkey was used. Try again, or use your phone number.'
 
@@ -255,4 +268,36 @@ export function takePasscode(): string | undefined {
   const p = held
   held = undefined
   return p
+}
+
+// ─── the name given at Sign up, for sign-up's steps ─────────────────────────
+
+const SIGNUP_NAME = 'talyvor.signup-name'
+
+/** B61.160 — the real name the person gave at Sign up, kept in this tab only until their identity check, so sign-up's
+ *  steps and the check start with it. */
+export function holdSignupName(name: string) {
+  try {
+    sessionStorage.setItem(SIGNUP_NAME, name)
+  } catch {
+    // private mode: the steps start empty
+  }
+}
+
+/** The name given at Sign up in this tab, or ''. */
+export function signupName(): string {
+  try {
+    return sessionStorage.getItem(SIGNUP_NAME) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** Forgotten once the identity check has the name. */
+export function forgetSignupName() {
+  try {
+    sessionStorage.removeItem(SIGNUP_NAME)
+  } catch {
+    // nothing was kept
+  }
 }

@@ -21,7 +21,7 @@ import { IdentityChecks, OpenTheApp } from '../lens/IdentityChecks'
 import { FindMeQuestion } from '../lens/FindMe'
 import { Choice } from './Choice'
 import { AccessLine, EntryFrame, PrivacyTerms, SignInCard, useReturnTo } from './Entry'
-import { DoorError, makeSignInKey, rememberPasskeyHere, signupAccount, takePasscode, thisBrowserName } from './doorApi'
+import { DoorError, forgetSignupName, makeSignInKey, rememberPasskeyHere, signupAccount, signupName, takePasscode, thisBrowserName } from './doorApi'
 import { countryRefusal, useServedCountries } from './servedCountries'
 import {
   ACCOUNT_TYPES,
@@ -370,6 +370,11 @@ export function SignUp() {
   const [refused, setRefused] = useState<string | null>(null)
   const authenticated = me.data?.authenticated === true
   const joining = authenticated && me.data?.signup_unfinished === true
+  // B61.160 — a Personal account's name starts as the real name given at Sign up. This page drew the door first, so it is
+  // read once the sign-up session is here, not when the page opened.
+  useEffect(() => {
+    if (joining) setProfile((p) => (p.name ? p : { ...p, name: signupName() }))
+  }, [joining])
   const returnTo = useReturnTo()
   // B64.12 — someone who ARRIVES with a session goes straight in (to a same-site returnTo or Home), as on /signin. Decided
   // on the first answer this page sees: a person whose account opens here (step 2) becomes signed in on this page, and
@@ -574,7 +579,11 @@ export function SignUpConfirm() {
   const me = useAuthMeReader()
   useDocumentTitle(SIGNUP_STEPS[3])
   const navigate = useNavigate()
-  const openHome = useCallback(() => navigate('/', { replace: true }), [navigate])
+  const openHome = useCallback(() => {
+    // B61.160 — the check has the name given at Sign up now.
+    forgetSignupName()
+    navigate('/', { replace: true })
+  }, [navigate])
   if (me.isLoading) return <SignUpFrame label={null}>{null}</SignUpFrame>
   if (me.data?.mode === 'oidc' && !me.data.authenticated) {
     return (

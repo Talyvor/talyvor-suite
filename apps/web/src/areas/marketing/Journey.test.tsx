@@ -81,8 +81,9 @@ describe('a signed-out visitor arrives from talyvor.com and can act', () => {
 
     mockBff()
     at(href)
-    // ARRIVAL: content only the signup screen carries — B61.26, the door, with the access line a stranger reads there.
-    expect(await screen.findByRole('heading', { name: 'What’s your phone number?' })).toBeInTheDocument()
+    // ARRIVAL: content only the signup screen carries — B61.26, the door (B61.160: Sign up or Log in), with the access
+    // line a stranger reads there.
+    expect(await screen.findByRole('heading', { name: 'Welcome to Talyvor' })).toBeInTheDocument()
     expect(document.querySelector('[data-access-line]')).not.toBeNull()
   })
 

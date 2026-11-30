@@ -52,8 +52,11 @@ describe('AuthGate', () => {
     // What a BFF from before B61.29 answered: it is ignored.
     stubMe({ mode: 'oidc', authenticated: false, user: null, google_signin: true } as AuthMe)
     renderGate()
-    // B61.26 — the card is the door: the phone number. B61.29 — and nothing else: Google sign-in is gone.
-    expect(await screen.findByRole('heading', { name: 'What’s your phone number?' })).toBeInTheDocument()
+    // B61.26 — the card is the door. B61.160 — its two choices, Sign up and Log in. B61.29 — and nothing else: Google
+    // sign-in is gone.
+    expect(await screen.findByRole('heading', { name: 'Welcome to Talyvor' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('the-app')).not.toBeInTheDocument()
   })

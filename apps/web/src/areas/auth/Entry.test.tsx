@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { sameSitePath } from './Entry'
@@ -99,7 +99,7 @@ describe('/signup and /signin are public routes', () => {
     at('/signup')
     // The gate's card would be the failure: a signup page you must already be signed in to
     // read is not a signup page.
-    expect(await screen.findByRole('heading', { name: 'What’s your phone number?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome to Talyvor' })).toBeInTheDocument()
     expect(screen.queryByText(/this workspace requires authentication/i)).toBeNull()
   })
 
@@ -109,11 +109,15 @@ describe('/signup and /signin are public routes', () => {
     expect(await screen.findByRole('heading', { name: 'What’s your phone number?' })).toBeInTheDocument()
   })
 
-  // B61.26 — one door: the number decides whether it signs in or joins, so both addresses ask the same question.
+  // B61.26 — one door. B61.160 — /signup opens on its two choices and Log in is the phone number; /signin is Log in.
   it('they are ONE door: both ask for the phone number, and neither has a password field', async () => {
     for (const path of ['/signup', '/signin']) {
       mockMe({ signup_open: true })
       at(path)
+      if (path === '/signup') {
+        expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Welcome to Talyvor')
+        fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+      }
       expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('What’s your phone number?')
       expect(screen.getByLabelText('Your phone number')).toHaveAttribute('type', 'tel')
       expect(document.querySelector('input[type="password"]')).toBeNull()
@@ -197,13 +201,15 @@ describe('what the page promises tracks the actual gate', () => {
     // sentence is available, so neither is printed.
     expect(text).not.toMatch(/no invitation needed|anyone can start/i)
     expect(text).not.toMatch(/closed trial|invitation only/i)
-    expect(screen.getByRole('button', { name: /^continue$/i })).toBeInTheDocument()
+    // B61.160 — the door's two choices.
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
   it('a stranger on /signup reads the access line under the door', async () => {
     mockMe({ signup_open: true })
     at('/signup')
-    await screen.findByRole('heading', { name: 'What’s your phone number?' })
+    await screen.findByRole('heading', { name: 'Welcome to Talyvor' })
     expect(document.querySelector('[data-access-line]')).toHaveTextContent('Open to anyone, no invitation needed.')
   })
 
@@ -276,7 +282,8 @@ describe('an already-signed-in person goes straight in', () => {
     for (const path of ['/signup', '/signin', '/ledger']) {
       mockMe({ signup_open: true })
       at(path)
-      expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+      // B61.160 — /signin is Log in's phone number; the others open on the door's two choices.
+      expect(await screen.findByRole('button', { name: path === '/signin' ? 'Continue' : 'Log in' })).toBeInTheDocument()
       expect(window.location.pathname).toBe(path)
       cleanup()
       queryClient.clear()
@@ -334,7 +341,8 @@ describe('the sign-in page is Pocket’s auth card', () => {
       // No teal and no lake any more, and the page's one primary action is Pocket's ink pill.
       expect(container.querySelector('figure.tal-entry-photo, .bg-accent')).toBeNull()
       expect(container.querySelectorAll('.bg-primary')).toHaveLength(1)
-      expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('bg-primary', 'rounded-pill')
+      // B61.160 — on /signup the door's two choices, Sign up the ink one; /signin is Log in's phone number.
+      expect(screen.getByRole('button', { name: path === '/signin' ? 'Continue' : 'Sign up' })).toHaveClass('bg-primary', 'rounded-pill')
       cleanup()
       queryClient.clear()
       vi.restoreAllMocks()
