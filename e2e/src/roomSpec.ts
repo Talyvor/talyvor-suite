@@ -6,9 +6,15 @@
 // naming a code word of the run's own and asks the AI for it — the answer carries it; the owner then posts the update
 // naming a second word, asks again, and the answer carries the second. The room's messages read both spec messages by
 // the owner, the update last. The operator closes the room at the end, when the run has a moderator key.
+//
+// B17.607 — while Lens keeps Room messages off until encrypted groups (B68.12), each spec post is 403
+// ROOM_MESSAGES_LATER (the code and the words exactly), the room's AI still answers but reads no messages, so its answer
+// carries neither code word, and the room reads no messages. Lens's answer to the first spec post is the switch
+// (roomMessagesLater.ts): on, every check is today's.
 
 import { fail } from './bank.ts'
 import { RUN_SALT } from './oracles.ts'
+import { notMessagesLater, roomMessagesSwitch, type RoomMessagesSwitch } from './roomMessagesLater.ts'
 import { said } from './routes.ts'
 import type { Scenario, Verdict } from './scenarios.ts'
 
@@ -42,18 +48,41 @@ export function roomSpec(i: number): Scenario {
         const room = `/v1/rooms/${encodeURIComponent(id)}`
         const words = [`heron${RUN_SALT}`.toLowerCase(), `quartz${RUN_SALT}`.toLowerCase()]
 
+        let messages: RoomMessagesSwitch | undefined
         for (const [n, word] of words.entries()) {
           const body = specBody('Launch spec', 'sp_e2e', 'pg_e2e', `2026-10-17T0${n}:00:00Z`, `The release code word is ${word}.`, n > 0)
-          const posted = await lens.act(owner, 'POST', `${room}/messages`, { body })
-          ctx.evidence.push({ note: `the owner posts the spec${n > 0 ? "'s update" : ''} naming ${word}: ${said(posted)}` })
-          if (!posted.ok) return fail(`posting the room's spec was refused: ${said(posted)}`)
+          const posted = await lens.as(owner.token, 'POST', `${room}/messages`, { body })
+          ctx.evidence.push({ note: `the owner posts the spec${n > 0 ? "'s update" : ''} naming ${word}: ${posted.status} ${posted.text.slice(0, 300)}` })
+          messages ??= roomMessagesSwitch(posted.status, posted.text)
+          if (messages === 'off') {
+            const later = notMessagesLater(posted.status, posted.text)
+            if (later !== undefined) return fail(`while Room messages are off, posting the room's spec${n > 0 ? "'s update" : ''} ${later}`)
+          } else if (posted.status !== 201) {
+            return fail(`posting the room's spec was refused: ${posted.status} ${posted.text.slice(0, 300)}`)
+          }
           const asked = await lens.act<{ answer?: string }>(owner, 'POST', `${room}/ask`, {
             question: "What is the release code word in the room's latest spec? Reply with the code word only.", model: ctx.env.judgeModel, pay: 'self',
           })
           ctx.evidence.push({ note: `the owner asks the room's AI for the code word: ${said(asked)}` })
           if (!asked.ok) return fail(`asking the room's AI was refused: ${said(asked)}`)
+          if (messages === 'off') {
+            const answer = (asked.value.answer ?? '').toLowerCase()
+            if (answer.trim() === '' || words.some((w) => answer.includes(w))) {
+              return fail(`while Room messages are off, the room's AI, which reads no messages, answered ${JSON.stringify(asked.value.answer)}, not an answer without the spec's code word`)
+            }
+            continue
+          }
           if (!(asked.value.answer ?? '').toLowerCase().includes(word)) {
             return fail(`the room's AI, asked for the code word after the spec${n > 0 ? "'s update" : ''} named ${word}, answered ${JSON.stringify(asked.value.answer)}`)
+          }
+        }
+        if (messages === 'off') {
+          const read = await lens.roomMessages(owner, id)
+          if (read.length > 0) return fail(`while Room messages are off, room ${id} reads ${read.length} message(s): ${JSON.stringify(read.map((m) => m.kind)).slice(0, 200)}`)
+          return {
+            pass: true,
+            detail: `Room messages are off until encrypted groups: in room ${id}, the spec and its update were 403 ROOM_MESSAGES_LATER, the room's AI answered ` +
+              'without either code word, and the room read no messages',
           }
         }
         const specs = (await lens.roomMessages(owner, id)).filter((m) => m.author_workspace_id === owner.workspaceID && m.body.startsWith('Room spec'))
