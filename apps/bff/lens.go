@@ -544,6 +544,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/{id}/withdraw", a.requireTenant(a.handleAgentMove("withdraw")))
 	a.mux.HandleFunc("/api/agents/{id}/keys", a.requireTenant(a.handleAgentKeys))
 	a.mux.HandleFunc("/api/agents/{id}/tasks", a.requireTenant(a.handleAgentTask)) // B28.359: a task from Chat, on the agent's wallet
+	// B68.6 — Talyvor Chat: the chat list and each agent's thread (Lens B68.2 to B68.5). See agent_threads.go.
+	a.mux.HandleFunc("/api/chats", a.requireTenant(a.handleChats))
+	a.mux.HandleFunc("/api/agents/{id}/thread", a.requireTenant(a.handleAgentThread))
+	a.mux.HandleFunc("/api/agents/{id}/messages", a.requireTenant(a.handleAgentMessages))
+	a.mux.HandleFunc("/api/agents/{id}/read", a.requireTenant(a.handleAgentThreadRead))
 	a.mux.HandleFunc("/api/agents/{id}/rules", a.requireTenant(a.handleAgentRules))
 	// B28.44 — an agent's own request for a higher daily limit (Lens B28.319), approved or declined by a person.
 	a.mux.HandleFunc("/api/agents/limit-requests", a.requireTenant(a.handleLimitRequests))
