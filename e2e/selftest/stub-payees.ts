@@ -156,6 +156,13 @@
 // company's first (allowance_sweep), then the company's account pays the agent's the amount (allowance). Its defects:
 //   allowance-twice        — a month that already ran is paid again when the allowance is stopped and set again
 //   allowance-unfunded     — the agent's account is paid the allowance and the company's is never debited
+// B30.137 — and credits bought from the company's account in a currency (Lens B30.25): POST /v1/money/credits {amount_minor,
+// currency, funding, idempotency_key} takes the amount from the company's open account in the currency as one credit_purchase
+// line and credits the workspace at list ($0.10 a credit, pounds and euros at the stub's rate for dollars) on one purchase row
+// naming the entry (creditLXC, stub-bank.ts); the same key answers the purchase made and moves nothing again; more than the
+// account holds is refused 409 and moves nothing. Its defects:
+//   credits-undebited      — the credits are bought and the company's account is never debited
+//   credits-replay-twice   — the same key answers the purchase made, and buys the credits and takes the money again
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash, createHmac, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify } from 'node:crypto'
@@ -268,6 +275,8 @@ const DETAILS_NOTICE = 'Call them on a number you already know — not one from 
 const HELD = 'screening: held — the name is close to one on a sanctions list, and waits for an operator to release it'
 /** B56.28 — Talyvor's fee for accepting a payment from an account, as stub-lens.ts states it at /v1/public/fees. */
 const A2A_FEE_BPS = 100
+/** B30.137 — µLXC a pence or cent of each currency buys at list ($0.10 a credit): a dollar is 10 credits, a pound $1.25, a euro $1.10. */
+const CREDIT_ULXC_PER_MINOR: Record<string, number> = { GBP: 125_000, EUR: 110_000, USD: 100_000 }
 /** B30.133 — the secret the money layer sandbox signs its webhooks with (Lens LENS_MONEY_SANDBOX_WEBHOOK_SECRET); the self-test gives the harness it too. */
 const MONEY_WEBHOOK_SECRET = process.env.STUB_MONEY_WEBHOOK_SECRET ?? 'selftest-money'
 /** B30.127 — what a minor unit is worth in µLXC at the Test rate, as the agent's rules count a payment out: £100.00 is 1,250 LXC. */
@@ -306,6 +315,9 @@ export class PayeeDesk {
   private readonly challenges = new Map<string, string>()
   private readonly accounts = new Map<string, Account[]>()
   private readonly testMoneyKeys = new Set<string>()
+  /** B30.137 — each workspace's credit purchases, by idempotency key. */
+  private readonly creditPurchases = new Map<string, { entry_id: string; account_id: string; amount_minor: number; currency: string; funding: string
+    idempotency_key: string; credits_ulxc: number; balance_ulxc: number }>()
   /** B17.560 — agents' payments to agents in a currency (Lens B61.18), by workspace, payer and idempotency key. */
   private readonly agentPayments = new Map<string, object>()
   private readonly payments = new Map<string, Payment[]>()
@@ -476,6 +488,7 @@ export class PayeeDesk {
     if (await this.lowBalanceRoute(req, res, ws, path)) return true
     if (await this.coachRoute(req, res, ws, path)) return true
     if (await this.planRoute(req, res, ws, path)) return true
+    if (path === '/v1/money/credits' && req.method === 'POST') return this.buyCredits(req, res, ws), true
     if (path === '/v1/money/payees' && req.method === 'GET') return this.json(res, 200, { payees: list }), true
     if (path === '/v1/money/payees' && req.method === 'POST') {
       const b = await this.body<Record<string, string>>(req)
@@ -1104,6 +1117,52 @@ export class PayeeDesk {
     account.balance_minor += b.amount_minor ?? 0
     this.line(ws, account, 'payment_in', b.amount_minor ?? 0)
     return this.json(res, 201, account)
+  }
+
+  /** B30.137 — `ulxc` credited to workspace `ws` as one purchase row tagged with `metadata`: its credit balance after it. */
+  creditLXC: (ws: string, ulxc: number, metadata: Record<string, unknown>) => number = () => 0
+
+  /**
+   * B30.137 — Lens B30.25: POST /v1/money/credits {amount_minor, currency, funding, idempotency_key}: the company's open account in
+   * the currency buys credits at list, once a key; more than it holds is refused 409 and moves nothing.
+   */
+  private async buyCredits(req: IncomingMessage, res: ServerResponse, ws: string): Promise<void> {
+    const b = await this.body<{ amount_minor?: number; currency?: string; funding?: string; idempotency_key?: string }>(req)
+    const currency = (b.currency ?? '').trim().toUpperCase()
+    const amount = b.amount_minor ?? 0
+    const funding = b.funding || 'test'
+    const key = String(req.headers['idempotency-key'] ?? '') || (b.idempotency_key ?? '')
+    if (!CURRENCIES.includes(currency)) return this.json(res, 400, { error: `economy: invalid credit purchase: credits are bought from an account in GBP, EUR or USD, not "${currency}"` })
+    if (!Number.isInteger(amount) || amount <= 0) return this.json(res, 400, { error: 'economy: invalid credit purchase: amount_minor is a positive number of pence or cents' })
+    if (key.trim() === '') return this.json(res, 400, { error: 'economy: invalid credit purchase: a purchase needs an idempotency_key' })
+    if (funding !== 'test') return this.json(res, 403, { error: 'economy: Accounts in pounds, euros, dollars and USDC is not cleared for live money' })
+    const made = this.creditPurchases.get(`${ws}\n${key}`)
+    if (made !== undefined && (made.amount_minor !== amount || made.currency !== currency)) {
+      return this.json(res, 409, { error: 'economy: this idempotency key was used for a different purchase' })
+    }
+    const account = (this.accounts.get(ws) ?? []).find((a) => a.purpose === 'company' && a.currency === currency && a.status === 'open')
+    if (made !== undefined && account !== undefined && this.broken('credits-replay-twice')) {
+      account.test_minor -= amount
+      account.balance_minor -= amount
+      this.line(ws, account, 'credit_purchase', -amount, made.entry_id)
+      made.balance_ulxc = this.creditLXC(ws, made.credits_ulxc, { funding, money_entry_id: made.entry_id, amount_minor: amount, currency })
+    }
+    if (made !== undefined) return this.json(res, 201, made)
+    if (account === undefined) return this.json(res, 404, { error: `economy: no such money account: the company has no open ${currency} account` })
+    if (account.test_minor < amount) {
+      return this.json(res, 409, { error: `economy: the account holds ${money(account.test_minor, currency)} of test money, and these credits cost ${money(amount, currency)}` })
+    }
+    const entry = `me_${randomUUID()}`
+    if (!this.broken('credits-undebited')) {
+      account.test_minor -= amount
+      account.balance_minor -= amount
+      this.line(ws, account, 'credit_purchase', -amount, entry)
+    }
+    const credits = amount * CREDIT_ULXC_PER_MINOR[currency]
+    const balance = this.creditLXC(ws, credits, { funding, money_entry_id: entry, amount_minor: amount, currency })
+    const out = { entry_id: entry, account_id: account.id, amount_minor: amount, currency, funding, idempotency_key: key, credits_ulxc: credits, balance_ulxc: balance }
+    this.creditPurchases.set(`${ws}\n${key}`, out)
+    return this.json(res, 201, out)
   }
 
   /** B61.67 — `ws`'s open accounts, the company's and its agents', as Instant transfer sends from and to them (stub-launch.ts). */

@@ -31,6 +31,7 @@ import {
   seeded,
   statesNumber,
 } from './oracles.ts'
+import { creditsFromAccount } from './creditsFromAccount.ts'
 import { paymentsOut } from './paymentsOut.ts'
 import { payeeByName } from './payeeByName.ts'
 import { savedPayeeByName } from './savedPayeeByName.ts'
@@ -5566,6 +5567,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // £20.14 reads returned, each leaving the account whole; £100.00 above the agent's 1,000 LXC approval amount is refused 403 with
   // nothing moved until the owner approves it, then the same request completes; the account ends at what came in less £120.00.
   if (i === 3) list.push(paymentsOut())
+  // B30.137 — credits bought from the company's GBP account, once a run, on a workspace of its own: £50.00 of £80.00 leaves the
+  // account and its statement, and the credit balance rises by exactly the credits on one purchase row; the same key again moves
+  // nothing more; £40.00 from the £30.00 left is refused 409 with nothing moved.
+  if (i === 3) list.push(creditsFromAccount())
   // B17.534 — a saved payee paid by its name (B28.346), once a run, on a workspace of its own: it completes to that payee with the
   // same ledger entry and statement lines as paying it by id, and a part of its name (404) or a name two payees share (409) moves nothing.
   if (i === 3) list.push(payeeByName())
