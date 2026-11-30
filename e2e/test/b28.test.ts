@@ -130,6 +130,13 @@ describe('B28.293 — every DONE B28 feature, with the scenarios that test it', 
     expect(b28ItemsFor(q, r, 'docs/e2e/report.md').filed).toEqual([])
   })
 
+  it('B28.474 (a Lens test that failed when its three calls crossed a second) reads as no scenario can reach it, and files nothing', () => {
+    const q = '## B28.474 — TestB4810_AnAgentAsksToBePaidThroughTheRoutes fails when its three calls cross a second\nrepo: talyvor-lens · deps: none · status: DONE d2e0bcc\n'
+    const r = b28Report(q, new Map(), [])
+    expect(r.features).toMatchObject([{ id: 'B28.474', state: 'cannot' }])
+    expect(b28ItemsFor(q, r, 'docs/e2e/report.md').filed).toEqual([])
+  })
+
   it("every item a scenario in the catalog names is a build item's id", () => {
     const named = [...scenarioItems().values()].flat()
     expect(named.length).toBeGreaterThan(0)
