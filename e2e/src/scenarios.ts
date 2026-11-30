@@ -46,6 +46,7 @@ import { agentFunding } from './agentFunding.ts'
 import { fundRequestLink } from './fundRequestLink.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
+import { agentKeyOwnApprovals } from './agentKeyOwnApprovals.ts'
 import { sandboxAgent } from './sandboxAgent.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
@@ -5621,6 +5622,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // approves one payment and declines another from the approval sheet, each with a note; Lens keeps who decided and the note,
   // the approved retry is paid once on the ledger, the agent's own key reads neither, and Approvals says "by you" and each note.
   if (i === 9) list.push(decisionRecord())
+  // B17.603 — an agent's own key reads only its own approvals (Lens B28.476), once a run, on a workspace of its own: two agents held
+  // for an approval each, each key lists and reads only its own (JSON and CSV), 404 on the other's and its evidence, the owner reads
+  // both, and the approved agent's retry is paid once on both accounts.
+  if (i === 9) list.push(agentKeyOwnApprovals())
   // B17.595 — Sandbox agent (B28.75, Lens B28.345), once a run, on a workspace of its own: on /agents the owner makes a sandbox
   // agent holding £25.00; every posting it made is test money, no live balance or credits move, and its card wears the Sandbox label.
   if (i === 9) list.push(sandboxAgent())

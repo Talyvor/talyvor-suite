@@ -221,6 +221,10 @@
 // Idempotency-Key and gets its approval link; nothing moves until a person signed in approves it from that link, which funds
 // the agent once, its fund posting's ref the request's key, and a decline moves nothing. A key cannot decide one. Its defect:
 //   fund-request-unfunded — approving marks the request approved and funds nothing
+//
+// B17.603 adds what an agent's own key reads of the approvals (Lens B28.476): its own agent's, and those of an agent it is the
+// approver for, in the list and its CSV; another agent's approval and its evidence are 404. Its defect:
+//   agent-key-all-approvals — an agent's key reads every approval in its workspace, as Lens did before B28.476
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -1575,17 +1579,26 @@ export class Bank {
   /**
    * B17.594 — the approvals list on one of a workspace's agents' own keys, as Lens B28.317 answers it: who decided each one and
    * the note they kept are left out. STUB_BREAK=decision-note-to-agent leaves them in.
+   * B17.603 — and as Lens B28.476 answers it: only the key's own agent's approvals, and those of an agent it is the approver for
+   * (B45.28), in the list and its CSV; another agent's approval and its evidence are 404. STUB_BREAK=agent-key-all-approvals reads
+   * every approval in the workspace, as Lens did before.
    */
   async agentApprovalsRead(req: IncomingMessage, res: ServerResponse, key: string, path: string): Promise<boolean> {
-    const m = /^\/v1\/workspaces\/([^/]+)\/agents\/approvals$/.exec(path)
+    const m = /^\/v1\/workspaces\/([^/]+)\/agents\/approvals(?:\/([^/]+)(\/evidence)?)?$/.exec(path)
     const who = this.agentOfKey(key)
     if (m === null || who === undefined || req.method !== 'GET') return false
     if (who.ws.id !== m[1]) return this.d.json(res, 403, { error: 'forbidden' }), true
-    const out = this.approvals.filter((a) => a.ws === who.ws.id).map((a) => {
+    const readable = (a: Approval) => a.ws === who.ws.id &&
+      (this.broken('agent-key-all-approvals') || a.agent_id === who.agent.id || this.approvers.get(a.agent_id)?.approver === who.agent.id)
+    const out = (a: Approval) => {
       const { decided_by: _by, decision_note: _note, ...kept } = this.approvalOut(a)
       return this.broken('decision-note-to-agent') ? this.approvalOut(a) : kept
-    })
-    return this.d.json(res, 200, { approvals: out }), true
+    }
+    if (m[2] === undefined) return this.list(res, new URL(req.url ?? path, this.d.base), 'approvals', 'approvals', this.approvals.filter(readable).map(out))
+    const a = this.approvals.find((x) => x.id === m[2] && readable(x))
+    if (a === undefined) return this.d.json(res, 404, { error: 'economy: no such approval' }), true
+    if (m[3] === undefined) return this.d.json(res, 200, out(a)), true
+    return this.d.json(res, 200, { approval_id: a.id, ...this.approvalProof.get(a.id), jwks_url: '/.well-known/talyvor-ap2/jwks.json' }), true
   }
 
   /**
