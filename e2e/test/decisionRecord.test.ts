@@ -71,4 +71,8 @@ describe('approval-decision-record (B17.594)', () => {
     expect(verdict).toMatchObject({ pass: false })
     expect(verdict.detail).toMatch(/an agent's own key must read the approvals list without who decided or the note .* decided by jwt:user:\S+ with "Approved for the April run/)
   })
+
+  it("names B28.317, Lens's side of B28.42, so the B28 report counts it as tested", () => {
+    expect(decisionRecord().items).toContain('B28.317')
+  })
 }, 60_000)

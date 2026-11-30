@@ -80,7 +80,7 @@ export function decisionRecord(decide: Decide = onSheet, decidedRow: DecidedRow 
     own: true,
     agents: 2,
     feature: 'Agent Wallets',
-    items: ['B28.42'],
+    items: ['B28.42', 'B28.317'],
     title: "the owner approves one of an agent's payments and declines another from the approval sheet, each with a note: Lens keeps " +
       "who decided and the note, the approved one is paid once, the agent's key reads neither, and Approvals shows both",
     run: async (ctx) => {
