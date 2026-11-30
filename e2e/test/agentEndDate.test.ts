@@ -68,4 +68,8 @@ describe('agent-end-date (B17.592)', () => {
     expect(verdict).toMatchObject({ pass: false })
     expect(verdict.detail).toMatch(/^Ending agent .*'s end date .* passed \d+ s ago and Lens has not ended it: ended_at none, not paused, holding 300000 µLXC$/)
   })
+
+  it("names B28.311, Lens's side of B28.35, so the B28 report counts it as tested", () => {
+    expect(agentEndDate().items).toContain('B28.311')
+  })
 }, 60_000)
