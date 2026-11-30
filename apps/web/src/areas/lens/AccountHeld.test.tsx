@@ -59,6 +59,27 @@ describe('an account held for review', () => {
   })
 })
 
+// B57.250 — drawn in Pocket: the notice in the frame the reference draws Every agent is paused in (pocket.css .killbar:
+// 14px above and below, 18px before, 16px after, the page's 18px under it) in the calm colours of its notes (.note2),
+// and the reason under Home's greyed actions starting where the actions start.
+describe('an account held for review, drawn in Pocket', () => {
+  it('the notice sits in the paused notice’s frame, in calm colours', async () => {
+    await at('/', HELD)
+    const notice = screen.getByTestId('account-held')
+    for (const frame of ['mb-4.5', 'rounded-inset', 'py-3.5', 'pl-4.5', 'pr-4', 'bg-cloud-2']) expect(notice).toHaveClass(frame)
+    expect(notice.className).not.toMatch(/danger|tangerine/)
+    expect(notice.querySelector('svg')).toHaveClass('text-ink-2')
+  })
+
+  it('Home: the reason under the greyed actions starts where they start', async () => {
+    const main = await at('/', HELD)
+    const reason = within(main).getAllByText(SENTENCE).find((p) => p.closest('[data-testid="account-held"]') === null)!
+    const block = reason.parentElement!
+    expect(block).toHaveClass('justify-items-start')
+    expect(block.className).not.toMatch(/justify-items-end/)
+  })
+})
+
 describe('an account that is not held', () => {
   it('Home is unchanged: no sentence, and Pay and Add money are links', async () => {
     const main = await at('/', NOT_HELD)
