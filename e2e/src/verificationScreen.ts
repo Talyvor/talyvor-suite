@@ -9,6 +9,10 @@
 // with its reference for support, and under "What live money needs" show L0 reached for live money and every level above
 // it reached in Sandbox only, since a Test pass does not count for live money; payments_out sits under L2 and b2b_credit
 // under L3. No disclaimer line (B49.2). Screenshots at 1440 and 390.
+//
+// B17.591 — since B61.140 the screen says "Your account is open" only once no terms the account's money needs are left.
+// This workspace accepted none, so it says "You’re confirmed." and lists the terms still to accept, payments_out's among
+// them, each with its link, and never calls the account open.
 
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -22,7 +26,8 @@ const TIMEOUT_MS = 20_000
 /** The screen's words (apps/web signupWords.ts IDENTITY_WORDS, Verification.tsx). */
 const WORDS = {
   confirm: 'Confirm who I am',
-  done: 'You’re confirmed. Your account is open.',
+  confirmed: 'You’re confirmed.',
+  open: 'Your account is open.',
   passedSandbox: 'Passed in Sandbox',
   reference: 'Reference for support',
   live: 'Reached for live money',
@@ -46,12 +51,24 @@ export interface VerificationScreenRead {
   checks: string[]
   /** "What live money needs", by level: the card's chip and the capabilities listed under it. */
   needs: Record<string, { state: string; capabilities: string[] }>
+  /** What the screen said once "Confirm who I am" was pressed: its status line, and where each step left links to. */
+  status: { text: string; steps: string[] }
   /** The page's text, for a disclaimer line. */
   body: string
 }
 
+/** Where payments_out's terms are accepted: a step every account's money needs before paying out. */
+const PAYMENTS_OUT_TERMS = '/settings/terms?capability=payments_out'
+
 /** What is wrong with the screen after a Business passed every check on the Test provider: undefined when nothing. */
 export function verificationScreenFaults(read: VerificationScreenRead): string | undefined {
+  const { status } = read
+  if (!status.text.includes(WORDS.confirmed)) return `after "${WORDS.confirm}" the screen says "${status.text}", not "${WORDS.confirmed}"`
+  // A new workspace accepted no terms: its money cannot move yet, so the account is not open and the terms are the steps.
+  if (status.text.includes(WORDS.open)) return `the screen says "${WORDS.open}" while the workspace has accepted no terms`
+  if (!status.steps.includes(PAYMENTS_OUT_TERMS)) {
+    return `after "${WORDS.confirmed}" the screen lists no step to accept payments_out's terms: ${status.steps.join(', ') || 'no step'}`
+  }
   for (const c of CHECKS_NEWEST_FIRST) {
     const row = read.steps[c.subject]
     if (row === undefined) return `"The checks" has no row for ${c.words}`
@@ -99,6 +116,9 @@ async function reached(page: Page, next: Locator, what: string): Promise<string 
 
 async function readScreen(page: Page): Promise<VerificationScreenRead> {
   const text = async (l: Locator) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim()
+  const said = page.getByRole('status').filter({ hasText: WORDS.confirmed }).first()
+  const status = { text: await text(said), steps: [] as string[] }
+  for (const link of await said.getByRole('link').all()) status.steps.push((await link.getAttribute('href')) ?? '')
   const steps: Record<string, string> = {}
   for (const c of CHECKS_NEWEST_FIRST) {
     const row = page.getByTestId(`identity-${c.subject}`)
@@ -117,7 +137,7 @@ async function readScreen(page: Page): Promise<VerificationScreenRead> {
     }
     needs[level] = { state: state.trim(), capabilities }
   }
-  return { steps, checks, needs, body: await page.locator('body').innerText() }
+  return { steps, checks, needs, status, body: await page.locator('body').innerText() }
 }
 
 export function verificationScreen(): Scenario {
@@ -162,13 +182,15 @@ export function verificationScreen(): Scenario {
         await page.getByLabel('Postcode', { exact: true }).fill('SW1A 1AA')
         await page.getByLabel('Country you live in', { exact: true }).selectOption('GB')
         await confirm.click()
-        const done = await reached(page, page.getByRole('status').filter({ hasText: WORDS.done }), `"${WORDS.done}"`)
+        const done = await reached(page, page.getByRole('status').filter({ hasText: WORDS.confirmed }), `"${WORDS.confirmed}"`)
         ctx.evidence.push({ note: `"${WORDS.confirm}" pressed: ${done ?? 'the account is confirmed'}` })
         if (done !== undefined) return fail(`after "${WORDS.confirm}": ${done}`)
 
         // The record and the capability levels are read again once the checks have run.
         await page.getByTestId('verification-check').nth(CHECKS_NEWEST_FIRST.length - 1).waitFor({ timeout: TIMEOUT_MS }).catch(() => undefined)
+        await page.getByTestId('money-step-terms-payments_out').waitFor({ timeout: TIMEOUT_MS }).catch(() => undefined)
         const read = await readScreen(page)
+        ctx.evidence.push({ note: `the screen said: ${read.status.text} (steps: ${read.status.steps.join(', ') || 'none'})` })
         ctx.evidence.push({ note: `the checks listed: ${read.checks.join(' | ')}` })
         ctx.evidence.push({ note: `what live money needs: ${Object.entries(read.needs).map(([l, n]) => `${l} ${n.state} (${n.capabilities.join(', ')})`).join('; ')}` })
         const fault = verificationScreenFaults(read)
@@ -187,7 +209,7 @@ export function verificationScreen(): Scenario {
           pass: true,
           detail: 'from the screen\'s forms: company details saved, then email and phone, who you are and the company each passed in Sandbox ' +
             'with its reference for support; L0 reached for live money and every level above it in Sandbox only; no disclaimer line; ' +
-            'payments_out under L2 and b2b_credit under L3',
+            'payments_out under L2 and b2b_credit under L3; confirmed, and not called open while its terms are left to accept',
         }
       } finally {
         await page.close()
