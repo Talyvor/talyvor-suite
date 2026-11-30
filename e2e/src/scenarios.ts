@@ -50,6 +50,7 @@ import { sandboxAgent } from './sandboxAgent.ts'
 import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
 import { phoneCardReplace } from './phoneCardReplace.ts'
+import { phoneFundRequestLink } from './phoneFundRequestLink.ts'
 import { bulkPayouts } from './bulkPayouts.ts'
 import { mandateAsked } from './mandateAsked.ts'
 import { limitRequest } from './limitRequest.ts'
@@ -5787,6 +5788,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // export: replaced on the Cards tab, the phone says the new card's last four and a purchase posts once; cancelled, the phone says
   // there is no card and a purchase writes no posting.
   if (i === 7) list.push(phoneCardReplace())
+  // B17.602 — a fund request approved from its link on the phone (B28.475), once a run, on a workspace of its own, in the phone app's
+  // web export: the link opens the phone's sheet, Approve with Face ID signed by the phone's key funds the agent once, one fund line
+  // under the request's key, and a second request declined from its link on the phone moves nothing.
+  if (i === 7) list.push(phoneFundRequestLink())
   // B52.28 — Scan in the app, once a run, on a workspace of its own: a watch keeps the owner's measure of unusual and stops when
   // told, the public track record scores a hit only inside its range, and Scan agents and Track record show both.
   if (i === 7) list.push(scanAgents())
