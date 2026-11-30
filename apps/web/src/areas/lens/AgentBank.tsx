@@ -164,7 +164,8 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
   const [every, setEvery] = useState<AgentSchedule['every']>(sc.every)
   const [memo, setMemo] = useState(sc.memo ?? '')
   const typed = parseDollars(amount, peg)
-  const micros = toListing && amount.trim() === '' ? 0 : typed !== null && typed > 0 ? typed : null
+  // B28.479 — unlike creating one, an edit never reads 0 as the listing's price now (Lens refuses it), so empty waits.
+  const micros = typed !== null && typed > 0 ? typed : null
   const edit = useMutation({
     mutationFn: () =>
       agentBankApi.editSchedule(sc.id, {
@@ -197,7 +198,7 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
         </Field>
       )}
       <Field label="Amount in dollars">
-        <PocketInput inputMode="decimal" placeholder={toListing ? 'At most its price' : '0'} unit="USD" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <PocketInput inputMode="decimal" placeholder={toListing ? 'The most a use may cost' : '0'} unit="USD" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
       <Field label="How often">
         <Select value={every} onChange={(e) => setEvery(e.target.value as AgentSchedule['every'])}>
@@ -215,7 +216,11 @@ function ScheduleEditForm({ sc, others, peg, done }: { sc: AgentSchedule; others
         <PocketButton type="button" variant="secondary" onClick={done}>
           Cancel
         </PocketButton>
-        <PocketButton type="submit" disabled={edit.isPending} disabledReason={micros === null ? 'Type an amount in dollars first.' : undefined}>
+        <PocketButton
+          type="submit"
+          disabled={edit.isPending}
+          disabledReason={micros !== null ? undefined : toListing && amount.trim() === '' ? 'Type the most a use may cost' : 'Type an amount in dollars first.'}
+        >
           Save
         </PocketButton>
       </div>

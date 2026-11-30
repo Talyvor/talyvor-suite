@@ -8,9 +8,9 @@ import { agentSummaryOf } from '../../test/agentSummary'
 // longer drawn). The mock BFF keeps schedules the way Lens B19.8 does: a new schedule is active, its runs are Lens's
 // record of each tick, stopping it makes it inactive, and an agent with no top-up is 404.
 
-function mockBff() {
+function mockBff(initial: Array<Record<string, unknown>> = []) {
   const sent: Array<{ method: string; url: string; body: unknown }> = []
-  const schedules: Array<Record<string, unknown>> = []
+  const schedules: Array<Record<string, unknown>> = [...initial]
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
@@ -111,6 +111,38 @@ describe('scheduled payments and automatic top-ups on the Agent Bank', () => {
       { method: 'POST', url: '/api/agents/schedules/sch_1/pause', body: {} },
       { method: 'POST', url: '/api/agents/schedules/sch_1/resume', body: {} },
       { method: 'POST', url: '/api/agents/schedules/sch_1/stop', body: {} },
+    ])
+  })
+
+  // B28.479 — Lens B28.347 refuses an edit of amount 0 (unlike create, it is not read as the listing's price now), so
+  // the form never sends one: Save waits while the field is empty, and an edit of only the memo sends the amount it had.
+  it('keeps Save waiting while a listing schedule’s amount is empty, and an edit of only the memo sends the amount it had', async () => {
+    const sent = mockBff([
+      { id: 'sch_1', from_agent_id: 'agt_1', to_agent_id: '', to_listing_id: 'lst_1', amount_ulxc: 3_000_000, memo: 'reviews', every: 'week', next_run_at: '2026-10-05T09:00:00Z', active: true, created_at: '2026-09-28T09:00:00Z' },
+    ])
+    window.history.pushState({}, '', '/agents/agt_1')
+    render(<App />)
+    fireEvent.click(within(await screen.findByTestId('agent-setting-Scheduled payments')).getByRole('button'))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    let form = await screen.findByTestId('schedule-edit-sch_1')
+    const amount = within(form).getByLabelText('Amount in dollars') as HTMLInputElement
+    expect(amount.value).toBe('0.3')
+    fireEvent.change(amount, { target: { value: '' } })
+    const save = within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(within(form).getByText('Type the most a use may cost')).toBeTruthy()
+    fireEvent.submit(form)
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    form = await screen.findByTestId('schedule-edit-sch_1')
+    fireEvent.change(within(form).getByLabelText('Memo'), { target: { value: 'weekly reviews' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByTestId('schedule-edit-sch_1')).toBeNull())
+
+    expect(sent).toEqual([
+      { method: 'POST', url: '/api/agents/schedules/sch_1/edit', body: { amount_ulxc: 3_000_000, every: 'week', memo: 'weekly reviews' } },
     ])
   })
 })
