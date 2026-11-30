@@ -3209,6 +3209,10 @@ export type MoneyKind = 'fiat' | 'stablecoin' | 'hybrid'
 export interface WorkspaceAccount {
   account_type: AccountType
   money_kind: MoneyKind
+  /** B30.150 — Lens holds the account for review (B30.149): it reads, and moves no money. Absent when not held. */
+  under_review?: boolean
+  /** The one sentence a held account is told (accountHeld.tsx). */
+  notice?: string
 }
 
 export const ACCOUNT_KEY = ['workspace-account'] as const

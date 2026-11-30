@@ -37,6 +37,7 @@ import { OWNER_HOLDER, OWNER_SUB, ownerFamily, useOwnerFace } from '../../cards/
 import { IfArea } from '../../lib/workspaceAreas'
 import { SharingLine } from './Sharing'
 import { IdentityGate } from './IdentityChecks'
+import { HeldActions, useHeldNotice } from './accountHeld'
 
 // Home.tsx — B57.18: Home as the launch pack's W2 draws it (design/launch-pack DESIGN.md, P3 to P5 and W2), with Lens's
 // figures. It answers, in order:
@@ -438,6 +439,12 @@ function Waiting({
 // ── The total ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function Actions({ shows }: { shows: Shows }) {
+  const held = useHeldNotice()
+  if (held !== undefined) {
+    // B30.150 — the same actions, greyed out, while Lens holds the account for review.
+    const words = [shows.bankTransfers ? 'Add money' : null, 'Pay', shows.convert ? 'Convert' : shows.bankTransfers ? 'Withdraw' : null, shows.instantTransfer ? 'Instant transfer' : null]
+    return <HeldActions words={words.filter((w): w is string => w !== null)} notice={held} end />
+  }
   // Only the actions with a screen to open: Receive and Send join them with theirs. B59.19: Instant transfer, for a Hybrid
   // account. B59.53: Add money (B61.80's word for Top up), Withdraw (P3) and, for a Hybrid account, Convert (P5, W2) open Wallets at that action.
   return (

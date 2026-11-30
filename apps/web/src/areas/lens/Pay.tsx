@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { type UseQueryResult, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn, inlineLink, playSound } from '@talyvor/ui'
@@ -60,6 +60,7 @@ import { DESIGN_ATTR } from '../../pocketPending'
 import { PayToAPerson } from './PayPerson'
 import { MoneySteps, RefusalWords, STEPS_FIRST, useMoneySteps } from './MoneySteps'
 import { ListFileDownload } from './ListFile'
+import { useHeldNotice } from './accountHeld'
 
 // Pay.tsx — B30.96: money out of an account. Saved payees outside Talyvor, each checked against its account by the account
 // partner (Lens B30.16); a payment to one, from the company's or an agent's account (B30.17), with an agent's requests that
@@ -408,6 +409,7 @@ function PayForm({
   agentName: (id: string | undefined) => string
   business: boolean
 }) {
+  const held = useHeldNotice()
   const qc = useQueryClient()
   const [accountID, setAccountID] = useState(accounts[0]?.id ?? '')
   const [amount, setAmount] = useState('')
@@ -476,7 +478,7 @@ function PayForm({
         data-testid="send-payment"
         onSubmit={(e) => {
           e.preventDefault()
-          if (complete && !keyFirst && !pay.isPending) pay.mutate()
+          if (complete && !keyFirst && held === undefined && !pay.isPending) pay.mutate()
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -611,7 +613,7 @@ function PayForm({
           </div>
         ) : (
           <div>
-            <PocketButton type="submit" variant="primary" disabled={!complete || pay.isPending} disabledReason={pay.isPending ? undefined : why}>
+            <PocketButton type="submit" variant="primary" disabled={!complete || pay.isPending} disabledReason={held ?? (pay.isPending ? undefined : why)}>
               {pay.isPending ? (
                 'Sending…'
               ) : minor === null ? (
@@ -880,6 +882,7 @@ function SavedPayees({
 /** B57.31 — Add a payee: the name on the account, the account, and the name check before Save payee keeps it. B59.53:
  *  with own, Wallets' Add your own bank, the bank Withdraw pays out to. */
 export function AddPayee({ open, onClose, own = false }: { open: boolean; onClose: () => void; own?: boolean }) {
+  const held = useHeldNotice()
   const qc = useQueryClient()
   const [kind, setKind] = useState<'uk' | 'iban' | 'us'>('uk')
   const [form, setForm] = useState({ name: '', country: 'GB', sort_code: '', account_number: '', iban: '', bic: '', routing_number: '' })
@@ -905,7 +908,7 @@ export function AddPayee({ open, onClose, own = false }: { open: boolean; onClos
     form.country.trim().length === 2 &&
     (kind === 'iban' ? form.iban.trim() !== '' : kind === 'us' ? form.routing_number.trim() !== '' && form.account_number.trim() !== '' : form.sort_code.trim() !== '' && form.account_number.trim() !== '')
   const save = () => {
-    if (complete && !create.isPending) create.mutate()
+    if (complete && held === undefined && !create.isPending) create.mutate()
   }
   return (
     <>
@@ -926,7 +929,7 @@ export function AddPayee({ open, onClose, own = false }: { open: boolean; onClos
             <PocketButton type="button" variant="secondary" onClick={onClose}>
               Cancel
             </PocketButton>
-            <PocketButton type="submit" form="new-payee" variant="primary" disabled={!complete || create.isPending} disabledReason={create.isPending ? undefined : complete ? undefined : 'Add the name and the account first.'}>
+            <PocketButton type="submit" form="new-payee" variant="primary" disabled={!complete || create.isPending} disabledReason={held ?? (create.isPending ? undefined : complete ? undefined : 'Add the name and the account first.')}>
               {create.isPending ? 'Checking…' : 'Save payee'}
             </PocketButton>
           </>
@@ -1111,6 +1114,8 @@ function ChangeDetails({ payee, onChanged }: { payee: OutsidePayee; onChanged: (
 
 /** B40.35 — payees an assistant asked to add: none is a payee until the person presses Save, through the same route as the form. */
 function AssistantPayees({ requests }: { requests: AssistantRequest[] }) {
+  const held = useHeldNotice()
+  const heldReason = useId()
   const qc = useQueryClient()
   const [made, setMade] = useState<OutsidePayee | null>(null)
   const done = () => {
@@ -1141,6 +1146,12 @@ function AssistantPayees({ requests }: { requests: AssistantRequest[] }) {
         ))}
       </div>
       <p className="mt-2 text-body text-ink-2">Check each against what the payee told you. Nothing is saved, or can be paid, until you press Save.</p>
+      {/* B30.150 — said once for the whole list while the account is held: each Save payee is greyed out by it. */}
+      {held !== undefined ? (
+        <p id={heldReason} className="mt-2 text-body text-ink">
+          {held}
+        </p>
+      ) : null}
       <ul className="mt-3 border-t border-line" aria-label="Payees your assistant asked to add">
         {requests.map((r) =>
           r.kind === 'payee' ? (
@@ -1156,7 +1167,7 @@ function AssistantPayees({ requests }: { requests: AssistantRequest[] }) {
                 }
                 action={
                   <>
-                    <PocketButton type="button" size="sm" variant="primary" disabled={save.isPending} onClick={() => save.mutate(r)}>
+                    <PocketButton type="button" size="sm" variant="primary" disabled={save.isPending || held !== undefined} aria-describedby={held !== undefined ? heldReason : undefined} onClick={() => save.mutate(r)}>
                       {save.isPending && save.variables?.id === r.id ? 'Checking…' : 'Save payee'}
                     </PocketButton>
                     <PocketButton type="button" size="sm" variant="secondary" disabled={dismiss.isPending} onClick={() => dismiss.mutate(r.id)}>

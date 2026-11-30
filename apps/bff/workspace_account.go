@@ -11,6 +11,7 @@ import (
 //
 //	GET /api/workspace/account → GET /v1/workspaces/{ws}/account
 //	    {"workspace_id", "account_type", "money_kind", "country", "registration_number"}, as Lens answers it (B59.6, B59.40)
+//	    and, while Lens holds the account for review, "under_review": true and its "notice" (B30.149, B30.150)
 //
 // The web renders Home, Pay, Cards, Wallets and Settings by these two words (SPEC 3.3 and 3.4), and the phone picks the
 // owner card's face by them (B59.43). The country and registration number are the sign-up profile, "" when not given.
@@ -41,6 +42,10 @@ func (a *app) handleWorkspaceAccount(w http.ResponseWriter, r *http.Request, t t
 		MoneyKind          string `json:"money_kind"`
 		Country            string `json:"country"`
 		RegistrationNumber string `json:"registration_number"`
+		// B30.150: Lens holds the account for review (B30.149) and Notice is the one sentence it is told. Absent when
+		// the account is not held, so an unheld account answers as it always did.
+		UnderReview bool   `json:"under_review,omitempty"`
+		Notice      string `json:"notice,omitempty"`
 	}
 	if err := json.Unmarshal(raw, &got); err != nil ||
 		(got.AccountType != "business" && got.AccountType != "personal") ||

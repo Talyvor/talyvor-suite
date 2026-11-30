@@ -165,3 +165,20 @@ func TestWorkspaceMoneyKindRefusesAnUnknownKindOrNoSignature(t *testing.T) {
 		t.Errorf("Lens was asked %v, want nothing", sent)
 	}
 }
+
+// B30.150 — an account Lens holds for review (B30.149) says so: under_review and Lens's notice pass through as Lens
+// answers them, so the web and the phone can say the one sentence and grey out the money actions. An account that is
+// not held answers exactly as before.
+func TestWorkspaceAccountPassesTheReviewHoldThrough(t *testing.T) {
+	var paths []string
+	notice := "We're checking a few details on your account. We'll be in touch."
+	a := fakeLensAccount(t, `{"workspace_id":"ws_own","account_type":"personal","money_kind":"fiat","under_review":true,"notice":"`+notice+`"}`, &paths)
+	rec := doJSON(a, http.MethodGet, "/api/workspace/account", "")
+	want := "{\"workspace_id\":\"ws_own\",\"account_type\":\"personal\",\"money_kind\":\"fiat\",\"country\":\"\",\"registration_number\":\"\",\"under_review\":true,\"notice\":\"" + notice + "\"}\n"
+	if rec.Code != http.StatusOK || rec.Body.String() != want {
+		t.Fatalf("GET /api/workspace/account = %d %q, want 200 %q", rec.Code, rec.Body.String(), want)
+	}
+	if strings.Contains(strings.ToLower(rec.Body.String()), "sanction") {
+		t.Errorf("the held account's answer names sanctions: %s", rec.Body.String())
+	}
+}

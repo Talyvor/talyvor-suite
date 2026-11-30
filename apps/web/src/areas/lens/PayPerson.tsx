@@ -10,6 +10,7 @@ import { useKeys } from './AgentBank'
 import { useFinding } from './FindMe'
 import { PHONE_COUNTRIES } from '../auth/Door'
 import { payPersonSigned } from './passkeys'
+import { useHeldNotice } from './accountHeld'
 import { type CurrencyAccount, AgentBankError, agentBankApi, newMoveKey, refusalText } from './agentBankApi'
 
 // PayPerson.tsx — B61.33: Pay, to a person on Talyvor, as Pocket Live's web `pay` and its panel draw it. One field takes
@@ -282,6 +283,7 @@ export function PayPersonDialog({
   onPaid: (p: PaidPerson) => void
   onClose: () => void
 }) {
+  const held = useHeldNotice()
   const qc = useQueryClient()
   const keys = useKeys()
   const [accountID, setAccountID] = useState(accounts[0]?.id ?? '')
@@ -335,7 +337,7 @@ export function PayPersonDialog({
           </Button>
         ) : step === 'review' && minor !== null ? (
           <>
-            <Button type="button" className="w-full" disabled={pay.isPending} onClick={() => pay.mutate()}>
+            <Button type="button" className="w-full" disabled={pay.isPending} disabledReason={held} onClick={() => pay.mutate()}>
               {pay.isPending ? 'Sending…' : send}
             </Button>
             <Button type="button" variant="secondary" className="w-full" disabled={pay.isPending} onClick={() => setStep('amount')}>
