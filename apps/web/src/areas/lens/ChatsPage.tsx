@@ -8,7 +8,7 @@ import { useWorkspaceAreas } from '../../lib/workspaceAreas'
 import { InlineFailure } from '../../components/SessionExpiredBar'
 import { helpHref } from '../../components/HelpChat'
 import { BOOK_KEY } from './AgentBank'
-import { AgentSummaryView } from './AgentPage'
+import { AgentThread } from './AgentThread'
 import { Agents, NewAgent } from './Agents'
 import { agentBankApi, useAccount, type Shows } from './agentBankApi'
 import { useYourTotal } from './Home'
@@ -17,8 +17,8 @@ import { ApprovalsScreen } from './WalletScreens'
 // ChatsPage.tsx — B68.8: Chats, the first screen after the passcode (talyvor-chat CHAT-DESIGN.md section 2, in its Phase 1
 // form, section 6). On the left, 392 wide with a hairline: "Chats" and New, the money strip (Your total, opening Money,
 // and Pay), the filters All, Agents and Rooms, and one row per chat as Lens's GET /api/chats lists them (B68.5, B68.6):
-// a chat that waits for your yes first, then the newest, Talyvor Help last. On the right, the open chat. Until B68.9 draws
-// an agent's thread there, an agent's chat is its own page, and with no chat pressed the right is what B68.7 put on Chats:
+// a chat that waits for your yes first, then the newest, Talyvor Help last. On the right, the open chat: an agent's is
+// its thread (AgentThread.tsx, B68.9), and with no chat pressed the right is what B68.7 put on Chats:
 // what waits for your yes (approved there with the passkey, B68.10 moves it into the thread) and the agents with their
 // alerts, or the agents alone under the Agents filter. A Room opens the Room as built, Talyvor Help opens today's Help chat. Tangerine counts only requests waiting for your yes; unread is counted in
 // ink. Every agent carries the "AI agent" label, which nothing turns off, and a Room carries "Room". Search filters by
@@ -348,12 +348,12 @@ export function ChatsPage() {
       </div>
       <div className="min-w-0 wide:pl-6">
         {open ? (
-          <div data-testid="chats-open" data-chat={open.id}>
-            <Link to={go((q) => q.delete('chat'))} className={cn('mb-2 inline-flex items-center gap-1 text-body font-semibold text-ink', pocketFocusRing)}>
+          <div data-testid="chats-open" data-chat={open.id} className="flex h-below-header flex-col wide:sticky wide:top-header">
+            <Link to={go((q) => q.delete('chat'))} className={cn('mb-2 inline-flex items-center gap-1 self-start text-body font-semibold text-ink wide:hidden', pocketFocusRing)}>
               <Icon name="back" size={18} />
               Back to Chats
             </Link>
-            <AgentSummaryView key={open.id} id={open.id} />
+            <AgentThread key={open.id} id={open.id} />
           </div>
         ) : (
           <div className="grid min-w-0 gap-8">

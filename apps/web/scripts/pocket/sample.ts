@@ -108,6 +108,24 @@ const SAMPLE: Record<string, unknown> = {
       { kind: 'help', id: 'help', name: 'Talyvor Help', line: 'help', preview: 'Ask how anything in Talyvor works', at: null, waiting: 0, unread: 0 },
     ],
   },
+  // B68.9 — Research's thread as Lens answers it (B68.4): the hosting it was approved for, a print job inside its rules, and
+  // today's request for Acme Hosting waiting, each with the agent's own words before its card.
+  '/api/agents/agt_research/thread': {
+    agent_id: 'agt_research',
+    read_at: '2026-10-21T15:00:00Z',
+    items: [
+      { kind: 'message', at: '2026-10-14T09:48:00Z', message: { id: '101', author: 'owner', author_id: 'usr_nick', body: 'Renew the hosting for the research cluster before it lapses.', created_at: '2026-10-14T09:48:00Z' } },
+      { kind: 'message', at: '2026-10-14T09:50:00Z', about: 'apr_hosting', message: { id: 'task_apr_hosting', author: 'agent', author_id: 'agt_research', body: 'Renew the hosting for the research cluster', created_at: '2026-10-14T09:50:00Z' } },
+      { kind: 'decision', at: '2026-10-14T09:50:00Z', request: { approval_id: 'apr_hosting', amount: { minor: 15_000, currency: 'USD' }, payee: { kind: 'outside', id: 'payee_acme', name: 'Acme Hosting' }, rule: 'approval_above', asks_above: null, left_this_month_after: null, expires_at: null, outcome: 'approved', decided_at: '2026-10-14T10:03:00Z', by: { kind: 'owner', user_id: 'usr_nick' } } },
+      { kind: 'receipt', at: '2026-10-14T10:04:00Z', receipt: { id: 'prf_hosting', amount: { minor: 15_000, currency: 'USD' }, payee: { kind: 'outside', id: 'payee_acme', name: 'Acme Hosting' }, rail: 'account', approved: true, approval_id: 'apr_hosting', by: { kind: 'owner', user_id: 'usr_nick' } } },
+      { kind: 'message', at: '2026-10-21T14:02:00Z', message: { id: '102', author: 'owner', author_id: 'usr_nick', body: 'Print 500 brochures for the launch by Friday. Under $100.', created_at: '2026-10-21T14:02:00Z' } },
+      { kind: 'message', at: '2026-10-21T14:09:00Z', message: { id: '103', author: 'agent', author_id: 'agt_research', body: 'Harbour Print Co can do them by Thursday for $86.00. That is inside my rules, so it is booked.', created_at: '2026-10-21T14:09:00Z' } },
+      { kind: 'receipt', at: '2026-10-21T14:09:00Z', receipt: { id: 'iauth_print', amount: { minor: 8_600, currency: 'USD' }, payee: { kind: 'merchant', id: '', name: 'Harbour Print Co' }, rail: 'card', approved: false } },
+      { kind: 'message', at: '2026-10-22T08:17:00Z', about: 'apr_acme', message: { id: 'task_apr_acme', author: 'agent', author_id: 'agt_research', body: 'October’s hosting invoice from Acme Hosting is $340.00. That is above my $250.00 limit, so it needs your yes.', created_at: '2026-10-22T08:17:00Z' } },
+      { kind: 'request', at: '2026-10-22T08:17:00Z', request: { approval_id: 'apr_acme', amount: { minor: 34_000, currency: 'USD' }, payee: { kind: 'outside', id: 'payee_acme', name: 'Acme Hosting' }, rule: 'approval_above', asks_above: { minor: 25_000, currency: 'USD' }, left_this_month_after: { minor: 42_000, currency: 'USD' }, expires_at: '2026-10-23T08:17:00Z' } },
+    ],
+  },
+  '/api/agents/agt_research/read': { agent_id: 'agt_research', read_at: '2026-10-22T09:30:00Z' },
   // B57.15 — the workspace's keys, as the sheet reads them: a passkey on this browser and the phone's key, so it signs here.
   '/api/agents/passkeys': { passkeys: [{ credential_id: 'Y3JlZF9tYWM', name: 'This Mac', created_at: '2026-10-03T08:00:00Z' }] },
   '/api/money/devices': { devices: [{ id: 'dk_iphone', name: 'iPhone, Talyvor app', created_at: '2026-10-04T09:00:00Z' }] },

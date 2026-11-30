@@ -742,9 +742,11 @@ function Palette({ pages, trigger }: { pages: PalettePage[]; trigger: (open: () 
  * the account's and the book's reads re-render the background alone and never the shell. The book is the agent page's
  * own read (one cache entry), asked for only on an agent's page.
  */
-function Background({ pathname }: { pathname: string }) {
+function Background({ pathname, search }: { pathname: string; search: string }) {
   const personal = usePersonal()
-  const agentId = matchPath('/agents/:id/*', pathname)?.params.id
+  // B68.9 — a chat with an agent (/chats?chat=<id>) takes the agent's colour as its page does, its streams at alpha .22.
+  const chat = pathname === '/chats' ? (new URLSearchParams(search).get('chat') ?? undefined) : undefined
+  const agentId = matchPath('/agents/:id/*', pathname)?.params.id ?? chat
   const agent = useQuery({
     queryKey: BOOK_KEY,
     queryFn: agentBankApi.book,
@@ -764,7 +766,7 @@ function Background({ pathname }: { pathname: string }) {
     },
   }).data
   const hues = agentId ? agentHues(agent ?? { id: agentId }) : personal ? personalHues : businessHues
-  return <PageBackground hues={hues} still={still === true} />
+  return <PageBackground hues={hues} still={still === true} reading={chat !== undefined} />
 }
 
 /** B57.50 — behind the gate: a new workspace's first page in its own layout, and every other address in the console's shell. */
@@ -811,7 +813,7 @@ function ConsoleShell() {
       drawer={chat}
       rail
       page={shown}
-      background={<Background pathname={shown} />}
+      background={<Background pathname={shown} search={place?.behind.search ?? location.search} />}
       sidebar={<Sidebar />}
       bar={
         <>

@@ -405,6 +405,8 @@ h1, h2, h3, h4 { font-family: var(--display); }
   opacity: calc(var(--bg-streams) * (1 - var(--bg-scroll, 0) * .6)); transform: translateY(calc(var(--bg-scroll, 0) * -24px));
   -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent);
 }
+/* B68.9 — a screen for reading (a chat with an agent): the streams at under half strength, stream alpha .22. */
+.pk-bg[data-reading] { --bg-streams: .22; }
 @media (prefers-reduced-motion: reduce) {
   .pk-bg-tint i, .pk-bg-satin::before { animation: none !important; }
   .pk-bg { transition: none; }

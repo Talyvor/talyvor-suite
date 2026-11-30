@@ -1003,6 +1003,78 @@ export interface AgentSummary {
   currency_accounts: CurrencyAccount[] | null
 }
 
+/** B68.9 — Lens economy.ThreadMoney: minor units in its currency ("LXC" in µLXC). */
+export interface ThreadMoney {
+  minor: number
+  currency: string
+}
+
+/** B68.9 — Lens economy.ThreadBy: who decided; kind "" when it was not kept. */
+export interface ThreadBy {
+  kind: 'owner' | 'role' | 'agent' | ''
+  user_id?: string
+  role?: string
+  agent_id?: string
+}
+
+/** B68.9 — Lens economy.ThreadMessage (B68.2): plain text by the owner or the agent. */
+export interface ThreadMessage {
+  id: string
+  author: 'owner' | 'agent'
+  author_id: string
+  body: string
+  created_at: string
+  /** On an owner's message, the plain line saying why the agent wrote no reply (Lens B68.3). */
+  stopped?: string
+}
+
+/** B68.9 — Lens economy.ThreadRequest: an approval the agent asked for, while it waits and once it is decided. */
+export interface ThreadRequest {
+  approval_id: string
+  kind?: string
+  amount: ThreadMoney
+  payee?: ApprovalPayee
+  model?: string
+  rule: string
+  asks_above: ThreadMoney | null
+  left_this_month_after: ThreadMoney | null
+  expires_at: string | null
+  /** approved, declined or expired, on a decision. */
+  outcome?: 'approved' | 'declined' | 'expired'
+  decided_at?: string | null
+  by?: ThreadBy | null
+}
+
+/** B68.9 — Lens economy.ThreadReceipt: a payment the agent made. */
+export interface ThreadReceipt {
+  id: string
+  amount: ThreadMoney
+  payee: ApprovalPayee
+  rail: 'account' | 'card' | 'lxc' | 'marketplace_bill' | string
+  approved: boolean
+  approval_id?: string
+  by?: ThreadBy | null
+}
+
+/** B68.9 — Lens economy.ThreadItem: one of a message, a request (or decision) or a receipt. */
+export interface ThreadItem {
+  kind: 'message' | 'request' | 'decision' | 'receipt'
+  at: string
+  /** On the agent's own words about a card: the card they come before. */
+  about?: string
+  message?: ThreadMessage
+  request?: ThreadRequest
+  receipt?: ThreadReceipt
+}
+
+/** B68.9 — Lens economy.ThreadTimelinePage: one page, oldest first; next_cursor reads the page before. */
+export interface ThreadPage {
+  agent_id: string
+  items: ThreadItem[] | null
+  next_cursor?: string
+  read_at: string | null
+}
+
 /** Lens economy.AgentPayment. */
 export interface AgentPayment {
   entry_id: string
@@ -1561,6 +1633,13 @@ export const agentBankApi = {
   issueCard: (id: string, holder: Cardholder) => send<AgentCard>('POST', `/api/agents/${e(id)}/card`, holder),
   /** B57.20 — everything the agent's page shows, read by Lens at one moment (B57.12). */
   summary: (id: string) => getJSON<AgentSummary>(`/api/agents/${e(id)}/summary`, { agent: 'object', month: 'object', card: 'object' }),
+  /** B68.9 — one oldest-first page of the agent's thread (Lens B68.4, through the BFF's B68.6); `cursor` reads the page before. */
+  thread: (id: string, cursor?: string) =>
+    getJSON<ThreadPage>(`/api/agents/${e(id)}/thread${cursor ? `?${new URLSearchParams({ cursor })}` : ''}`, { items: 'list' }),
+  /** B68.9 — the owner writes to the agent (Lens B68.2); its reply lands in the thread after (Lens B68.3). */
+  writeToAgent: (id: string, body: string) => send<ThreadMessage>('POST', `/api/agents/${e(id)}/messages`, { body }),
+  /** B68.9 — the agent's thread read up to now, for the person signed in (Lens B68.2). */
+  readThread: (id: string) => send<{ agent_id: string; read_at: string }>('POST', `/api/agents/${e(id)}/read`),
   /** B28.360 — every purchase on the agent's card refused until it is unfrozen; Lens answers the card. */
   freezeCard: (id: string) => send<AgentCard>('POST', `/api/agents/${e(id)}/card/freeze`),
   unfreezeCard: (id: string) => send<AgentCard>('POST', `/api/agents/${e(id)}/card/unfreeze`),

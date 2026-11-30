@@ -306,8 +306,8 @@ const preset = {
       borderColor: { DEFAULT: 'var(--rule)' },
       // Pocket's: cards 24 and 18, inputs 14 (control), the sheet 28, pills for buttons and chips; B57.4's icon tiles 12
       // (pocket.css .kindico, .roomico) and the facts inset in a card or sheet 16 (.facts2); a ticked choice's box 6
-      // (.pick::before, B57.198).
-      borderRadius: { card: '24px', 'card-tight': '18px', control: '14px', sheet: '28px', pill: '9999px', tile: '12px', inset: '16px', tick: '6px' },
+      // (.pick::before, B57.198). B68.9: a chat's bubble 20, and the solid card money is drawn in 22.
+      borderRadius: { card: '24px', 'card-tight': '18px', control: '14px', sheet: '28px', pill: '9999px', tile: '12px', inset: '16px', tick: '6px', bubble: '20px', solid: '22px' },
       // `edge` is Pocket's 1.5px control edge on every field (pocket.css .input), 3:1 on the page.
       // `edge-current` is the danger button's ring (pocket.css .btn.danger): the same 1.5px in the button's own ink.
       // `pick` is a picked choice's ring (pocket.css .pick.on): 2px of ink inside it (B57.141).
@@ -334,6 +334,9 @@ const preset = {
         // B68.8 — the chat list's rows, 72 high (18), and the picture in a row, 52 round (13).
         18: '4.5rem',
         13: '3.25rem',
+        // B68.9 — a chat with an agent (CHAT-DESIGN.md section 3): its header 58 high (14.5), its first line at most 320
+        // wide (80), a receipt 318 (79.5, the web's 360, 90), a request 340 (85, the web's 380, 95), a bubble at most 520 (130).
+        14.5: '3.625rem', 80: '20rem', 79.5: '19.875rem', 90: '22.5rem', 85: '21.25rem', 95: '23.75rem', 130: '32.5rem',
       },
       // B57.198 — Pocket's ticked choices (pocket.css .pickrow): two to a row where they fit, one where they do not, each
       // at least as wide as "Advertising" with its box; never more than two (half the row less half the 8px gap).
