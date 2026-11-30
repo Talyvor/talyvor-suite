@@ -1,4 +1,4 @@
-// B28.48 — merchant category controls on a card (Lens B61.43, B53.2), on Lens's API, once a run, on a workspace of its own. The
+// B28.48 — merchant category controls on a card (Lens B28.322, B61.43, B53.2), on Lens's API, once a run, on a workspace of its own. The
 // owner gives an agent's GBP account £100.00 from the company's and asks for two of its single-use cards, one at Tesco and one at
 // bet365, each up to £20.00; one approval holds their £40.00 once. Then the owner blocks gambling in the agent's rules (PUT …/rules
 // {blocked_merchant_categories: ["gambling"]}), and the rules read it back. The issuer charges the bet365 card £15.00, as the issuer
@@ -32,7 +32,7 @@ export function cardMerchantCategories(): Scenario {
     own: true,
     agents: 1,
     feature: 'Agent Wallets',
-    items: ['B28.48', 'B61.43'],
+    items: ['B28.48', 'B28.322', 'B61.43'],
     title: "a card blocked from gambling: once the agent's rules block it, a charge at bet365 (7995) is declined and writes zero " +
       'postings, the account unmoved; a charge at Tesco on its other card is approved, one card_charge',
     run: async (ctx) => {
