@@ -1800,6 +1800,9 @@ createServer(async (req, res) => {
       if (rest === '') return limited(res, ws.id, bearer) ? undefined : json(res, 200, view())
       // B28.377 — before the Agent Bank's routes, whose /agents/{id}/… would take prompt-schedules for an agent's id.
       if (await promptScheduleRoute(req, res, ws, rest)) return
+      // B17.600 — Lens B28.73's fund requests: filed on the owner's key or session, decided only by a person signed in.
+      const wsKey = ws.keys.find((k) => k.key === bearer)
+      if (await bank.fundRequestRoute(req, res, ws, rest, wsKey === undefined ? `jwt:user:${ws.id}` : `workspace_key:key:${wsKey.id}`, wsKey === undefined)) return
       if (await bank.workspaceRoute(req, res, ws, rest, url)) return
       // B28.285 — compute nodes, verified only when Lens's guarded probe reaches them (stub-guards.ts).
       if (rest === '/nodes' || rest.startsWith('/nodes/')) {
