@@ -45,13 +45,13 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('/welcome', () => {
   it('an unnamed workspace lands on /welcome, with its first agent’s rules in words as Lens holds them', async () => {
     mockBff({ name: ID, firstSignIn: true })
-    at('/')
+    at('/money')
     await waitFor(() => expect(window.location.pathname).toBe('/welcome'))
     expect(await screen.findByRole('heading', { name: 'Welcome to Talyvor' })).toBeInTheDocument()
     // B61.14 — each amount in dollars alone, at the fixture's peg of $0.10 a LXC: 0.5 LXC is $0.05, never LXC.
@@ -63,7 +63,7 @@ describe('/welcome', () => {
     expect(screen.queryByText(ID)).not.toBeInTheDocument()
   })
 
-  it('Save name names it, says so, and Go to Home does not come back here', async () => {
+  it('Save name names it, says so, and Go to Chats does not come back here', async () => {
     const puts = mockBff({ name: ID })
     at('/welcome')
     const step = within(await screen.findByTestId('welcome-name'))
@@ -73,25 +73,36 @@ describe('/welcome', () => {
     expect(await step.findByText('Named')).toBeInTheDocument()
     expect(puts).toEqual([{ name: 'Acme' }])
     expect(screen.getByText('Saved. Your workspace has a name now.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+    // B68.7 — its address is still `/`, the first screen, which is Chats now.
+    expect(screen.getByRole('link', { name: 'Go to Chats' })).toHaveAttribute('href', '/chats')
+    fireEvent.click(screen.getByRole('link', { name: 'Go to Chats' }))
     expect(await screen.findByTestId('sidebar-workspace-name')).toHaveTextContent('Acme')
-    expect(window.location.pathname).toBe('/')
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Chats')
   })
 
   // B60.1 — Nick signed in again to a workspace with an agent and no name, and read "A NEW WORKSPACE" as not being let in.
-  it('an unnamed workspace signed in again opens Home, which asks for the name, not /welcome', async () => {
+  // B68.7 — the first screen is Chats; Home, which asks for the name, is Money, one entry along the rail.
+  it('an unnamed workspace signed in again opens Chats, not /welcome, and Money (Home) asks for the name', async () => {
     mockBff({ name: ID })
     at('/')
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    const nav = within(await screen.findByRole('navigation', { name: 'Sections' }))
+    expect(await nav.findByTestId('sidebar-workspace-name')).toHaveTextContent('Your workspace')
+    expect(window.location.pathname).toBe('/chats')
+    expect(screen.queryByRole('heading', { name: 'Welcome to Talyvor' })).not.toBeInTheDocument()
+    fireEvent.click(nav.getByRole('link', { name: 'Money' }))
     expect(await screen.findByTestId('name-workspace')).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/')
+    expect(window.location.pathname).toBe('/money')
     expect(screen.queryByRole('heading', { name: 'Welcome to Talyvor' })).not.toBeInTheDocument()
   })
 
-  it('a named workspace never lands on /welcome, and is sent Home from it', async () => {
+  // B68.7 — sent to `/`, which is Chats.
+  it('a named workspace never lands on /welcome, and is sent to the first screen, Chats, from it', async () => {
     mockBff({ name: 'Acme' })
     at('/welcome')
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     expect(await screen.findByTestId('sidebar-workspace-name')).toHaveTextContent('Acme')
-    expect(window.location.pathname).toBe('/')
+    expect(window.location.pathname).toBe('/chats')
   })
 })

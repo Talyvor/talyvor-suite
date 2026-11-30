@@ -134,7 +134,7 @@ describe('the top bar’s label (B57.118)', () => {
   const barLabel = () => within(header()).queryAllByText(/^(Live|Sandbox|Building|Status unknown)$/).map((el) => el.textContent)
 
   it('says Sandbox before Pause every agent while every money capability is sandbox, and the sidebar says nothing', async () => {
-    await at('/', 'sandbox')
+    await at('/money', 'sandbox')
     expect(barLabel()).toEqual(['Sandbox'])
     const label = within(header()).getByText('Sandbox')
     const pause = within(header()).getByRole('button', { name: /pause every agent/i })
@@ -153,7 +153,7 @@ describe('the top bar’s label (B57.118)', () => {
   })
 
   it('says nothing while Lens gives no label, and Status unknown when the read failed', async () => {
-    await at('/', 'unread')
+    await at('/money', 'unread')
     expect(barLabel()).toEqual([])
     vi.restoreAllMocks()
     cleanup()
@@ -161,7 +161,7 @@ describe('the top bar’s label (B57.118)', () => {
     populatedBff((impl) => void vi.spyOn(globalThis, 'fetch').mockImplementation(impl as never), {
       '/api/wallets/capabilities': undefined,
     })
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
     render(<App />)
     await screen.findByRole('navigation', { name: /sections/i })
     await settleQueries(queryClient, waitFor)

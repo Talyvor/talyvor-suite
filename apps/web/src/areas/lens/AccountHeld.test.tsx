@@ -30,7 +30,7 @@ afterEach(() => {
 
 describe('an account held for review', () => {
   it('Home: the sentence on the page, and Pay and Add money greyed out with it as their reason', async () => {
-    const main = await at('/', HELD)
+    const main = await at('/money', HELD)
     expect(screen.getByTestId('account-held').textContent).toBe(SENTENCE)
     for (const name of ['Pay', 'Add money']) {
       expect(within(main).queryByRole('link', { name })).toBeNull()
@@ -64,7 +64,7 @@ describe('an account held for review', () => {
 // and the reason under Home's greyed actions starting where the actions start.
 describe('an account held for review, drawn in Pocket', () => {
   it('the notice sits in the paused notice’s frame, in calm colours', async () => {
-    await at('/', HELD)
+    await at('/money', HELD)
     const notice = screen.getByTestId('account-held')
     for (const frame of ['mb-4.5', 'rounded-inset', 'py-3.5', 'pl-4.5', 'pr-4', 'bg-cloud-2']) expect(notice).toHaveClass(frame)
     expect(notice.className).not.toMatch(/danger|tangerine/)
@@ -72,7 +72,7 @@ describe('an account held for review, drawn in Pocket', () => {
   })
 
   it('Home: the reason under the greyed actions starts where they start', async () => {
-    const main = await at('/', HELD)
+    const main = await at('/money', HELD)
     const reason = within(main).getAllByText(SENTENCE).find((p) => p.closest('[data-testid="account-held"]') === null)!
     const block = reason.parentElement!
     expect(block).toHaveClass('justify-items-start')
@@ -82,7 +82,7 @@ describe('an account held for review, drawn in Pocket', () => {
 
 describe('an account that is not held', () => {
   it('Home is unchanged: no sentence, and Pay and Add money are links', async () => {
-    const main = await at('/', NOT_HELD)
+    const main = await at('/money', NOT_HELD)
     expect(screen.queryByTestId('account-held')).toBeNull()
     expect(within(main).getByRole('link', { name: 'Pay' })).toHaveAttribute('href', '/money/pay')
     expect(within(main).getByRole('link', { name: 'Add money' })).toBeInTheDocument()

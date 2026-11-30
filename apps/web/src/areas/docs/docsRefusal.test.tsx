@@ -19,7 +19,7 @@ afterEach(() => {
   queryClient.clear()
   vi.useRealTimers()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('the Docs screen while Docs refuses (B27.15)', () => {

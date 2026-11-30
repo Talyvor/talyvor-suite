@@ -66,7 +66,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 async function openNewAgent() {
@@ -77,17 +77,19 @@ async function openNewAgent() {
 }
 
 describe('Agents (B57.19)', () => {
-  // B61.159 — with Chat hidden, Agents says where agents are used and opens Connect your AI.
-  it('says agents work from your own AI, and Connect your AI opens it', async () => {
+  // B61.159 — with Chat hidden, Agents said where agents are used and opened Connect your AI. B68.7 deleted that line
+  // (WhereAgentsWork.tsx) from Agents and from Home: the agents list is in Chats, where the line has no place.
+  it('no longer says where agents work: the B61.159 line is gone from Agents, now in Chats', async () => {
     mockBff({ agents: [agent('agt_1', 'Research')], plan: { plan: 'free', agents: 3, agents_used: 1 } })
     window.history.pushState({}, '', '/agents')
     render(<App />)
 
-    const line = await screen.findByTestId('where-agents-work')
-    expect(line).toHaveTextContent('Your agents work from the AI assistant you already use. Connect your AI')
-    fireEvent.click(within(line).getByRole('link', { name: 'Connect your AI' }))
-    expect(await screen.findByText(/Use Talyvor from the assistant you already use/)).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/settings/connect')
+    // The list rendered first, so the absence below is of a drawn page, not of one still loading.
+    await screen.findByTestId('agents-list')
+    expect(window.location.pathname).toBe('/chats')
+    expect(window.location.search).toBe('?filter=agents')
+    expect(screen.queryByTestId('where-agents-work')).toBeNull()
+    expect(screen.queryByText(/Your agents work from the AI assistant you already use/)).toBeNull()
   })
 
   it('lists every agent as its card, with the total, and the room’s wallet apart from the agents', async () => {

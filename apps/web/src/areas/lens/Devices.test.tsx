@@ -109,7 +109,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   delete (window as { PublicKeyCredential?: unknown }).PublicKeyCredential
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('Approvals and devices (B57.43)', () => {

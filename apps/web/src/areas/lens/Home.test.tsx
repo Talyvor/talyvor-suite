@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { greeting, pausedLine, planLine, waitingLine } from './Home'
 import { nameFromEmail } from './Onboarding'
@@ -177,12 +177,17 @@ function mockBff({
   return writes
 }
 
+// B68.7 — Home is Money, at /money; `/` opens Chats. Every case here starts there, the first one included.
+beforeEach(() => {
+  window.history.pushState({}, '', '/money')
+})
+
 afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
   sessionStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('Home — the 30-second daily briefing (B41.6)', () => {
@@ -198,7 +203,7 @@ describe('Home — the 30-second daily briefing (B41.6)', () => {
       '$0.30 was paid to Writer',
       '$0.45 was paid to Writer',
     ])
-    expect(within(items[0]).getByRole('link')).toHaveAttribute('href', '/?approval=apr_1')
+    expect(within(items[0]).getByRole('link')).toHaveAttribute('href', '/money?approval=apr_1')
     // It sits above the waiting card, under the greeting.
     const waiting = screen.getByRole('heading', { name: 'Waiting for your yes' })
     expect(screen.getByTestId('home-briefing').compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -298,7 +303,8 @@ describe('Home — waiting for your yes (B57.18)', () => {
     expect(within(card).getByTestId('home-approvals-waiting')).toHaveTextContent('2')
     expect(within(card).getByRole('link', { name: '2 waiting, open Approvals' })).toHaveAttribute('href', '/approvals')
     const links = within(screen.getByTestId('home-approvals')).getAllByRole('link', { name: /^Review/ })
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/?approval=apr_1', '/?approval=apr_2'])
+    // Review opens the request's sheet over the page it is on, which is Money now (B68.7).
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/money?approval=apr_1', '/money?approval=apr_2'])
     expect(within(card).getByText(/Researcher wants to use gpt-4o, up to/)).toBeInTheDocument()
     expect(card).toHaveTextContent('Anything outside your rules waits for your yes.')
     fireEvent.click(links[0])
@@ -507,24 +513,16 @@ describe('Home — the agents and the cards (B57.18)', () => {
     expect(within(cards).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/cards')
   })
 
-  // B61.159 — with Chat hidden, an empty Home says where agents are used and opens Connect your AI; with agents it does not.
-  it('with no agents, Home says agents work from your own AI and opens Connect your AI', async () => {
+  // B61.159's line about where agents work (and its Connect your AI) is gone with B68.7: an empty Money draws its
+  // onboarding and no such line.
+  it('with no agents, Home has no line about where agents work', async () => {
     mockBff({ agents: [] })
     render(<App />)
 
-    const line = await within(await screen.findByTestId('home-onboarding')).findByTestId('where-agents-work')
-    expect(line).toHaveTextContent('Your agents work from the AI assistant you already use. Connect your AI')
-    fireEvent.click(within(line).getByRole('link', { name: 'Connect your AI' }))
-    expect(await screen.findByText(/Use Talyvor from the assistant you already use/)).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/settings/connect')
-  })
-
-  it('with agents, Home has no line about where agents work', async () => {
-    mockBff({ agents: AGENTS })
-    render(<App />)
-
-    await screen.findByText('Researcher')
+    const onboarding = await screen.findByTestId('home-onboarding')
+    expect(await within(onboarding).findByText('No agents yet')).toBeInTheDocument()
     expect(screen.queryByTestId('where-agents-work')).not.toBeInTheDocument()
+    expect(screen.queryByText('Your agents work from the AI assistant you already use.')).not.toBeInTheDocument()
   })
 
   // B61.144 — the owner's own card opens Cards, which shows it too, never /money/card and so Spending.
@@ -640,9 +638,14 @@ function mockNewWorkspace() {
 describe('Home — the first agent in one click (B46.2)', () => {
   it('a brand-new workspace reaches a funded agent with a key in one click, with no disclaimer sentence', async () => {
     const writes = mockNewWorkspace()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
     render(<App />)
 
+    // B28.8 — the sign-in that created the workspace opens the first screen, which is Chats (B68.7); Money is one
+    // press away on the rail, and its onboarding is where the first agent is made.
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
+    fireEvent.click(within(await screen.findByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Money' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/money'))
     expect(await screen.findByText('No agents yet')).toBeInTheDocument()
     expect(screen.getByTestId('home-onboarding')).toHaveTextContent('Give an agent its own account, wallet and card.')
     expect(screen.queryByText(/Share your answers, and earn from them/i)).not.toBeInTheDocument()

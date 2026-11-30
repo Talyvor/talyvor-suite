@@ -210,8 +210,11 @@ describe('the ⌘K bar in Pocket (B57.9)', () => {
     expect(group(bar, 'Agents').getAllByRole('option').map((o) => o.textContent)).toEqual(['Researcher', 'Writer'])
     expect(group(bar, 'Payees').getAllByRole('option').map((o) => o.textContent)).toEqual(['Acme Hosting Ltd', 'Nord Research GmbH'])
     const pages = group(bar, 'Pages').getAllByRole('option').map((o) => o.textContent)
-    // B61.3 — a page that left the sidebar says where it now opens from.
-    for (const page of ['Home', 'Approvals', 'Agents', 'Statements · in Activity', 'Pay', 'Invoices · in Pay', 'Settings', 'Ledger']) expect(pages).toContain(page)
+    // B61.3 — a page that left the sidebar says where it now opens from. B68.7 — the rail is Chats, Money, Cards and
+    // Settings: Activity and Pay open from Money, and the addresses that only send a person on (/, /approvals, /agents,
+    // /pay) are never offered, so neither Home nor Approvals is a page any more and Pay is offered once, in Money.
+    for (const page of ['Chats', 'Money', 'Cards', 'Activity · in Money', 'Statements · in Activity', 'Pay · in Money', 'Invoices · in Pay', 'Settings', 'Ledger']) expect(pages).toContain(page)
+    for (const gone of ['Home', 'Approvals', 'Agents', 'Pay']) expect(pages).not.toContain(gone)
     expect(screen.getByText('Enter to choose · Esc to close')).toBeInTheDocument()
   })
 

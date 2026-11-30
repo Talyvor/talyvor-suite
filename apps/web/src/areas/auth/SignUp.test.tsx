@@ -104,7 +104,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(navigator, 'credentials')
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 const pick = (name: RegExp | string) => fireEvent.click(screen.getByRole('radio', { name }))
@@ -520,7 +520,7 @@ describe('step 4: confirm who you are (B61.20)', () => {
 
   it('until the checks pass, Home says so in one sentence and leads back to the step', async () => {
     mockFetch({ authenticated: true })
-    at('/')
+    at('/money')
     const gate = await screen.findByTestId('identity-gate')
     expect(gate).toHaveTextContent('Your account can look around but can’t move money until you confirm who you are.')
     expect(within(gate).getByRole('link', { name: 'Finish confirming who you are' })).toHaveAttribute('href', '/signup/confirm')

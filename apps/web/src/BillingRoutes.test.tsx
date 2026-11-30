@@ -75,7 +75,7 @@ beforeEach(mockBff)
 afterEach(() => {
   vi.restoreAllMocks()
   window.sessionStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('the billing routes Lens already redirects to', () => {

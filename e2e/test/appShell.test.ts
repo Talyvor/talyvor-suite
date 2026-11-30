@@ -8,18 +8,19 @@ const CLOUD = 'rgb(24, 26, 31)'
 const INK = 'rgb(242, 243, 245)'
 // B17.568 — the run of 27 Nov 2026: on the Shell's glass (B61.125) the cloud is the page colour at 68%, read in the sidebar.
 const GLASS_CLOUD = 'color(srgb 0.0588235 0.0627451 0.0745098 / 0.68)'
-function shell(marker: { bg: string; opacity: string; under: boolean } | null, cloud = CLOUD) {
+// B68.7 — the rail of four on /chats: Chats selected, its count of what waits drawn at its top, and no avatar in the top bar.
+function shell(marker: { bg: string; opacity: string; under: boolean } | null, cloud = CLOUD, over: { active?: string; links?: string[] } = {}) {
   const seen = {
-    rows: 7,
+    rows: 4,
     bare: [],
-    active: 'Home',
+    active: over.active ?? 'Chats2 waiting',
     activeBg: 'rgba(0, 0, 0, 0)',
     activeInk: INK,
     marker,
     cloud,
     ink: INK,
     buttons: ['Menu', 'Search agents, payees, bills… or type a command', 'Pause every agent'],
-    links: ['Settings and sign out'],
+    links: over.links ?? [],
     title: null,
   }
   let reads = 0
@@ -41,6 +42,16 @@ describe('app-shell (B17.520)', () => {
   it('passes when the marker is the glass cloud the sidebar resolves (B17.568)', async () => {
     const result = await appShell().run(shell({ bg: GLASS_CLOUD, opacity: '1', under: true }, GLASS_CLOUD))
     expect(result).toMatchObject({ pass: true })
+  })
+
+  it('fails while the top bar still carries the avatar to Settings (B68.7)', async () => {
+    const result = await appShell().run(shell({ bg: CLOUD, opacity: '1', under: true }, CLOUD, { links: ['Settings and sign out'] }))
+    expect(result).toMatchObject({ pass: false, detail: expect.stringContaining('still carries the avatar') })
+  })
+
+  it('fails when the selected entry on /chats is not Chats (B68.7)', async () => {
+    const result = await appShell().run(shell({ bg: CLOUD, opacity: '1', under: true }, CLOUD, { active: 'Home' }))
+    expect(result).toMatchObject({ pass: false, detail: expect.stringContaining('the selected row is Home, not Chats') })
   })
 
   it('fails when nothing paints the cloud under the selected row', async () => {

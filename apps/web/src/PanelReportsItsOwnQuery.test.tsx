@@ -123,6 +123,14 @@ function bodyFor(url: string): unknown {
   if (url === '/api/agents/agt_1/wallets') return { agent_id: 'agt_1', wallet_kind: 'crypto', wallets: [{ account_id: 'macc_1', agent_id: 'agt_1', asset: 'USDC', partner: 'sandbox', balance_minor: 0, receive: { asset: 'USDC' }, mode: 'TEST' }] } // B48.18
   if (url.includes('/api/agents/agt_1/wallet')) return { account_id: 'macc_1', agent_id: 'agt_1', asset: 'USDC', partner: 'sandbox', balance_minor: 0, receive: { asset: 'USDC' }, mode: 'TEST' }
   if (url.includes('/api/plan')) return { plan: 'free', agents: 3, agents_used: 1, seats: 1 }
+  // B68.7 — Chats: Approvals' limit alerts, where alerts go and what was sent, the passkeys and phone keys that decide,
+  // and the agent card's card (none, as the BFF answers it, B61.149). Before `/api/agents` below answers the card with the book.
+  if (url.includes('/api/money/budgets/alerts')) return { alerts: [] }
+  if (url.includes('/api/money/alerts/channels')) return { channels: [] }
+  if (url.includes('/api/money/alerts/deliveries')) return { deliveries: [] }
+  if (url.includes('/api/money/devices')) return { devices: [] }
+  if (url.includes('/api/agents/passkeys')) return { passkeys: [] }
+  if (url === '/api/agents/agt_1/card') return { card: null }
   if (url.includes('/api/agents/agt_1/rules'))
     return { max_per_request_ulxc: 0, daily_limit_ulxc: 0, monthly_limit_ulxc: 0, approval_above_ulxc: 0, allowed_models: null, allowed_providers: null, active_from: '', active_until: '', timezone: '' }
   if (url.includes('/api/agents'))
@@ -168,12 +176,16 @@ function mockBff(refusals: Array<[string, number]> = []) {
  * set alone would silently shrink to nothing if the fixture stopped reaching the app.
  *
  * ⚠ THE MIXING DEFECT NEEDS TWO CONCURRENT QUERIES, so only the six addresses with more than
- * one route below can host it: /, /overview, /billing, /setup, /spend and /track. The single-route
+ * one route below can host it: /money (B68.7: was /), /chats, /overview, /billing, /setup, /spend and /track. The single-route
  * addresses are swept anyway — the property is general, and their cost is one render each.
  */
 const ADDRESS_ROUTES: Record<string, string[]> = {
+  // B68.7 — Chats is the first screen now: what waits for your yes (Approvals' screen, its alerts, passkeys and devices)
+  // over the agents and each one's card. `/` only sends a person on to it.
+  '/chats': ['/api/accounts', '/api/agents', '/api/agents/agt_1/card', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/approvals', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/agents/passkeys', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/alerts/channels', '/api/money/alerts/deliveries', '/api/money/budgets/alerts', '/api/money/devices', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B28.6 — `/` is the wallet home; Overview moved to /overview with the same reads. B28.22 — and the LXC peg, for dollars.
-  '/': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/agt_1/wallet', '/api/agents/approvals', '/api/agents/briefing', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/verification', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
+  // B68.7 — the wallet home is Money, one address over, with the same reads.
+  '/money': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/agt_1/wallet', '/api/agents/approvals', '/api/agents/briefing', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/verification', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/overview': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/bonds', '/api/docs/spaces', '/api/lxc/balance', '/api/lxc/history', '/api/money/mandates', '/api/money/payment-requests', '/api/spend/month', '/api/tokens/balance', '/api/tokens/history', '/api/track/workspaces', '/api/usage', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   '/ledger': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/lxc/history', '/api/money/mandates', '/api/money/payment-requests', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B61.59 — Settings, Plan reads the plan and the ladders, and no longer the top-up, the balance or the allowance.
@@ -249,12 +261,12 @@ async function settled() {
 beforeEach(() => {
   queryClient.clear()
   requested.length = 0
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 // ─── the floor: the table is the product's, and it is not empty ─────────────
@@ -262,7 +274,8 @@ afterEach(() => {
 describe('the swept set', () => {
   it('covers every gated address, and no address contributes nothing', () => {
     const addresses = Object.keys(ADDRESS_ROUTES)
-    expect(addresses).toHaveLength(11)
+    // 11 → 12 at B68.7: Chats, the first screen, beside Money (the old `/`).
+    expect(addresses).toHaveLength(12)
     for (const [addr, routes] of Object.entries(ADDRESS_ROUTES)) {
       expect(routes.length, `${addr} contributes no route, so it is swept by nothing`).toBeGreaterThan(0)
     }
@@ -298,7 +311,8 @@ describe('the swept set', () => {
     // 143 → 145 at B61.145: /billing and /settings read the accounts, for the account's own currency.
     // 145 → 156 at B61.151: the shell reads the person's accounts on every address, so the tile names the one in use.
     // 156 → 167 at B28.44: the sidebar's Approvals badge counts the agents' limit requests too, on each of the 11 addresses.
-    expect(pairs).toBe(167) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
+    // 167 → 189 at B68.7: `/` is Money with the same 19 reads, and Chats is swept with its own 22.
+    expect(pairs).toBe(189) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
   })
 
   for (const [addr, routes] of Object.entries(ADDRESS_ROUTES)) {

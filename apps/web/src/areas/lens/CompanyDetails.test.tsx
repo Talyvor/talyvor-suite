@@ -132,7 +132,8 @@ describe('company details and people with control (B59.31)', () => {
     cleanup()
 
     open('/settings/company')
-    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    // Sent to `/`, the first screen, which is Chats since B68.7.
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     expect(screen.queryByRole('form', { name: 'Company details' })).toBeNull()
     expect(asked).toEqual([])
   })

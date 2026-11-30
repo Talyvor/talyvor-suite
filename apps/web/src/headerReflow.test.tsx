@@ -50,7 +50,7 @@ import { App, queryClient } from './App'
 
 beforeEach(() => {
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -75,7 +75,7 @@ const header = () => screen.findByRole('banner')
 /**
  * B57.8 — POCKET'S TOP BAR, SAME RULE. The page title left the bar for the top of the content, and the signed-in
  * address and Sign out moved to Settings, so the bar holds Menu (below 840), the search, Pause every agent, the theme
- * switch and the avatar. The search is the one item that may shrink, its words ellipsising; the controls may not, and
+ * switch and the avatar (B68.7: the avatar left the bar for the foot of the rail, so 36 px and a gap less). The search is the one item that may shrink, its words ellipsising; the controls may not, and
  * below 840 the search and Pause every agent keep only their icons, their words staying their names, so the bar fits 320
  * (Menu 36 + the search's pill 44 + Pause 44 + the switch 32 + the avatar 36 + four 12px gaps = 240 of the 288 px a 320
  * screen leaves inside the bar's padding).
@@ -91,11 +91,12 @@ describe('the sticky header may narrow to the viewport', () => {
     expect(words?.getAttribute('class') ?? '').toContain('wide:block')
   })
 
-  it('does NOT let Pause every agent or the avatar shrink — only the search may', async () => {
+  it('does NOT let Pause every agent shrink — only the search may; and the bar draws no avatar (B68.7)', async () => {
     render(<App />)
     const pause = await within(await header()).findByRole('button', { name: 'Pause every agent' })
     expect(pause.getAttribute('class') ?? '', 'a squeezed hit target is a worse answer than an ellipsised search').toContain('shrink-0')
-    expect(within(await header()).getByRole('link', { name: 'Settings and sign out' }).getAttribute('class') ?? '').toContain('shrink-0')
+    // B68.7 — the account's round picture moved to the foot of the rail; the bar has no avatar to keep from shrinking.
+    expect(within(await header()).queryByRole('link', { name: 'Settings and sign out' })).toBeNull()
   })
 
   it('below 840 Pause every agent keeps its icon, and its words stay its name', async () => {

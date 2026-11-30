@@ -6,7 +6,8 @@ import { agentSummaryOf } from './test/agentSummary'
 
 // B57.8 — Pocket's shell around every signed-in page: the top bar's Pause every agent (instant, no passkey), the kill
 // banner on every page while every agent is paused, Start every agent again opening the killoff dialog that signs over
-// /api/agents/resume-all/challenge, the avatar to Settings, and the sidebar as a drawer below 840. The mock keeps the
+// /api/agents/resume-all/challenge, and the sidebar as a drawer below 840. B68.7 — the top bar's avatar and the floating
+// Help button are gone: the account's picture at the rail's foot opens Your accounts, Sign out is in Settings. The mock keeps the
 // pause the way Lens B19.7 does, and refuses an unsigned resume once the workspace has a passkey (Lens B41.108).
 
 const ASSERTION = {
@@ -90,7 +91,8 @@ describe('Pause every agent, from the top bar of every page', () => {
 
     // While paused the top bar offers the way back, and the banner is on every page.
     expect(await bar.findByRole('button', { name: 'Start every agent again' })).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Activity' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Money' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/money'))
     expect(await screen.findByTestId('kill-banner')).toBeInTheDocument()
   })
 
@@ -151,17 +153,33 @@ describe('Pause every agent, from the top bar of every page', () => {
   })
 })
 
-describe('the avatar and the drawer', () => {
-  it('the avatar opens Settings, where Sign out is now', async () => {
+describe('the account’s picture and the drawer', () => {
+  // B68.7 — the top bar carries no avatar and no Help: the account's round picture at the foot of the rail opens Your
+  // accounts over the page, and Settings (one of the rail's four) is where Sign out is.
+  it('the top bar has no avatar and no Help; the rail’s account picture opens Your accounts, and Settings has Sign out', async () => {
     mockLens()
-    const bar = await at('/')
-    const avatar = bar.getByRole('link', { name: 'Settings and sign out' })
-    // The person's initial, once /auth/me has answered (a returning session draws the shell before it does).
-    await waitFor(() => expect(avatar).toHaveTextContent('N'))
-    fireEvent.click(avatar)
+    const bar = await at('/chats')
+    await bar.findByRole('button', { name: 'Pause every agent' })
+    expect(bar.queryByRole('link', { name: 'Settings and sign out' })).toBeNull()
+    expect(bar.queryAllByRole('link').map((a) => a.getAttribute('href'))).not.toContain('/settings')
+    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'Help' })).toBeNull()
+
+    const nav = within(screen.getByRole('navigation', { name: /sections/i }))
+    const picture = await nav.findByTestId('sidebar-workspace')
+    expect(picture).toHaveAccessibleName(/^Switch account\. Nick’s team/)
+    expect(picture).toHaveAttribute('href', '/chats?accounts=open')
+    fireEvent.click(picture)
+    expect(await screen.findByRole('dialog', { name: 'Your accounts' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/chats')
+
+    cleanup()
+    queryClient.clear()
+    await at('/chats')
+    fireEvent.click(within(screen.getByRole('navigation', { name: /sections/i })).getByRole('link', { name: 'Settings' }))
     expect(window.location.pathname).toBe('/settings')
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument()
-    expect(bar.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
 
   it('Menu opens the sidebar as a drawer, and following one of its rows closes it', async () => {
@@ -173,8 +191,8 @@ describe('the avatar and the drawer', () => {
     fireEvent.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'true')
     expect(drawer.className).not.toContain('invisible')
-    fireEvent.click(within(drawer).getByRole('link', { name: 'Pay' }))
-    expect(window.location.pathname).toBe('/money/pay')
+    fireEvent.click(within(drawer).getByRole('link', { name: 'Money' }))
+    expect(window.location.pathname).toBe('/money')
     expect(menu).toHaveAttribute('aria-expanded', 'false')
   })
 })

@@ -99,7 +99,8 @@ export function alertChannels({ screen = true }: { screen?: boolean } = {}): Sce
       if (!screen) return { pass: true, detail }
 
       // 4. In the app: Agent Wallets' Where alerts go card lists both channels and each delivery.
-      const page = await ctx.app.tab('/agents')
+      // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+      const page = await ctx.app.tab('/chats?filter=agents')
       try {
         const card = page.locator('[data-testid="alert-channels"]')
         for (const id of [...ids.map((c) => `alert-channel-${c}`), ...mine.map((d) => `alert-delivery-${d.id}`)]) {

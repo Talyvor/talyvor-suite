@@ -74,7 +74,7 @@ afterEach(() => {
 describe('Cards on the web', () => {
   it("lists every agent's card in its art, with its limits and purchases, from the nav", async () => {
     mockBff()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
     render(<App />)
 
     fireEvent.click(await screen.findByRole('link', { name: 'Cards' }))

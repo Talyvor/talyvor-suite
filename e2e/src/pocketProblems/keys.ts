@@ -43,7 +43,8 @@ export function keysLetIn(): Bare {
         // The second device: the same person, signed in, in a browser of its own with its own Face ID.
         await second.addCookies(await ctx.app.context.cookies())
         const other = await second.newPage()
-        await other.goto(new URL('/approvals', first.page.url()).toString())
+        // B68.7 — Approvals' list, its Face ID card and all, is on Chats now (/approvals only redirects there).
+        await other.goto(new URL('/chats', first.page.url()).toString())
         await faceID(ctx, other)
         const device = card(other, 'Face ID and notifications')
         const add = device.getByRole('button', { name: /^Add this (device|browser)$/ })
@@ -54,7 +55,7 @@ export function keysLetIn(): Bare {
         ctx.evidence.push({ note: 'the second browser presses Add this device', answer: asked })
         if (/This (device|browser) now signs approvals/.test(asked)) return fail('the second browser was let in by Lens at once, with no key the workspace has letting it in')
         // The first device sees it waiting, with its code, and lets it in.
-        await first.page.goto(new URL('/approvals', first.page.url()).toString())
+        await first.page.goto(new URL('/chats', first.page.url()).toString())
         await settled(first.page)
         const ask = first.page.getByText(/asks to approve payments too/).first()
         if (!(await ask.isVisible().catch(() => false))) {
@@ -101,7 +102,8 @@ export function phoneOnlyWeb(): Bare {
     run: async (ctx) => {
       await phoneKey(ctx)
       const filed = await fileApproval(ctx, 'Phone only')
-      const page = await ctx.app.tab('/approvals')
+      // B68.7 — Approvals' list is on Chats now (/approvals only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         const wrong: string[] = []
         for (const { width, text } of await bothSizes(ctx, page, 'pocket-04-approvals')) {
@@ -143,7 +145,8 @@ export function keysRemovable(): Bare {
       const list = await step<{ passkeys: { credential_id: string; name: string }[] | null }>(ctx, 'GET', '/v1/workspaces/{ws}/agents/passkeys', undefined, 'the passkeys')
       const id = (list.ok ? list.value.passkeys ?? [] : []).find((p) => p.name === name)?.credential_id
       if (id === undefined) return fail(`the registered passkey is not listed: ${said(list)}`)
-      const page = await ctx.app.tab('/approvals')
+      // B68.7 — Approvals' list is on Chats now (/approvals only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         await settled(page)
         const wrong: string[] = []
@@ -177,7 +180,8 @@ export function lastPhoneKey(): Bare {
       const rev = await step(ctx, 'POST', `/v1/money/devices/${phone.id}/revoke`, {}, "the owner revokes the phone's key, the only key")
       if (rev.status !== 409) wrong.push(`revoking the only key must be refused 409; Lens answered ${said(rev)}`)
       else if (machineWords(said(rev)).length > 0) wrong.push(`the refusal is not in words: ${said(rev)}`)
-      const shown = await screenAt(ctx, '/approvals', 'pocket-22-keys')
+      // B68.7 — Approvals' list is on Chats now (/approvals only redirects there).
+      const shown = await screenAt(ctx, '/chats', 'pocket-22-keys')
       for (const { width, text } of shown) if (BLANK.test(text)) wrong.push(`at ${width}px Approvals did not draw`)
       if (wrong.length > 0) return fail(wrong.join('; '))
       const filed = await fileApproval(ctx, 'Last key')

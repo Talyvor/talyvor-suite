@@ -810,9 +810,9 @@ describe('a payout batch’s signed approval in Pocket (B57.144)', () => {
 })
 
 // B57.32 — standing orders, mandates, bulk payouts and bills each have a page under Pay, reached from Also on Pay; an agent's
-// payment its rules hold is decided on Approvals and Home, which Pay links to, not on Pay.
+// payment its rules hold is decided in Chats and on Money (B68.7), which Pay links to, not on Pay.
 describe('the pages under Pay (B57.32)', () => {
-  it('opens each from Also on Pay, and sends an agent’s held payment to Approvals', async () => {
+  it('opens each from Also on Pay, and sends an agent’s held payment to Chats', async () => {
     mockBff()
     const inner = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input, init) =>
@@ -828,7 +828,7 @@ describe('the pages under Pay (B57.32)', () => {
     expect(href('Mandates')).toBe('/money/pay/mandates')
     expect(href('Bulk payouts')).toBe('/money/pay/bulk-payouts')
     expect(href('Bills you received')).toBe('/money/pay/bills')
-    expect(within(also).getByRole('link', { name: 'Approvals' }).getAttribute('href')).toBe('/approvals')
+    expect(within(also).getByRole('link', { name: 'Chats' }).getAttribute('href')).toBe('/chats')
     expect(screen.queryByTestId('approval-apr_9')).toBeNull()
     expect(screen.queryByTestId('new-standing-order')).toBeNull()
     expect(screen.queryByTestId('new-mandate')).toBeNull()

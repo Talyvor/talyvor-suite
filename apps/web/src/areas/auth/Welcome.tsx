@@ -322,9 +322,9 @@ export function Welcome() {
         </div>
         <AlertsCard />
         <Card className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-body text-ink">That is all to start. Your agents, what waits for you and their statements are on Home.</span>
+          <span className="text-body text-ink">That is all to start. Your agents and what waits for you are in Chats.</span>
           <Button asChild>
-            <Link to="/">Go to Home</Link>
+            <Link to="/chats">Go to Chats</Link>
           </Button>
         </Card>
         <CompanyLine onBackground className="mt-6" />

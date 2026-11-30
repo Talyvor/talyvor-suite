@@ -12,6 +12,8 @@ export interface ShellProps {
   children: React.ReactNode
   /** B47.2 — the sidebar is a drawer at every width, opened only by Menu (Chat takes the whole page). */
   drawer?: boolean
+  /** B68.7 — the sidebar is the rail of four, 84 wide, in place of the 232 one (talyvor-chat CHAT-DESIGN.md 1). */
+  rail?: boolean
   /** B61.70 — the page's background (PageBackground): its streams at the top of the content, running behind the top bar.
    *  B61.125 — its glass fills the whole window, behind the sidebar too, and is the only one drawn. */
   background?: React.ReactNode
@@ -46,7 +48,7 @@ function usePageScroll(ref: React.RefObject<HTMLDivElement | null>): boolean {
  * and closed by Esc, the scrim or following one of its links. It is the same <aside> at every width, off-screen and
  * invisible (so nothing in it takes focus) until opened.
  */
-export function Shell({ sidebar, bar, children, drawer = false, background, page, className }: ShellProps) {
+export function Shell({ sidebar, bar, children, drawer = false, rail = false, background, page, className }: ShellProps) {
   const [open, setOpen] = useState(false)
   const columnRef = useRef<HTMLDivElement | null>(null)
   const scrolled = usePageScroll(columnRef)
@@ -94,7 +96,8 @@ export function Shell({ sidebar, bar, children, drawer = false, background, page
         id={asideId}
         ref={asideRef}
         className={cn(
-          'fixed inset-y-0 left-0 z-30 w-58 max-w-full shrink-0 border-r border-line bg-page',
+          'fixed inset-y-0 left-0 z-30 max-w-full shrink-0 border-r border-line bg-page',
+          rail ? 'w-21' : 'w-58',
           !drawer && 'pk-side-glass wide:visible wide:relative wide:z-10',
           open ? 'visible' : 'invisible',
         )}
@@ -103,7 +106,9 @@ export function Shell({ sidebar, bar, children, drawer = false, background, page
           if ((e.target as Element).closest('a')) setOpen(false)
         }}
       >
-        <div className="sticky top-0 flex max-h-screen min-h-screen flex-col overflow-y-auto px-3.5 py-4.5">{sidebar}</div>
+        <div className={cn('sticky top-0 flex max-h-screen min-h-screen flex-col overflow-y-auto', rail ? 'items-center px-2 pb-4 pt-3.5' : 'px-3.5 py-4.5')}>
+          {sidebar}
+        </div>
       </aside>
       <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col">
         {background}

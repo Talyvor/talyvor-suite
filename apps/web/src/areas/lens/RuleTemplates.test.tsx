@@ -93,7 +93,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 /** More rules → Start from a template → Coder, on Builder's rules page. */

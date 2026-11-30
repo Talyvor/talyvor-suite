@@ -96,12 +96,12 @@ const SURFACES = [
 
 beforeEach(() => {
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('a write refused by a dead credential states the outcome and leaves the remedy to the bar', () => {

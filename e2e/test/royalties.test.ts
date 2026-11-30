@@ -28,7 +28,7 @@ const today: RoyaltiesSeen = {
     { name: 'Billing', href: '/billing', x: 24 },
     { name: 'Ledger', href: '/ledger', x: 24 },
   ],
-  billing: { text: 'Your agents spend from their own wallets, each with a budget and rules. Fund your agents', fund: `${app}/agents` },
+  billing: { text: 'Your agents spend from their own wallets, each with a budget and rules. Fund your agents', fund: `${app}/chats?filter=agents` },
   overview: { text: 'LENS Lifetime earned … Convert to LXC the rate and the conversion are on Royalties Open Royalties', converts: false },
 }
 
@@ -74,7 +74,7 @@ describe('B28.10 — sharing is a saving first, and Royalties is under Statement
       '/earnings landed on /earnings',
       "row under Statements is \"Chat\"",
       'still lists "Earnings"',
-      'not Agent Wallets',
+      'not the agents list (/chats?filter=agents)',
       'Overview still says "LENS is earned, not bought"',
       'Overview still offers the conversion itself',
     ]) expect(v.detail).toContain(said)
@@ -88,6 +88,12 @@ describe('B28.10 — sharing is a saving first, and Royalties is under Statement
     expect(royaltiesVerdict({ ...today, sharing: { ...today.sharing, body: on } }).detail).toContain('royalty is not the last thing')
     const flush = today.nav.map((l) => (l.name === 'Royalties' ? { ...l, x: 24 } : l))
     expect(royaltiesVerdict({ ...today, nav: flush }).detail).toContain('Royalties is not indented under Statements')
+  })
+
+  it('fails a Fund your agents that lands on Chats without its Agents filter, or on the old /agents (B68.7)', () => {
+    for (const fund of [`${app}/chats`, `${app}/agents`]) {
+      expect(royaltiesVerdict({ ...today, billing: { ...today.billing, fund } }).detail).toContain('not the agents list')
+    }
   })
 
   it('asks Royalties for the conversion this workspace’s LENS calls for', () => {

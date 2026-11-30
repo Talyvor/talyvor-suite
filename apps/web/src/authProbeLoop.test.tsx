@@ -87,7 +87,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   calls = []
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 afterEach(() => {
@@ -108,7 +108,7 @@ describe('the console when its one auth probe fails', () => {
             '"falls through to the app, whose routes already render calm per-card failure ' +
             'states" — measured in Chrome, #root stayed empty for 30s while the dead BFF was ' +
             're-probed 39 times in 20s.',
-        ).toContain('Activity')
+        ).toContain('Money') // the rail's Money entry (B68.7: Activity opens from Money now)
       },
       { timeout: 5000 },
     )
@@ -316,7 +316,8 @@ describe('and the halves that must not change', () => {
   it('still renders the app for a live session, and probes exactly once', async () => {
     answerProbe({ mode: 'oidc', authenticated: true, user: { email: 'a@b.c' } })
     render(<App />)
-    await waitFor(() => expect(document.body.textContent ?? '').toContain('Activity'), { timeout: 5000 })
+    // The rail's Money entry (B68.7: Activity opens from Money now).
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('Money'), { timeout: 5000 })
     await new Promise((r) => setTimeout(r, 300))
     expect(
       probeCalls(),

@@ -107,16 +107,22 @@ describe('every-screen (B17.529)', () => {
   })
 
   const WEBHOOKS = screen('/settings/webhooks', 'Webhooks', '/settings')
-  const HOME = { '/': { h1: 'Home' } }
+  // B68.7 — an area that is off sends a person to /, which opens Chats.
+  const CHATS = { '/chats': { h1: 'Chats' } }
 
-  it('counts a screen of an area the workspace does not have as landing on Home by design (B59.2), saying so', async () => {
-    const { result, evidence } = await run([WEBHOOKS], { '/settings/webhooks': '/' }, HOME, ['marketplace'])
+  it('counts a screen of an area the workspace does not have as landing on Chats by design (B59.2, B68.7), saying so', async () => {
+    const { result, evidence } = await run([WEBHOOKS], { '/settings/webhooks': '/chats' }, CHATS, ['marketplace'])
     expect(result).toMatchObject({ pass: true })
-    expect(evidence).toContain('/settings/webhooks (Webhooks): its area, docs, is off for this workspace, so it lands on Home (B59.2)')
+    expect(evidence).toContain('/settings/webhooks (Webhooks): its area, docs, is off for this workspace, so it lands on Chats (B59.2, B68.7)')
   })
 
-  it('still finds a screen that lands on Home while the workspace has its area', async () => {
-    const { result } = await run([WEBHOOKS], { '/settings/webhooks': '/' }, HOME, ['docs'])
+  it('still finds a screen that lands on Chats while the workspace has its area', async () => {
+    const { result } = await run([WEBHOOKS], { '/settings/webhooks': '/chats' }, CHATS, ['docs'])
+    expect(result).toMatchObject({ pass: false, where: ['/settings/webhooks'] })
+  })
+
+  it('no longer takes the old Home heading at / as an off area\'s landing (B68.7)', async () => {
+    const { result } = await run([WEBHOOKS], { '/settings/webhooks': '/' }, { '/': { h1: 'Home' } }, ['marketplace'])
     expect(result).toMatchObject({ pass: false, where: ['/settings/webhooks'] })
   })
 

@@ -8,13 +8,10 @@ import { PENDING_POLL_MS } from './areas/lens/WalletScreens'
 // screens, a rule, then the rest. Drives the real <App /> as an operator, which adds no row.
 
 const ORDER = [
-  // B61.3 — the approved seven (launch-pack DESIGN.md W2).
-  'Home',
-  'Agents',
+  // B68.7 — the rail of four, Chats first (talyvor-chat CHAT-DESIGN.md 1), in place of B61.3's seven.
+  'Chats',
+  'Money',
   'Cards',
-  'Pay',
-  'Approvals',
-  'Activity',
   'Settings',
   'Privacy',
   'Terms',
@@ -57,42 +54,47 @@ afterEach(() => {
 })
 
 describe('the navigation is wallet-first (B28.7)', () => {
-  it('the sidebar is the logo, the workspace, then Home, Agents, Cards, Pay, Approvals, Activity, Settings; Privacy and Terms at its foot', async () => {
+  it('the sidebar is the logo, then Chats, Money, Cards, Settings; Privacy and Terms at its foot, then the account', async () => {
     mockBff()
-    const nav = await sidebarAt('/')
-    await within(nav).findByRole('link', { name: /^Approvals 2/ })
-    // The logo leads, to Home; then every row is a link, and nothing in the sidebar folds.
+    const nav = await sidebarAt('/chats')
+    await within(nav).findByRole('link', { name: /^Chats 2/ })
+    await within(nav).findByTestId('sidebar-workspace')
+    // The logo leads, to Chats; then every entry is a link, and nothing in the sidebar folds.
     const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[href]'))
-    expect(links[0].getAttribute('aria-label')).toBe('Talyvor, Home')
-    // B64.11 — the app header's logo is 144 px: the kit's small-logo PNGs, 1x and 2x, never the SVG.
-    expect([...links[0].querySelectorAll('img')].map((i) => [i.getAttribute('srcset'), i.getAttribute('alt')])).toEqual([
-      ['/brand/logo/talyvor-logo-small-on-light-240.png 1x, /brand/logo/talyvor-logo-small-on-light-480.png 2x', 'Talyvor'],
-      ['/brand/logo/talyvor-logo-small-on-dark-240.png 1x, /brand/logo/talyvor-logo-small-on-dark-480.png 2x', 'Talyvor'],
+    expect(links[0].getAttribute('aria-label')).toBe('Talyvor, Chats')
+    // B68.7 — the rail's logo is the small symbol at 54, light and dark, never B64.11's 144 px logo PNGs.
+    expect([...links[0].querySelectorAll('img')].map((i) => [i.getAttribute('src'), i.getAttribute('srcset'), i.getAttribute('alt')])).toEqual([
+      ['/brand/logo/talyvor-symbol-small-on-light.svg', null, 'Talyvor'],
+      ['/brand/logo/talyvor-symbol-small-on-dark.svg', null, 'Talyvor'],
     ])
-    expect(links[0].getAttribute('href')).toBe('/')
-    // B61.9 — then the account tile, which opens Your accounts over the page it is on.
-    expect(links[1].getAttribute('aria-label')).toMatch(/^Switch account\. /)
-    expect(links[1].getAttribute('href')).toBe('/?accounts=open')
-    expect(links.slice(2).map((el) => (el.textContent ?? '').replace(/\d+ waiting$/, '').trim())).toEqual(ORDER)
+    expect(links[0].getAttribute('href')).toBe('/chats')
+    // B68.7 — the account's round picture is last, at the rail's foot, and opens Your accounts over the page it is on.
+    const account = links[links.length - 1]
+    expect(account.getAttribute('aria-label')).toMatch(/^Switch account\. /)
+    expect(account.getAttribute('href')).toBe('/chats?accounts=open')
+    expect(links.slice(1, -1).map((el) => (el.textContent ?? '').replace(/\d+ waiting$/, '').trim())).toEqual(ORDER)
     expect(nav.querySelectorAll('button[aria-expanded]')).toHaveLength(0)
     expect(nav.querySelector('[role="separator"]')).toBeNull()
   })
 
-  it('the workspace’s name sits under the logo, never its id', async () => {
+  it('the workspace’s name is the account picture’s, never its id', async () => {
     mockBff()
     const lens = vi.mocked(globalThis.fetch).getMockImplementation()!
     vi.mocked(globalThis.fetch).mockImplementation(async (input, init) =>
       String(input).split('?')[0] === '/api/workspace/name' ? Response.json({ id: 'ws_1', name: 'Nick’s team' }) : lens(input, init),
     )
-    const nav = await sidebarAt('/')
+    const nav = await sidebarAt('/chats')
     expect((await within(nav).findByTestId('sidebar-workspace-name')).textContent).toBe('Nick’s team')
   })
 
   it('every link in the sidebar resolves to a page', async () => {
     mockBff()
-    const nav = await sidebarAt('/')
+    const nav = await sidebarAt('/chats')
+    // The account's picture is drawn once the account is known: wait for it, so it is swept too.
+    await within(nav).findByTestId('sidebar-workspace')
     const hrefs = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[href]')).map((a) => a.getAttribute('href') ?? '')
-    expect(hrefs.length).toBe(ORDER.length + 1)
+    // The logo, the six, and the account.
+    expect(hrefs.length).toBe(ORDER.length + 2)
     for (const href of hrefs) {
       cleanup()
       queryClient.clear()
@@ -120,14 +122,14 @@ describe('the navigation is wallet-first (B28.7)', () => {
       }
       return lens(input, init)
     })
-    const nav = await sidebarAt('/approvals')
-    await within(nav).findByRole('link', { name: 'Approvals 3 waiting' })
+    const nav = await sidebarAt('/chats')
+    await within(nav).findByRole('link', { name: 'Chats 3 waiting' })
     const main = within(screen.getByRole('main'))
     // B57.17 — each opens its sheet with Review; the sheet approves it.
     await waitFor(() => expect(main.getAllByRole('link', { name: 'Review' })).toHaveLength(3))
     fireEvent.click(main.getAllByRole('link', { name: 'Review' })[0])
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
-    await within(nav).findByRole('link', { name: 'Approvals 2 waiting' })
+    await within(nav).findByRole('link', { name: 'Chats 2 waiting' })
     await waitFor(() => expect(main.getAllByRole('link', { name: 'Review' })).toHaveLength(2))
   })
 
@@ -140,11 +142,11 @@ describe('the navigation is wallet-first (B28.7)', () => {
       vi.mocked(globalThis.fetch).mockImplementation(async (input, init) =>
         String(input).split('?')[0] === '/api/agents/approvals' ? Response.json({ approvals: [...waiting] }) : lens(input, init),
       )
-      const nav = await sidebarAt('/')
-      await within(nav).findByRole('link', { name: 'Approvals 2 waiting' })
+      const nav = await sidebarAt('/chats')
+      await within(nav).findByRole('link', { name: 'Chats 2 waiting' })
       waiting.push({ ...APPROVALS[0], id: 'apr_5', created_at: '2026-10-04T13:00:00Z' })
       await vi.advanceTimersByTimeAsync(PENDING_POLL_MS)
-      await within(nav).findByRole('link', { name: 'Approvals 3 waiting' })
+      await within(nav).findByRole('link', { name: 'Chats 3 waiting' })
     } finally {
       vi.useRealTimers()
     }
@@ -164,28 +166,29 @@ describe('the navigation is wallet-first (B28.7)', () => {
             ? new Response('busy', { status: 503 })
             : Response.json({ approvals: [...waiting] }),
       )
-      const nav = await sidebarAt('/')
-      await within(nav).findByRole('link', { name: 'Approvals 2 waiting' })
+      const nav = await sidebarAt('/chats')
+      await within(nav).findByRole('link', { name: 'Chats 2 waiting' })
       down = true
       await vi.advanceTimersByTimeAsync(PENDING_POLL_MS + 5_000) // the poll and its one retry both fail
-      expect(within(nav).getByRole('link', { name: 'Approvals 2 waiting' })).toBeTruthy()
+      expect(within(nav).getByRole('link', { name: 'Chats 2 waiting' })).toBeTruthy()
       down = false
       waiting[0] = { ...waiting[0], status: 'approved' } // decided in another tab
       await vi.advanceTimersByTimeAsync(PENDING_POLL_MS)
-      await within(nav).findByRole('link', { name: 'Approvals 1 waiting' })
+      await within(nav).findByRole('link', { name: 'Chats 1 waiting' })
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('Approvals carries the count waiting, and opens them', async () => {
+  // B68.7 — what waits for your yes is in Chats now, so Chats carries the count and opens them.
+  it('Chats carries the count waiting, and opens them', async () => {
     mockBff()
-    const nav = await sidebarAt('/')
-    const link = await within(nav).findByRole('link', { name: 'Approvals 2 waiting' })
+    const nav = await sidebarAt('/money')
+    const link = await within(nav).findByRole('link', { name: 'Chats 2 waiting' })
     fireEvent.click(link)
-    expect(window.location.pathname).toBe('/approvals')
+    expect(window.location.pathname).toBe('/chats')
     const main = within(screen.getByRole('main'))
     await waitFor(() => expect(main.getAllByRole('link', { name: 'Review' })).toHaveLength(2))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Approvals')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Chats')
   })
 })

@@ -50,8 +50,9 @@ function mockBff(passkeys: object[]) {
 
 const PASSKEY = { id: 'pk_1', credential_id: 'Y3JlZDE', name: 'This Mac', created_at: '2026-11-01T09:00:00Z' }
 
+// B68.7 — what waits for your yes (Approvals' screen) leads Chats; /approvals opens it there.
 async function openRequest() {
-  window.history.pushState({}, '', '/approvals')
+  window.history.pushState({}, '', '/chats')
   render(<App />)
   const row = (await screen.findByText(/asks for a daily limit of/)).closest<HTMLElement>('[data-limit-request="rprop_1"]')!
   return row
@@ -61,7 +62,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('an agent’s request for a higher daily limit on Approvals (B28.44)', () => {
@@ -77,7 +78,8 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     // The assistant's proposal is not listed as an agent's request, and the count is the agent's one.
     expect(document.querySelector('[data-limit-request="rprop_2"]')).toBeNull()
     expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('1 waiting')
-    expect(await screen.findByRole('link', { name: 'Approvals 1 waiting' })).toBeInTheDocument()
+    // B68.7 — the rail's count of what waits is on Chats.
+    expect(await screen.findByRole('link', { name: 'Chats 1 waiting' })).toBeInTheDocument()
 
     // B57.236 — Review opens Pocket's approval sheet (w-home+sheet-A): the agent's face, the limit it asks for at the
     // sheet's size, what approving changes in Lens's words, when it asked, and Approve signed with the passkey.

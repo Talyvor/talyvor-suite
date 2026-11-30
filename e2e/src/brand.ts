@@ -57,9 +57,10 @@ export interface ShownLogo {
 }
 
 /** B17.528 — the screens brand-logo reads, and whether as this user or as a stranger. Signed in, /signin sends you on to
- *  Home once /auth/me answers (B64.12), so a signed-in read could land between the two and find no logo. */
+ *  the first screen once /auth/me answers (B64.12), so a signed-in read could land between the two and find no logo.
+ *  B68.7 — the first screen is Chats, at /chats ('/' only redirects there). */
 export const LOGO_SCREENS: { path: string; signedIn: boolean }[] = [
-  { path: '/', signedIn: true },
+  { path: '/chats', signedIn: true },
   ...['/signin', '/marketing', '/pricing', '/documentation'].map((path) => ({ path, signedIn: false })),
 ]
 
@@ -184,7 +185,7 @@ export function brandVisual(): Scenario {
   return {
     id: 'brand-visual',
     owner: 'talyvor-suite',
-    title: 'the public pages and Home, at 1440 and 390 in both themes: photographed, no sideways scroll, the SVG logo, no CSS tile, no #f0a030, no Inter',
+    title: 'the public pages and Chats (the first screen), at 1440 and 390 in both themes: photographed, no sideways scroll, the SVG logo, no CSS tile, no #f0a030, no Inter',
     run: async (ctx) => {
       const browser = ctx.app.context.browser()
       if (browser === null) throw new CannotTest('no browser to open a signed-out context in')
@@ -197,21 +198,22 @@ export function brandVisual(): Scenario {
         // Signed out, a new browser that prefers this theme: what a stranger sees. Signed in, this user's own tab.
         const stranger = await browser.newContext({ colorScheme: theme })
         try {
-          for (const path of [...PUBLIC, '/']) {
-            const page = await (path === '/' ? ctx.app.context : stranger).newPage()
+          // B68.7 — the signed-in first screen is Chats, at its own address ('/' only redirects there).
+          for (const path of [...PUBLIC, '/chats']) {
+            const page = await (path === '/chats' ? ctx.app.context : stranger).newPage()
             try {
               await page.emulateMedia({ colorScheme: theme })
               for (const [width, height] of VIEWPORTS) {
                 await page.setViewportSize({ width, height })
                 const seen = await view(page, origin + path, theme)
                 let { look, note } = seen
-                const file = `${path === '/' ? 'home' : path.slice(1)}-${width}-${theme}.jpg`
+                const file = `${path.slice(1)}-${width}-${theme}.jpg`
                 // The first screen, as a person sees it at this size; the checks above read the whole page.
                 await page.screenshot({ path: join(dir, file), type: 'jpeg', quality: 80 })
                 // B34.1 — on a phone the app's top bar carries the page's title, and the logo is in the sidebar behind
                 // Menu (B29.7): there it is read, with Menu open.
                 const menu = page.getByRole('button', { name: 'Menu', exact: true })
-                if (path === '/' && look.logos.length === 0 && await menu.isVisible()) {
+                if (path === '/chats' && look.logos.length === 0 && await menu.isVisible()) {
                   await menu.click()
                   await page.getByRole('complementary', { name: 'Primary' }).waitFor({ state: 'visible', timeout: SETTLE_TIMEOUT_MS }).catch(() => undefined)
                   look = { ...look, logos: (await page.evaluate(lookInPage, LOGO_FILE.source)).logos.map((l) => `${l} under Menu`) }

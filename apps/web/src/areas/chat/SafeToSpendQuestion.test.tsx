@@ -53,7 +53,7 @@ afterEach(() => {
   queryClient.clear()
   vi.restoreAllMocks()
   window.localStorage.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('How much can an agent spend, answered in Chat from Lens’s safe to spend (B41.5)', () => {

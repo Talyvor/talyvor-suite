@@ -12,7 +12,6 @@ import { BOOK_KEY, rulesKey } from './AgentBank'
 import { AgentCard } from './AgentCard'
 import { AgentFace } from './AgentFace'
 import { AlertChannelsCard } from './AlertChannelsCard'
-import { WhereAgentsWork } from './WhereAgentsWork'
 import { LimitAlertsCard } from './LimitAlertsCard'
 import { AGENT_KINDS, EVERY_PAYMENT_ASKS_MINOR, type AgentKindChoice, type SuggestedRules } from './agentKinds'
 import { CURRENCY_WORDS, parseRuleAmount, useAccountCurrency } from './rulesCurrency'
@@ -614,12 +613,9 @@ function AgentsList() {
   return (
     <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1">
-          <p className="max-w-3xl text-reading pk-on-bg" data-testid="agents-totals">
-            Each agent spends its own money, inside its own rules.
-          </p>
-          <WhereAgentsWork />
-        </div>
+        <p className="max-w-3xl text-reading pk-on-bg" data-testid="agents-totals">
+          Each agent spends its own money, inside its own rules.
+        </p>
         <div className="flex flex-wrap gap-2.5">
           <Button asChild variant="secondary">
             <Link to="/statements">

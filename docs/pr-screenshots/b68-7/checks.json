@@ -1,0 +1,8 @@
+[
+ { "route": "/chats" },
+ { "route": "/chats", "dark": true },
+ { "route": "/money" },
+ { "route": "/money", "dark": true },
+ { "route": "/money/pay" },
+ { "route": "/money/pay", "dark": true }
+]

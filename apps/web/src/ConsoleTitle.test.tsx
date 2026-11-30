@@ -99,7 +99,12 @@ afterEach(() => {
 
 /** EVERY PAGE'S NAME, AS A LITERAL. Keyed by the route path exactly as `<Route>` receives it. */
 const PINNED: Readonly<Record<string, string>> = {
-  '/': 'Home',
+  // B68.7 — the first screen is Chats, Home is Money one address over; / opens Chats, and so do the addresses the old
+  // sidebar had for what now lives in Chats (/approvals, and /agents with its filter). /pay opens Pay under Money.
+  '/': 'Chats',
+  '/chats': 'Chats',
+  '/money': 'Money',
+  '/pay': 'Pay',
   '/overview': 'Overview',
   '/ledger': 'Ledger',
   '/chat': 'Chat',
@@ -121,11 +126,11 @@ const PINNED: Readonly<Record<string, string>> = {
   '/cards': 'Cards',
   '/billing/cancel': 'Billing',
   '/keys': 'API keys',
-  '/agents': 'Agents',
+  '/agents': 'Chats',
   '/agents/:id': 'Agents',
   '/agents/:id/rules': 'Agents',
-  // B28.7 — the wallet's own destinations in the sidebar.
-  '/approvals': 'Approvals',
+  // B28.7 — the wallet's own destinations in the sidebar. B68.7 — Approvals is in Chats.
+  '/approvals': 'Chats',
   '/statements': 'Statements',
   '/marketplace/*': 'Marketplace',
   '/setup': 'Connect an agent',

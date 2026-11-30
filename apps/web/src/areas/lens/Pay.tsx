@@ -1033,11 +1033,11 @@ function AlsoOnPay({ payouts, instant }: { payouts: boolean; instant: boolean })
         ))}
       </div>
       <p className="mt-3 text-body text-ink-3">
-        A payment an agent’s rules hold for you waits on{' '}
-        <Link className={pocketLink} to="/approvals">
-          Approvals
+        A payment an agent’s rules hold for you waits in{' '}
+        <Link className={pocketLink} to="/chats">
+          Chats
         </Link>{' '}
-        and Home.
+        and on Money.
       </p>
     </PocketCard>
   )

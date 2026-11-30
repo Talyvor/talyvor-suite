@@ -28,7 +28,7 @@ function mockBff() {
 describe('Docs is offered in the Products nav', () => {
   beforeEach(() => {
     mockBff()
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/money')
   })
   afterEach(() => {
     vi.restoreAllMocks()

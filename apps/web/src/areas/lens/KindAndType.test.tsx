@@ -53,7 +53,7 @@ describe.each(TYPES.flatMap((t) => KINDS.map((k) => [t, k] as const)))('a %s acc
   const business = type === 'business'
 
   it('Home: the chip, and the agents in its words', async () => {
-    const { nav, main } = await at('/', account)
+    const { nav, main } = await at('/money', account)
     expect(within(nav).getByTestId('sidebar-account-chip').textContent).toBe(`${CHIP[type]} · ${CHIP[kind]}`)
     expect(within(main).queryByText('Your team’s agents') !== null).toBe(business)
     expect(within(main).queryByText('Your agents') !== null).toBe(!business)
@@ -81,7 +81,7 @@ describe.each(TYPES.flatMap((t) => KINDS.map((k) => [t, k] as const)))('a %s acc
   // Pay, and an agent's rules have no "Can use Instant transfer" switch.
   it('Instant transfer: an entry only for Hybrid', { timeout: 20_000 }, async () => {
     const hybrid = kind === 'hybrid'
-    let { main } = await at('/', account)
+    let { main } = await at('/money', account)
     expect(within(main).queryByRole('link', { name: 'Instant transfer' }) !== null).toBe(hybrid)
     cleanup()
     document.body.replaceChildren()

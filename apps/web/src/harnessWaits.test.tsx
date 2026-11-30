@@ -242,14 +242,15 @@ afterEach(() => {
 
 describe('every launch page holds what the testers wait for on it', () => {
   it('reads the screen class waits off the harness (the control: the sweep sees ready())', () => {
-    const agents = waitsIn(join(E2E_SRC, 'bank.ts'), readFileSync(join(E2E_SRC, 'bank.ts'), 'utf8')).filter((w) => w.address === '/agents')
-    expect(agents.length, 'the sweep found no wait at /agents in bank.ts: it reads nothing, so it cannot fail').toBeGreaterThan(0)
+    // B68.7 — the agents list is Chats with the Agents filter, which bank.ts's AgentBankScreen opens (the query is cut).
+    const agents = waitsIn(join(E2E_SRC, 'bank.ts'), readFileSync(join(E2E_SRC, 'bank.ts'), 'utf8')).filter((w) => w.address === '/chats')
+    expect(agents.length, 'the sweep found no wait at /chats in bank.ts: it reads nothing, so it cannot fail').toBeGreaterThan(0)
   })
 
   it('a wait for an id the page does not draw is named (the control: the check can fail)', async () => {
-    await renderAt('/agents')
-    expect(unmet([{ at: 'control', address: '/agents', alternatives: [[{ testid: 'no-such-testid' }], [{ role: 'button', name: 'No such button' }]] }])).toEqual([
-      'control waits at /agents for data-testid "no-such-testid", or button "No such button"',
+    await renderAt('/chats')
+    expect(unmet([{ at: 'control', address: '/chats', alternatives: [[{ testid: 'no-such-testid' }], [{ role: 'button', name: 'No such button' }]] }])).toEqual([
+      'control waits at /chats for data-testid "no-such-testid", or button "No such button"',
     ])
   })
 

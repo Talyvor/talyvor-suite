@@ -32,13 +32,18 @@ afterEach(() => {
 
 describe('the background on every page (B61.70)', () => {
   it.each(['business', 'personal'] as const)('every page in a %s account’s sidebar draws it once, aria-hidden, behind the top bar', async (type) => {
-    const nav = await at('/', type)
-    const addresses = within(nav)
-      .getAllByRole('link')
-      .map((a) => a.getAttribute('href') ?? '')
-      // B61.9's account tile (`?accounts=open`) opens a sheet over the page, not a page of its own.
-      .filter((h) => h.startsWith('/') && !h.includes('?') && !['/privacy', '/terms'].includes(h))
-    expect(addresses.length).toBeGreaterThanOrEqual(7)
+    const nav = await at('/money', type)
+    const addresses = [
+      ...new Set(
+        within(nav)
+          .getAllByRole('link')
+          .map((a) => a.getAttribute('href') ?? '')
+          // B61.9's account tile (`?accounts=open`) opens a sheet over the page, not a page of its own.
+          .filter((h) => h.startsWith('/') && !h.includes('?') && !['/privacy', '/terms'].includes(h)),
+      ),
+    ]
+    // B68.7 — the rail of four (the logo opens Chats too, so it adds no page).
+    expect(addresses).toEqual(['/chats', '/money', '/cards', '/settings'])
     for (const address of addresses) {
       fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link').find((a) => a.getAttribute('href') === address)!)
       await waitFor(() => expect(window.location.pathname).toBe(address))
@@ -68,7 +73,7 @@ describe('the background on every page (B61.70)', () => {
   })
 
   it('a top-bar button still takes its press with the background drawn', async () => {
-    await at('/', 'business')
+    await at('/money', 'business')
     expect(backgrounds()).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Search agents, payees, bills… or type a command' }))
     expect(await screen.findByRole('listbox', { name: 'Commands' })).toBeTruthy()

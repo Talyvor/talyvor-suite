@@ -101,7 +101,8 @@ export class AgentBankScreen {
   }
 
   static async open(app: AppUser, env: Pick<RunEnv, 'lens' | 'usdPerLXC'>): Promise<AgentBankScreen> {
-    const s = new AgentBankScreen(await app.tab('/agents'), env, app.user)
+    // B68.7 — the agents list is Chats with its Agents filter now; /agents only sends a person there.
+    const s = new AgentBankScreen(await app.tab('/chats?filter=agents'), env, app.user)
     await s.ready()
     return s
   }
@@ -120,9 +121,9 @@ export class AgentBankScreen {
       .first().waitFor({ timeout: ACTION_TIMEOUT_MS })
   }
 
-  /** Agents, afresh. */
+  /** Agents, afresh: Chats with its Agents filter (B68.7). */
   private async home(): Promise<void> {
-    await this.page.goto(new URL('/agents', this.page.url()).toString())
+    await this.page.goto(new URL('/chats?filter=agents', this.page.url()).toString())
     await this.ready()
   }
 
@@ -1625,8 +1626,8 @@ export function spendNoticePush(seed: number): Scenario {
       const other = await pushUntilShown(push({ type: `not_yet_${seed}`, approval_id: `apr_e2e_${seed}` }), shownFor('talyvor'), ACTION_TIMEOUT_MS)
       if (other.actions === undefined) return fail(`a push of an unknown type, delivered ${other.deliveries} times, showed no "Talyvor" notification (notifications ${other.permission}; showing ${JSON.stringify(other.shown)})`)
       ctx.evidence.push({ note: `an unknown push: "${other.title}", "${other.body}", ${other.actions.join(', ') || 'no actions'}, opens ${other.url}${sent(other.deliveries)}` })
-      if (other.title !== 'Talyvor' || other.actions.length !== 0 || other.url !== '/') return fail(`an unknown push does not read as Talyvor with no actions opening Home: ${JSON.stringify(other)}`)
-      return { pass: true, detail: `the spending notice read "${n.title}" with no actions and opens /money/spending#notice-${id}; an unknown push read "Talyvor" with no actions and opens Home` }
+      if (other.title !== 'Talyvor' || other.actions.length !== 0 || other.url !== '/') return fail(`an unknown push does not read as Talyvor with no actions opening / (which opens Chats, B68.7): ${JSON.stringify(other)}`)
+      return { pass: true, detail: `the spending notice read "${n.title}" with no actions and opens /money/spending#notice-${id}; an unknown push read "Talyvor" with no actions and opens / (Chats)` }
     }),
   }
 }
@@ -2086,6 +2087,8 @@ export function openHolds(lines: AgentLine[]): string[] {
  * B45.11 — Home in one glance, on a 390×844 phone: the approvals first (the agent's opening its own card), then the one
  * total across agents, then a row per agent with its safe to spend, then Taly's input; the approvals, the total and the
  * first agent row inside the first 844px. The total and the safe to spend are Lens's, read back after the page shows them.
+ *
+ * B68.7 — Home is Money now, unchanged, at /money (the first screen after the passcode is Chats), so it is opened there.
  */
 export function walletHome(seed: number): Scenario {
   const r = seeded(seed * 37 + 11)
@@ -2094,7 +2097,7 @@ export function walletHome(seed: number): Scenario {
     owner: 'talyvor-suite',
     items: ['B28.6', 'B45.11'],
     agents: 1,
-    title: 'the first screen after sign-in is Home: approvals first, one total, each agent’s safe to spend, then Taly — above a phone’s fold, as Lens has them',
+    title: 'Money (Home until B68.7): approvals first, one total, each agent’s safe to spend, then Taly — above a phone’s fold, as Lens has them',
     run: (ctx) => withBank(ctx, async (bank) => {
       const a = await openAgent(ctx, bank, `Home ${seed}`)
       if (typeof a === 'string') return fail(a)
@@ -2116,7 +2119,8 @@ export function walletHome(seed: number): Scenario {
       if (err !== undefined) return fail(`the monthly limit was not saved: ${err}`)
       const pending = (await ctx.env.lens.agentApprovals(ctx.app.user)).filter((x) => x.status === 'pending')
       if (!pending.some((x) => x.agent_id === a.id)) return fail(`Lens filed no pending approval for ${a.name}: ${held.status} ${held.error}`)
-      const page = await ctx.app.tab('/')
+      // B68.7 — Home's content is Money's, at /money.
+      const page = await ctx.app.tab('/money')
       try {
         await page.getByTestId(`home-agent-${a.id}`).waitFor({ timeout: ACTION_TIMEOUT_MS })
         // B57.18 — the bar's own figure: Home draws the month as "$x of $y" over a bar named by its percentage.
@@ -2140,7 +2144,7 @@ export function walletHome(seed: number): Scenario {
 /**
  * B41.6 — Home's morning briefing is Lens's (B41.106). An agent pays another twice under its approval amount and a third
  * payment over it waits for a person: Home's "This morning" card lists that approval with its amount, as Lens's briefing
- * words it, opening its approval sheet over Home (B57.15). The held payment is read from the ledger too: no posting of it on the payer's
+ * words it, opening its approval sheet over Money (Home until B68.7) (B57.15). The held payment is read from the ledger too: no posting of it on the payer's
  * statement. (Yesterday's payments need a day to pass; the Lens-side nightly daily-briefing proves them with ?at=.)
  */
 export function homeDailyBriefing(seed: number): Scenario {
@@ -2176,12 +2180,13 @@ export function homeDailyBriefing(seed: number): Scenario {
         if (!lens.ok) return fail(`reading Lens's briefing answered ${lens.status} ${lens.error}`)
         const want = (lens.value.items ?? []).find((i) => i.kind === 'approval' && i.id === approval.id)
         if (want === undefined) return fail(`Lens's briefing does not list approval ${approval.id}: ${JSON.stringify(lens.value.items)}`)
-        const page = await ctx.app.tab('/')
+        // B68.7 — Home's briefing is on Money now, at /money; its items open the sheet over Money.
+        const page = await ctx.app.tab('/money')
         try {
           const card = page.getByTestId('home-briefing')
           await card.locator('summary').click({ timeout: ACTION_TIMEOUT_MS })
           // B57.15 — an agent's request opens its approval sheet over the page you are on, not a card on Approvals.
-          const item = card.locator(`a[href="/?approval=${approval.id}"]`)
+          const item = card.locator(`a[href="/money?approval=${approval.id}"]`)
           let shown: string
           try {
             shown = (await item.innerText({ timeout: ACTION_TIMEOUT_MS })).replace(/\s+/g, ' ')
@@ -2208,7 +2213,7 @@ export function homeDailyBriefing(seed: number): Scenario {
             return fail(`opening approval ${approval.id} from Home's briefing showed no sheet "${payer.name} wants to pay"`)
           }
           if (new URL(page.url()).searchParams.get('approval') !== approval.id) return fail(`opening approval ${approval.id} from Home's briefing went to ${page.url()}`)
-          return { pass: true, detail: `Home's briefing reads "${line}" and lists "${shown}" first, opening approval ${approval.id}'s sheet over Home, as Lens has it; the held payment is not on the statement` }
+          return { pass: true, detail: `Home's briefing reads "${line}" and lists "${shown}" first, opening approval ${approval.id}'s sheet over Money (Home until B68.7), as Lens has it; the held payment is not on the statement` }
         } finally {
           await page.close()
         }
@@ -2227,7 +2232,7 @@ async function homeGlance(ctx: ScenarioCtx, page: Page, a: Agent, approvalID: st
   // B57.7 — a <Money>: dollars first, LXC small after them.
   const dollars = usdShown(book.allocated_ulxc, ctx.env.usdPerLXC)
   if (!heldShown.startsWith(`${dollars} `)) return `Home's "Across your agents" reads "${heldShown}", not ${dollars} first and its LXC after`
-  const link = page.locator(`a[href="/?approval=${approvalID}"]`)
+  const link = page.locator(`a[href="/money?approval=${approvalID}"]`)
   if (approvalID === '' || (await link.count()) === 0) {
     const listed = await page.getByTestId('home-approvals').locator('a').count()
     if (listed < 3) return `Home lists ${listed} approval(s) and none opens ${a.name}'s (${approvalID || 'none filed'})`
@@ -2266,7 +2271,8 @@ export function agentWalletsEmpty(): Scenario {
     run: async (ctx) => {
       const book = await bookOf(ctx)
       if (book.agents.length > 0) throw new CannotTest(`the workspace already has ${book.agents.length} agent(s)`)
-      const page = await ctx.app.tab('/agents')
+      // B68.7 — the agents list is Chats with its Agents filter (/agents only sends a person there).
+      const page = await ctx.app.tab('/chats?filter=agents')
       try {
         const empty = page.getByText('No agents yet', { exact: true })
         const shown = await empty.waitFor({ timeout: ACTION_TIMEOUT_MS }).then(() => true, () => false)
@@ -3015,7 +3021,7 @@ export function agentRunsOutDate(seed: number): Scenario {
     owner: 'talyvor-suite',
     items: ['B28.57', 'B28.330'],
     agents: 2,
-    title: 'Home shows the day an agent runs out as Lens\'s /forecast runs_out_on, the date in the agent\'s own time zone (Pacific/Kiritimati)',
+    title: 'Money (Home until B68.7) shows the day an agent runs out as Lens\'s /forecast runs_out_on, the date in the agent\'s own time zone (Pacific/Kiritimati)',
     run: (ctx) =>
       withBank(ctx, async (bank) => {
         const { env, app } = ctx
@@ -3036,7 +3042,8 @@ export function agentRunsOutDate(seed: number): Scenario {
           return fail(`after paying ${paid} µLXC of ${funded}, ${spender.name}'s statement has pay line(s) ${JSON.stringify(pays)} and ends at ${lines[0]?.balance_after_ulxc}`)
         }
 
-        const page = await app.tab('/')
+        // B68.7 — Home's agent rows are Money's, at /money.
+        const page = await app.tab('/money')
         try {
           await page.setViewportSize({ width: 1440, height: 900 })
           const row = page.getByTestId(`${HOME_RUNS_OUT}-${spender.id}`)
@@ -3933,7 +3940,8 @@ export function sidebarUnnamedWorkspace(): Scenario {
     run: async (ctx) => {
       const name = await ctx.env.lens.workspaceName(ctx.app.user)
       if (name !== ctx.app.user.workspaceID) throw new CannotTest(`the workspace is already named "${name}"`)
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen is Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         const label = page.getByTestId('sidebar-workspace-name')
         await label.waitFor({ timeout: ACTION_TIMEOUT_MS })
@@ -3973,7 +3981,8 @@ export function walletOnboarding(seed: number): Scenario {
       if (before.unallocated_ulxc <= 0) throw new CannotTest('the workspace has no free credit to give its first agent')
       const name = `First ${seed}`
       const started = Date.now()
-      const page = await ctx.app.tab('/')
+      // B68.7 — Home's onboarding is Money's now, at /money.
+      const page = await ctx.app.tab('/money')
       try {
         await page.getByText('Give every agent a wallet.', { exact: true }).waitFor({ timeout: ACTION_TIMEOUT_MS })
         if ((await page.getByText(/Share your answers, and earn from them/).count()) > 0) return fail('the full-screen sharing-consent page is still shown')
@@ -4045,23 +4054,43 @@ async function giveBack(ctx: ScenarioCtx, name: string): Promise<void> {
 
 /**
  * B28.7 — the navigation is wallet-first. B57.8 — and it is Pocket's rows, with no folding groups. B61.3 — the approved
- * seven: Home, Agents, Cards, Pay, Approvals, Activity, Settings; Privacy and Terms at its foot. The Approvals badge is held to Lens's own pending count, and every
+ * seven. B68.7 — now the rail of four: Chats, Money, Cards, Settings; Privacy and Terms at its foot (the logo and the
+ * account's round picture are named links, not rows). The count on Chats is held to Lens's own pending count, and every
  * link the sidebar offers opens a page rather than the catch-all.
  */
-export const WALLET_FIRST_NAV = ['Home', 'Agents', 'Cards', 'Pay', 'Approvals', 'Activity', 'Settings', 'Privacy', 'Terms'] as const
+export const WALLET_FIRST_NAV = ['Chats', 'Money', 'Cards', 'Settings', 'Privacy', 'Terms'] as const
+
+/**
+ * B68.7 — the rail's Chats entry, which carries the count of what waits ("Chats 2 waiting"). The logo also goes to /chats,
+ * but is named "Talyvor, Chats", so it is not this.
+ */
+export function chatsRailLink(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^Chats(\s*\d+ waiting)?$/ })
+}
+
+/**
+ * B68.7 — Approvals' list is on Chats now: the rail's Chats entry, clicked with no reload, landing on /chats with no
+ * filter (the Agents filter hides what waits) under the heading "Chats".
+ */
+export async function openChatsFromRail(page: Page): Promise<void> {
+  await chatsRailLink(page).click()
+  await page.waitForURL((u) => u.pathname === '/chats' && !u.searchParams.has('filter'), { timeout: ACTION_TIMEOUT_MS })
+  await page.getByRole('heading', { level: 1, name: 'Chats', exact: true }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+}
 
 export function walletFirstNav(): Scenario {
   return {
     id: 'wallet-first-nav',
     owner: 'talyvor-suite',
     items: ['B28.7', 'B57.8'],
-    title: 'the sidebar leads with the wallet, its Approvals badge is Lens’s pending count, and every link opens a page',
+    title: 'the sidebar is the rail of four, Chats first, its count on Chats is Lens’s pending count, and every link opens a page',
     run: async (ctx) => {
-      const page = await ctx.app.tab('/')
+      // B68.7 — the first screen is Chats, at its own address ('/' only redirects there).
+      const page = await ctx.app.tab('/chats')
       try {
         const nav = page.getByRole('navigation', { name: 'Sections' })
-        await nav.getByRole('link', { name: 'Activity' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
-        // The logo leads, to Home, and is named rather than a row; every row after it is a link.
+        await nav.getByRole('link', { name: 'Settings', exact: true }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+        // The logo leads, to Chats, and is named rather than a row, as is the account's picture at the foot; every row is a link.
         const rows = await nav
           .locator('a[href]:not([aria-label])')
           .evaluateAll((els) => els.map((e) => ({ text: (e.textContent ?? '').trim(), href: e.getAttribute('href') })))
@@ -4070,16 +4099,16 @@ export function walletFirstNav(): Scenario {
         const pending = (await ctx.env.lens.agentApprovals(ctx.app.user)).filter((x) => x.status === 'pending').length
         // B34.1 — the badge is drawn once the page has read the approvals; read before that, it is none.
         const badge = await badgeReaches(page, pending, ACTION_TIMEOUT_MS)
-        ctx.evidence.push({ note: `sidebar: ${order.join(' · ')}; Approvals badge ${badge}, Lens pending ${pending}` })
+        ctx.evidence.push({ note: `sidebar: ${order.join(' · ')}; Chats count ${badge}, Lens pending ${pending}` })
         if (order.join('|') !== WALLET_FIRST_NAV.join('|')) return fail(`the sidebar reads ${order.join(', ')}, not ${WALLET_FIRST_NAV.join(', ')}`)
-        if (badge !== pending) return fail(`Lens has ${pending} approval(s) pending; the sidebar's Approvals badge says ${badge}`)
+        if (badge !== pending) return fail(`Lens has ${pending} approval(s) pending; the count on the sidebar's Chats says ${badge}`)
         const hrefs = [...new Set(rows.map((r) => r.href).filter((h): h is string => h !== null && h.startsWith('/')))]
         for (const href of hrefs) {
           await page.goto(new URL(href, page.url()).toString())
           const h1 = (await page.locator('h1').first().innerText({ timeout: ACTION_TIMEOUT_MS })).trim()
           if (h1 === 'Not found' || (await page.getByText('Nothing at this address').count()) > 0) return fail(`the sidebar's link to ${href} opens no page`)
         }
-        return { pass: true, detail: `the sidebar leads with the wallet, its badge is Lens's ${pending} pending, and all ${hrefs.length} links open a page` }
+        return { pass: true, detail: `the sidebar reads ${order.join(', ')}, the count on Chats is Lens's ${pending} pending, and all ${hrefs.length} links open a page` }
       } finally {
         await page.close()
       }
@@ -4087,9 +4116,9 @@ export function walletFirstNav(): Scenario {
   }
 }
 
-/** The number on the sidebar's Approvals link once it reads `want`, or the last it read within `ms`. */
+/** The number on the sidebar's Chats entry (B68.7; Approvals' until then) once it reads `want`, or the last it read within `ms`. */
 export async function badgeReaches(page: Page, want: number, ms: number): Promise<number> {
-  const link = page.getByRole('navigation', { name: 'Sections' }).locator('a[href="/approvals"]')
+  const link = chatsRailLink(page)
   let seen = -1
   for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(250)) {
     seen = Number(/(\d+) waiting$/.exec(((await link.textContent()) ?? '').trim())?.[1] ?? 0)
@@ -4116,6 +4145,7 @@ export async function approveRow(page: Page, memo: string): Promise<string> {
  * read Lens's pending count. Approving one on Approvals — opened from the badge, with no reload — takes
  * the badge down by one. Approving another in a second tab (a person on another device) takes this tab's
  * badge down again on its own. Approving moves no money: the payer's balance and pay lines are read back.
+ * B68.7 — the badge is the count on the rail's Chats entry, and what waits is listed on Chats.
  */
 export function approvalsBadge(seed: number): Scenario {
   return {
@@ -4148,15 +4178,15 @@ export function approvalsBadge(seed: number): Scenario {
       const n = await pendingNow()
       const before = await badgeReaches(page, n, ACTION_TIMEOUT_MS)
       ctx.evidence.push({ note: `held three: Lens has ${n} pending; the badge reads ${before}` })
-      if (before !== n) return fail(`Lens has ${n} approval(s) pending; the sidebar's Approvals badge says ${before}`)
+      if (before !== n) return fail(`Lens has ${n} approval(s) pending; the count on the sidebar's Chats says ${before}`)
       // A reload would drop this mark; it is read again after each decision.
       await page.evaluate(() => { (window as unknown as { b2845?: number }).b2845 = 1 })
       const reloaded = async () => !(await page.evaluate(() => (window as unknown as { b2845?: number }).b2845 === 1))
 
-      await page.getByRole('navigation', { name: 'Sections' }).locator('a[href="/approvals"]').click()
-      await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+      // B68.7 — what waits is on Chats, opened from the rail's Chats entry, which carries the count.
+      await openChatsFromRail(page)
       const said = await approveRow(page, memos[0])
-      ctx.evidence.push({ note: `Approve on Approvals: ${said}` })
+      ctx.evidence.push({ note: `Approve on Chats: ${said}` })
       if (!/^Approved/.test(said)) return fail(`approving "${memos[0]}" was not confirmed: "${said}"`)
       const one = await badgeReaches(page, n - 1, ACTION_TIMEOUT_MS)
       ctx.evidence.push({ note: `after approving one, the badge reads ${one}` })
@@ -4166,7 +4196,7 @@ export function approvalsBadge(seed: number): Scenario {
       if (first !== 'approved') return fail(`the approval for "${memos[0]}" is ${first ?? 'gone'} in Lens, not approved`)
 
       // Another device: a second tab approves the second, and this tab's badge follows with no click here.
-      const other = await ctx.app.tab('/approvals')
+      const other = await ctx.app.tab('/chats')
       try {
         const there = await approveRow(other, memos[1])
         ctx.evidence.push({ note: `Approve in a second tab: ${there}` })
@@ -4220,15 +4250,15 @@ export function approvalsInbox(seed: number): Scenario {
       const others = before.filter((x) => x.agent_id !== payer.id && x.status === 'pending').map((x) => x.id)
 
       const { page } = bank
-      await page.getByRole('navigation', { name: 'Sections' }).locator('a[href="/approvals"]').click()
-      await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+      // B68.7 — what waits is on Chats, opened from the rail's Chats entry, which carries the count.
+      await openChatsFromRail(page)
       await page.getByLabel('Show approvals for').selectOption({ label: payer.name })
       await page.getByLabel('Select all 5').check({ timeout: ACTION_TIMEOUT_MS })
       await page.getByRole('button', { name: 'Approve 5', exact: true }).click()
       const said = page.getByRole('status').filter({ hasText: /^Approved 5/ }).or(page.getByRole('alert')).first()
       await said.waitFor({ timeout: ACTION_TIMEOUT_MS })
       const text = (await said.innerText()).trim()
-      ctx.evidence.push({ note: `Approve 5 on Approvals: ${text}` })
+      ctx.evidence.push({ note: `Approve 5 on Chats: ${text}` })
       if (!/^Approved 5/.test(text)) return fail(`approving five together was not confirmed: "${text}"`)
 
       const after = await ctx.env.lens.agentApprovals(ctx.app.user)
@@ -4272,8 +4302,8 @@ export function approveAlwaysAllow(seed: number): Scenario {
       if (!/waiting in Approvals/.test(held)) return fail(`a payment above the approval amount was not held for a person: "${held}"`)
 
       const { page } = bank
-      await page.getByRole('navigation', { name: 'Sections' }).locator('a[href="/approvals"]').click()
-      await page.getByRole('heading', { level: 1, name: 'Approvals' }).waitFor({ timeout: ACTION_TIMEOUT_MS })
+      // B68.7 — what waits is on Chats, opened from the rail's Chats entry, which carries the count.
+      await openChatsFromRail(page)
       const row = page.locator('[data-approval]').filter({ hasText: `${payer.name} wants to pay ${payee.name}` }).first()
       await row.getByRole('button', { name: 'Approve and always allow this…' }).click({ timeout: ACTION_TIMEOUT_MS })
       await row.getByLabel(`Always allow ${payer.name} to pay ${payee.name} up to, in LXC`).fill('3')

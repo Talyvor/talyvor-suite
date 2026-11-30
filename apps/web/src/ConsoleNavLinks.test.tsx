@@ -75,14 +75,10 @@ import { App, CONSOLE_ROUTES, queryClient } from './App'
 
 /** Every destination the sidebar offers, pinned. A literal, so a deletion moves it too. B57.8 — Pocket's rows. */
 const SIDEBAR_DESTINATIONS = [
-  // The logo, to Home, and Home's own row: one destination, two links.
-  '/',
-  // B61.3 — the approved seven (launch-pack DESIGN.md W2), under Home.
-  '/agents',
+  // B68.7 — the rail of four (talyvor-chat CHAT-DESIGN.md 1). The logo and the Chats entry: one destination, two links.
+  '/chats',
+  '/money',
   '/cards',
-  '/money/pay',
-  '/approvals',
-  '/activity',
   '/settings',
   // At the foot.
   '/privacy',
@@ -175,10 +171,12 @@ describe('every destination in the console navigation is a link', () => {
   beforeEach(mockBff)
 
   it('the destinations pinned here are exactly the ones App.tsx puts in the sidebar', () => {
-    const app = blankComments(readFileSync(resolve(__dirname, 'App.tsx'), 'utf8'))
-    // Every `item('/x', …)` call in Sidebar(), plus every `to="/x"` Link it renders.
+    const whole = blankComments(readFileSync(resolve(__dirname, 'App.tsx'), 'utf8'))
+    // Every `item('/x', …)` call in Sidebar(), plus every `to="/x"` Link it renders. B68.7 — read from Sidebar() alone:
+    // the shell's own links (Pay's Back, an old address sent on) are not the sidebar's.
+    const app = whole.slice(whole.indexOf('function Sidebar()'), whole.indexOf('\nfunction ', whole.indexOf('function Sidebar()') + 1))
     const declared = [
-      ...Array.from(app.matchAll(/\bitem\('([^']+)'/g)).map((m) => m[1]),
+      ...Array.from(app.matchAll(/\bitem\(\s*'([^']+)'/g)).map((m) => m[1]),
       ...Array.from(app.matchAll(/\bto="([^"]+)"/g)).map((m) => m[1]),
     ]
     expect(
@@ -196,7 +194,7 @@ describe('every destination in the console navigation is a link', () => {
       await screen.findByRole('navigation', { name: /sections/i })
 
       const found = affordances(sectionsNav())
-      // One more link than destinations: the logo and Home's row both go to `/`.
+      // One more link than destinations: the logo and the Chats entry both go to `/chats`.
       expect(
         found.length,
         `the sidebar at ${address} offered ${found.length} focusable affordances, not ` +
@@ -222,9 +220,9 @@ describe('every destination in the console navigation is a link', () => {
 describe('the capability, not the tag: activation is what the reader gets', () => {
   beforeEach(mockBff)
 
-  /** Mount at `/` and hand back the sidebar's row for `to`. B57.8 — nothing folds, so it is on screen. */
+  /** Mount at `/chats` and hand back the sidebar's row for `to`. B57.8 — nothing folds, so it is on screen. */
   async function sidebarLink(to: string): Promise<HTMLAnchorElement> {
-    window.history.pushState({}, '', '/')
+    window.history.pushState({}, '', '/chats')
     render(<App />)
     await screen.findByRole('navigation', { name: /sections/i })
     const rows = Array.from(sectionsNav().querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-label])'))
@@ -233,15 +231,15 @@ describe('the capability, not the tag: activation is what the reader gets', () =
     return row
   }
 
-  it('B57.8 — the agents destination is called Agents, the title of the page it opens', async () => {
-    const link = await sidebarLink('/agents')
-    expect(link.textContent?.trim()).toBe('Agents')
+  it('B68.7 — the chats destination is called Chats, the title of the page it opens', async () => {
+    const link = await sidebarLink('/chats')
+    expect(link.textContent?.trim()).toBe('Chats')
   })
 
   it('a plain click navigates, and does it inside the app rather than reloading', async () => {
-    const link = await sidebarLink('/money/pay')
+    const link = await sidebarLink('/money')
     fireEvent.click(link, { button: 0 })
-    expect(window.location.pathname, 'a plain click did not navigate').toBe('/money/pay')
+    expect(window.location.pathname, 'a plain click did not navigate').toBe('/money')
     expect(
       document.querySelector('nav[aria-label="Sections"]'),
       'the shell was torn down by the click — this became a full page load, which is what the ' +
@@ -250,18 +248,18 @@ describe('the capability, not the tag: activation is what the reader gets', () =
   })
 
   it('a cmd/ctrl-clicked destination is left to the browser, not stolen by the app', async () => {
-    const link = await sidebarLink('/money/pay')
+    const link = await sidebarLink('/money')
     fireEvent.click(link, { button: 0, metaKey: true })
     expect(
       window.location.pathname,
       'a meta-clicked destination navigated the CURRENT tab. The reader asked for a new tab and ' +
         'lost the page they were on: this is what a <button onClick={navigate}> does with every ' +
         'modified click, and it is the capability the href exists to give back.',
-    ).toBe('/')
+    ).toBe('/chats')
 
     fireEvent.click(link, { button: 0, ctrlKey: true })
     expect(window.location.pathname, 'a ctrl-clicked destination navigated the current tab').toBe(
-      '/',
+      '/chats',
     )
   })
 

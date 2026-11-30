@@ -277,7 +277,7 @@ export class AppUser {
   static async signIn(browser: Browser, user: SyntheticUser, opts: {
     appURL: string; syntheticKey: string; cap: SpendCap; catalog: CatalogModel[]; modelName: string; book: ChargeBook
     usdPerLXC: number; recorder?: Recorder; tag?: Tag
-    /** B61.1 — a launch run's tester starts on Home: Chat is a hidden area, so its composer never shows. */
+    /** B61.1 — a launch run's tester starts on the first screen (B68.7: Chats): Chat is a hidden area, so its composer never shows. */
     home?: boolean
   }): Promise<AppUser> {
     const context = await whileUp(browser, 'opening a browser context', browser.newContext())
@@ -295,7 +295,8 @@ export class AppUser {
         await route.continue()
       })
       const page = await whileUp(browser, 'opening a page', context.newPage())
-      await page.goto(opts.appURL + '/')
+      // B68.7 — / only sends a person on to /chats now, so the first page is opened at its own address.
+      await page.goto(opts.appURL + '/chats')
       // From inside the page, so the request carries the app's own Origin and the cookie lands in
       // this context — exactly the session a person's browser holds.
       const status = await page.evaluate(async ({ u, key }) => {
@@ -335,13 +336,14 @@ export class AppUser {
     await this.context.close().catch(() => undefined)
   }
 
-  /** B61.1 — where this tester starts, and goes back to after an ERROR: Home in a launch run, else Chat. */
+  /** B61.1 — where this tester starts, and goes back to after an ERROR: the first screen (B68.7: Chats) in a launch run, else Chat. */
   home = false
 
   async openStart(): Promise<void> {
     if (!this.home) return this.openChat()
-    await this.page.goto(this.appURL + '/')
-    // B17.527 — and waits until Home has read who is signed in, which is when the app remembers the session
+    // B68.7 — the first screen after the passcode is Chats, at /chats ('/' only redirects there).
+    await this.page.goto(this.appURL + '/chats')
+    // B17.527 — and waits until Chats has read who is signed in, which is when the app remembers the session
     // (apps/web/src/components/AuthGate.tsx). A tab opened sooner is a browser that was never signed in, and it draws
     // "Checking your session…" at its load event: not the bookmark a person opens, whose browser was signed in before.
     await this.page.waitForFunction(() => localStorage.getItem('talyvor.had-session') === '1')

@@ -329,6 +329,8 @@ const preset = {
         4.5: '1.125rem', 58: '14.5rem', header: '4.5rem',
         // B57.142 — an agent's card art on its page, 312 wide (the launch pack's W4).
         78: '19.5rem',
+        // B68.7 — the rail of four, 84 wide (21), in place of the sidebar.
+        21: '5.25rem',
       },
       // B57.198 — Pocket's ticked choices (pocket.css .pickrow): two to a row where they fit, one where they do not, each
       // at least as wide as "Advertising" with its box; never more than two (half the row less half the 8px gap).

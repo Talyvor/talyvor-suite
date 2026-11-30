@@ -130,7 +130,8 @@ export function budgetsByCategory({ screen = true }: { screen?: boolean } = {}):
         if (viewport !== null) await page.setViewportSize(viewport)
 
         // 5. B55.42: Agent Wallets' Limit alerts name the category, never its id.
-        const wallets = await ctx.app.tab('/agents')
+        // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
+        const wallets = await ctx.app.tab('/chats?filter=agents')
         const alert = wallets.locator(`[data-testid="limit-alert-${eighty.id}"]`)
         const alertSaid = await alert.waitFor({ timeout: TIMEOUT_MS }).then(async () => ((await alert.textContent()) ?? '').replace(/\s+/g, ' '), () => '')
         await wallets.close()

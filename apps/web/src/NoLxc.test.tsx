@@ -115,7 +115,7 @@ describe('an amount typed in dollars', () => {
 it('Home draws no credit figures beside the total', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   populatedBff((impl) => vi.spyOn(globalThis, 'fetch').mockImplementation(impl as never))
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
   render(<App />)
   await screen.findByTestId('home-total')
   expect(screen.queryByTestId('home-agents-total')).toBeNull()

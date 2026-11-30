@@ -67,7 +67,7 @@ function signedOut() {
 afterEach(() => {
   vi.restoreAllMocks()
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 describe('every public page speaks positioning v2', () => {

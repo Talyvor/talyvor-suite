@@ -137,13 +137,13 @@ beforeEach(() => {
   refuseWrites = null
   stored = { ...ISSUE }
   queryClient.clear()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
   mockBff()
 })
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/money')
 })
 
 // B18.23 — every test renders the whole App and waits for Track's reads to arrive. Under a full

@@ -38,7 +38,8 @@ export function workspaceNamed(): Bare {
         if (!reset.ok) throw new CannotTest(`the workspace is already named, and Lens will not name it by its id again: ${said(reset)}`)
       }
       await lens.createAgent(ctx.app.user, 'My first agent')
-      const page = await ctx.app.tab('/')
+      // B68.7 — Home, and its question of the workspace's name, is Money now, at /money.
+      const page = await ctx.app.tab('/money')
       try {
         const wrong: string[] = []
         const label = page.getByTestId('sidebar-workspace-name')
@@ -65,8 +66,11 @@ export function workspaceNamed(): Bare {
   }
 }
 
-/** The screens a person with an agent, an approval and a prepared payment reads. */
-const READ = ['/', '/approvals', '/agents', '/keys', '/rooms', '/statements', '/ledger', '/money/pay', '/money/invoices', '/money/spending',
+/**
+ * The screens a person with an agent, an approval and a prepared payment reads. B68.7 — Home is Money (/money), Approvals
+ * is Chats (/chats) and Agents is Chats with its Agents filter; /, /approvals and /agents only redirect there.
+ */
+const READ = ['/money', '/chats', '/chats?filter=agents', '/keys', '/rooms', '/statements', '/ledger', '/money/pay', '/money/invoices', '/money/spending',
   '/money/budgets', '/money/subscriptions', '/marketplace'] as const
 
 /** 8 — no raw id, prefix, code, µLXC or status on any screen the run visits (B55.29 to B55.33, B55.11, B55.42). */
@@ -130,7 +134,8 @@ export function usdcPayment(): Bare {
     title: "with an agent's USDC wallet, Spending, Budgets, Subscriptions and Agent Wallets' Limit alerts all draw",
     run: async (ctx) => {
       await usdcWallet(ctx)
-      const wrong = await everyScreen(ctx, 'pocket-23', ['/money/spending', '/money/budgets', '/money/subscriptions', '/agents'], () => [])
+      // B68.7 — Agent Wallets' list is Chats with its Agents filter (/agents only redirects there).
+      const wrong = await everyScreen(ctx, 'pocket-23', ['/money/spending', '/money/budgets', '/money/subscriptions', '/chats?filter=agents'], () => [])
       if (wrong.length > 0) return fail(wrong.join('; '))
       // shortcut: a USDC payment needs test USDC in the wallet, which only a card top-up of an invoice gives; press it then.
       throw new CannotTest('all four draw with a USDC wallet; the USDC payment itself is not pressed: test USDC reaches a wallet only by a card top-up')
@@ -194,7 +199,9 @@ export function dollarsFirst(): Bare {
       await acceptMoneyTerms(ctx)
       await account(ctx, 'USD', 45_000)
       await fileApproval(ctx, 'Dollars check')
-      const wrong = await everyScreen(ctx, 'pocket-20', ['/', '/agents', '/approvals', '/money/pay', '/money/invoices', '/statements'], moneyWords)
+      // B68.7 — Home is Money, Agents is Chats with its Agents filter and Approvals is Chats; /, /agents and /approvals only
+      // redirect there.
+      const wrong = await everyScreen(ctx, 'pocket-20', ['/money', '/chats?filter=agents', '/chats', '/money/pay', '/money/invoices', '/statements'], moneyWords)
       if (wrong.length > 0) return fail(wrong.join('; '))
       return { pass: true, detail: 'every screen writes dollars as $450.00, dollars first beside LXC' }
     },
@@ -253,7 +260,8 @@ export function noRawRefusals(): Bare {
       } finally {
         await page.close()
       }
-      wrong.push(...await everyScreen(ctx, 'pocket-24', ['/agents', '/keys'], (t) => [/Spending:/, /Ai software/, /\bmcp:\S*/].flatMap((re) => re.exec(t)?.[0] ?? []).map((m) => `"${m}"`)))
+      // B68.7 — Agent Wallets' list is Chats with its Agents filter (/agents only redirects there).
+      wrong.push(...await everyScreen(ctx, 'pocket-24', ['/chats?filter=agents', '/keys'], (t) => [/Spending:/, /Ai software/, /\bmcp:\S*/].flatMap((re) => re.exec(t)?.[0] ?? []).map((m) => `"${m}"`)))
       if (wrong.length > 0) return fail(wrong.join('; '))
       return { pass: true, detail: 'Lens\'s budget refusal read in words; Budgets, Agent Wallets and Keys show no "Spending:", underscore, "Ai software" or "mcp:"' }
     },

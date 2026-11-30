@@ -254,8 +254,16 @@ function publicFiles(): Set<string> {
   return publicCache
 }
 
+/**
+ * B68.7 — a component App.tsx declares itself rather than imports: `Moved`, the redirect each address the rail of four
+ * replaced is routed to. It is no file to close over — its body is App.tsx's own, and App.tsx imports both sides of the
+ * gate, so closing over it would merge the two sets. Only a name App.tsx DECLARES is passed over; any other unimported
+ * name still throws below.
+ */
+const declaredInApp = new Set([...appSource.matchAll(/^function\s+([A-Z][A-Za-z0-9_]*)\s*\(/gm)].map((m) => m[1]))
+
 function entryFiles(names: string[]): string[] {
-  return names.map((n) => {
+  return names.filter((n) => importedFrom.has(n) || !declaredInApp.has(n)).map((n) => {
     const spec = importedFrom.get(n)
     if (spec === undefined) throw new Error(`App.tsx routes <${n}> but imports no such name — the router and the import list have drifted.`)
     const f = resolveModule(spec, APP)

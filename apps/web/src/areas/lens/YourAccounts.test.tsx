@@ -80,9 +80,9 @@ afterEach(() => {
 })
 
 describe('Your accounts', () => {
-  it('lists both accounts with the current one marked, and a pick reloads Home with the other account’s words', async () => {
+  it('lists both accounts with the current one marked, and a pick opens the first screen, Money then in the other account’s words', async () => {
     const server = bff([NORTHWIND, MAYA])
-    await at('/')
+    await at('/money')
     expect(within(document.querySelector('main')!).getByText('Your company’s total')).toBeTruthy()
     const sheet = await openSheet()
     expect(await rows(sheet)).toEqual([
@@ -95,10 +95,14 @@ describe('Your accounts', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /Maya Lind/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your accounts' })).toBeNull())
     expect(server.posted).toEqual([{ path: '/api/accounts/switch', body: { account_id: 'ws_m' } }])
-    expect(window.location.pathname).toBe('/')
+    // B68.7 — the pick opens `/`, which is Chats, the first screen; Money is the rail's next entry.
+    await waitFor(() => expect(window.location.pathname).toBe('/chats'))
     await waitFor(() => expect(screen.getByTestId('sidebar-workspace-name').textContent).toBe('Maya Lind'))
     await settleQueries(queryClient, waitFor)
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Money' }))
+    await settleQueries(queryClient, waitFor)
     const main = document.querySelector('main')!
+    expect(await within(main).findByText('Your total')).toBeTruthy()
     expect(within(main).getByText('Your total')).toBeTruthy()
     expect(within(main).queryByText('Your company’s total')).toBeNull()
     expect(screen.getByTestId('sidebar-account-chip').textContent).toBe('Personal · Fiat')
@@ -117,8 +121,12 @@ describe('Your accounts', () => {
     fireEvent.click(within(await openSheet()).getByRole('button', { name: /Maya Lind/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your accounts' })).toBeNull())
     await settleQueries(queryClient, waitFor)
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Pay' }))
+    // B68.7 — Pay left the rail: it opens from Money.
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Money' }))
     await settleQueries(queryClient, waitFor)
+    fireEvent.click(await within(document.querySelector('main')!).findByRole('link', { name: 'Pay' }))
+    await settleQueries(queryClient, waitFor)
+    expect(window.location.pathname).toBe('/money/pay')
     expect(tile()).toBe('Maya Lind')
     expect(await holds()).toBe('holds £12.34')
     expect(await currentRow()).toMatch(/^MMaya Lind/)
@@ -138,7 +146,7 @@ describe('Your accounts', () => {
 
   it('with one account, shows its row and then the button', async () => {
     bff([NORTHWIND])
-    await at('/')
+    await at('/money')
     const sheet = await openSheet()
     expect((await rows(sheet)).map((r) => r.current)).toEqual([true])
     expect(within(sheet).getByRole('link', { name: 'Open another account' })).toBeTruthy()

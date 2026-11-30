@@ -4,12 +4,14 @@ import { HOME_CARDS, homeCards } from '../src/tour.ts'
 
 // B17.476 — Home draws its greeting at once and its total, agents and cards (with every link the scenario clicks) only
 // once Lens's reads come back, as the console does. A page whose links arrive a moment after the greeting.
-function home(delayMs: number) {
+// B68.7 — Home is Money, at /money; its agents' See all still links /agents, which lands on Chats with its Agents filter.
+const LANDS: Record<string, string> = { '/agents': '/chats?filter=agents' }
+function home(delayMs: number, lands: Record<string, string> = LANDS) {
   const opened = Date.now()
   const links = (): { href: string; text: string }[] =>
     Date.now() - opened < delayMs ? [] : HOME_CARDS.map((c) => ({ href: c.href ?? c.path, text: c.title }))
-  let path = '/'
-  const heading = () => HOME_CARDS.find((c) => c.path === path)?.heading ?? 'Not found'
+  let path = '/money'
+  const heading = () => HOME_CARDS.find((c) => c.path === new URL(path, 'http://app').pathname)?.heading ?? 'Not found'
   const wait = async (ready: () => boolean, timeout: number) => {
     const until = Date.now() + timeout
     while (!ready()) {
@@ -30,7 +32,8 @@ function home(delayMs: number) {
             first: () => ({
               waitFor: ({ timeout }: { timeout: number }) => wait(() => found().length > 0, timeout),
               click: async () => {
-                path = new URL(href ?? '/', 'http://app').pathname
+                const to = new URL(href ?? '/', 'http://app')
+                path = lands[to.pathname] ?? to.pathname + to.search
               },
             }),
           }
@@ -48,5 +51,11 @@ describe('home-cards (B17.476)', () => {
     const ctx = { app: { tab: async () => home(50) }, evidence: [] } as unknown as ScenarioCtx
     const result = await homeCards().run(ctx)
     expect(result).toMatchObject({ pass: true })
+  })
+
+  it('fails an agents See all that lands on Chats without its Agents filter (B68.7)', async () => {
+    const ctx = { app: { tab: async () => home(0, { '/agents': '/chats' }) }, evidence: [] } as unknown as ScenarioCtx
+    const result = await homeCards().run(ctx)
+    expect(result).toMatchObject({ pass: false, detail: expect.stringContaining('opened /chats, not /chats?filter=agents') })
   })
 })

@@ -35,12 +35,13 @@ afterEach(() => {
 describe('the wallet screens in the brand', () => {
   const SCREENS: Array<[string, string[]]> = [
     // B17.477 — the agents' list: New agent is its one primary action, as the design's w-agents draws it; the alert
-    // channels' Add channel under the list is secondary.
-    ['/agents', ['New agent']],
+    // channels' Add channel under the list is secondary. B68.7 — it is Chats with the Agents filter, which /agents opens.
+    ['/chats?filter=agents', ['New agent']],
     // B57.20 — the agent's page: Edit rules is its one primary action; Move LXC and Review are secondary, as w-agent-research draws them.
     ['/agents/agt_research', ['Edit rules']],
-    // B57.17 — Review is Pocket's secondary button, as w-approvals draws it; Approve is the sheet's.
-    ['/approvals', []],
+    // B57.17 — Review is Pocket's secondary button, as w-approvals draws it; Approve is the sheet's. B68.7 — Chats is what
+    // waits for your yes over the agents' list, so the list's New agent is the screen's one primary action.
+    ['/chats', ['New agent']],
     // B61.134 — Statements' Download card: the PDF is the main button (Pocket Live DESIGN.md 16.2), Excel and CSV secondary.
     ['/statements', ['PDFBranded, ready to print or send']],
     ['/statements/royalties', []],
@@ -76,7 +77,7 @@ describe('the wallet screens in the brand', () => {
       amounts++
       expect(m.closest('.font-figure'), `"${m.textContent}" is not on the figure face`).not.toBeNull()
     }
-    if (['/agents/agt_research', '/approvals', '/statements'].includes(address)) expect(amounts, 'no LXC amount was read').toBeGreaterThan(0)
+    if (['/agents/agt_research', '/chats', '/statements'].includes(address)) expect(amounts, 'no LXC amount was read').toBeGreaterThan(0)
   })
 
   // B17.477 — a workspace with no currency account yet sees Statements say so on Pocket's empty card, not a bare line.
