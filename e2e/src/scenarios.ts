@@ -1670,7 +1670,9 @@ export function marketingBoard(): Scenario {
  *  B17.519 — flowing in is B64.12's geometry: the streams hang off the card, not the window.
  *  B64.13 — they join the card at its vertical middle: the point where the three streams meet (47.46% down the drawing)
  *  is within 1 px of the card's middle, and the lines' ends (x 1204 of the drawing's 56–1220) run 2 to 4 px under the
- *  card's left edge, so no background shows between them. */
+ *  card's left edge, so no background shows between them.
+ *  B17.609 — /signup opens on the door's two choices (B61.160, Nick, 29 Nov): its one ink action is "Sign up", with "Log in"
+ *  beside it; /signin opens on Log in's phone number, whose one ink action is Continue under the number's field. */
 export function signinBoard(): Scenario {
   return {
     id: 'signin-board',
@@ -1683,7 +1685,7 @@ export function signinBoard(): Scenario {
       const context = await browser.newContext({ colorScheme: 'light' })
       const wrong: string[] = []
       try {
-        for (const [path, action] of [['/signin', 'Continue'], ['/signup', 'Continue']] as const) {
+        for (const [path, action, where] of [['/signin', 'Continue', 'the phone number'], ['/signup', 'Sign up', 'beside Log in']] as const) {
           const page = await context.newPage()
           await page.goto(origin + path)
           await page.locator('h1').waitFor({ state: 'visible' })
@@ -1712,7 +1714,14 @@ export function signinBoard(): Scenario {
                 card: { bg: getComputedStyle(card).backgroundColor, page: getComputedStyle(document.querySelector('main')!.parentElement!).backgroundColor, left: c.left, middle: c.top + c.height / 2 },
                 logo: logo === undefined ? '' : `${new URL(logo.src).pathname}${logo.naturalWidth > 0 ? '' : ' (not loaded)'}`,
                 logoInCardAboveH1: logo !== undefined && card.contains(logo) && logo.getBoundingClientRect().bottom <= h1.getBoundingClientRect().top,
-                primary: primary.length === 1 ? (primary[0].closest('form')?.querySelector('input[type="tel"]') ? 'the phone number' : primary[0].getAttribute('href') ?? primary[0].tagName.toLowerCase()) : null,
+                primary: primary.length === 1
+                  ? primary[0].closest('form')?.querySelector('input[type="tel"]')
+                    ? 'the phone number'
+                    : Array.from(primary[0].parentElement!.children).some((b) => b !== primary[0] && b.tagName === 'BUTTON' && b.textContent?.trim() === 'Log in')
+                      ? 'beside Log in'
+                      : primary[0].getAttribute('href') ?? primary[0].tagName.toLowerCase()
+                  : null,
+                google: Array.from(document.querySelectorAll('a, button')).some((el) => /google/i.test(el.textContent ?? '')),
                 inkCount: ink.length,
                 primaryIsInk: primary.length === 1 && ink.includes(primary[0]),
                 scroll: document.documentElement.scrollWidth,
@@ -1725,7 +1734,8 @@ export function signinBoard(): Scenario {
             if (got.card.page !== 'rgb(243, 244, 246)') wrong.push(`${at}: the page is not Pocket's cloud (${got.card.page})`)
             if (!/^\/brand\/logo\/talyvor-logo-small-on-light-240\.png$/.test(got.logo)) wrong.push(`${at}: logo "${got.logo}"`)
             else if (!got.logoInCardAboveH1) wrong.push(`${at}: the logo is not in the card above the heading`)
-            if (got.primary !== 'the phone number') wrong.push(`${at}: "${action}" is not the one button under the phone number's field (${got.primary})`)
+            if (got.primary !== where) wrong.push(`${at}: "${action}" is not the one button ${where === 'the phone number' ? "under the phone number's field" : 'beside "Log in"'} (${got.primary})`)
+            if (got.google) wrong.push(`${at}: offers Google`)
             if (!got.primaryIsInk || got.inkCount !== 1) wrong.push(`${at}: "${action}" is not the one ink action (${got.inkCount} ink)`)
             if (got.scroll > got.client) wrong.push(`${at}: scrolls sideways (${got.scroll} > ${got.client})`)
             if (width === 1440) {
@@ -1741,7 +1751,7 @@ export function signinBoard(): Scenario {
         await context.close()
       }
       return wrong.length === 0
-        ? { pass: true, detail: 'signed out: Pocket’s white auth card on the cloud page with the logo above the heading, the streams flowing into it at 1440 and hidden at 390, one ink action, Continue under the phone number, no sideways scroll, on /signin and /signup' }
+        ? { pass: true, detail: 'signed out: Pocket’s white auth card on the cloud page with the logo above the heading, the streams flowing into it at 1440 and hidden at 390, one ink action — Continue under the phone number on /signin, Sign up beside Log in on /signup — no Google, no sideways scroll' }
         : { pass: false, detail: wrong.join('; ') }
     },
   }
