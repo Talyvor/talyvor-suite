@@ -462,15 +462,20 @@ export function homeCards(): Scenario {
  * - Approvals' Review is secondary (w-approvals) and a waiting request has no Waiting pill: it carries its Review.
  * - Royalties, the Ledger and Spend and routing are LXC's and the old gateway's (B61.17, B61.3): a workspace without
  *   the gateway area is sent Home from them, so they are not wallet screens at launch.
+ *
+ * B17.610 — Chats is drawn by the approved chat design (design/talyvor-chat CHAT-DESIGN.md section 2, Nick, 30 Nov):
+ * its list carries New (an ink button) and Pay (44 round, ink) in the money strip, so a screen's filled actions are a
+ * list, in the page's order. An action with no words, such as Pay's round button, is named by its aria-label.
  */
-export const WALLET_SCREENS: readonly { path: string; title: string; filled: string | null; approvals: boolean }[] = [
-  // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there).
-  { path: '/chats?filter=agents', title: 'Chats', filled: 'New agent', approvals: false },
-  // B68.7 — Approvals is Chats: what waits (Approvals filled nothing), then the agents list, whose New agent is the one
-  // filled action on the page; every waiting request still carries its Review.
-  { path: '/chats', title: 'Chats', filled: 'New agent', approvals: true },
+export const WALLET_SCREENS: readonly { path: string; title: string; filled: readonly string[]; approvals: boolean }[] = [
+  // B68.7 — the agents list is Chats with its Agents filter (/agents only redirects there). B68.8 — on the left the
+  // chat list's New and Pay; on the right, until a chat is pressed, the agents list with its New agent.
+  { path: '/chats?filter=agents', title: 'Chats', filled: ['New', 'Pay', 'New agent'], approvals: false },
+  // B68.7 — Approvals is Chats: what waits (Approvals filled nothing), then the agents list, whose New agent is filled;
+  // every waiting request still carries its Review.
+  { path: '/chats', title: 'Chats', filled: ['New', 'Pay', 'New agent'], approvals: true },
   // B57.24 — Statements' two downloads are Pocket's secondary buttons, as w-stmt-research draws them: nothing is filled.
-  { path: '/statements', title: 'Statements', filled: null, approvals: false },
+  { path: '/statements', title: 'Statements', filled: [], approvals: false },
 ]
 
 export function walletBrand(): Scenario {
@@ -520,7 +525,7 @@ export function walletBrand(): Scenario {
             const actions = Array.from(main.querySelectorAll('button, a'))
               .filter((b) => b.getAttribute('role') !== 'tab')
               .filter((b) => getComputedStyle(b).backgroundColor === filled)
-              .map((b) => (b.textContent ?? '').trim())
+              .map((b) => (b.textContent ?? '').trim() || (b.getAttribute('aria-label') ?? ''))
             const offPlane = Array.from(main.querySelectorAll('.rounded-card, .rounded-card-tight'))
               .map((c) => getComputedStyle(c))
               .filter((st) => !(st.backgroundColor === cloud || (st.backgroundColor === plane && st.boxShadow !== 'none')))
@@ -549,8 +554,8 @@ export function walletBrand(): Scenario {
             continue
           }
           seenAll.push(`${screen.path}: filled [${seen.actions.join(', ')}], ${seen.cards} cards, ${seen.amounts} amounts, ${seen.reviewed}/${seen.waiting} waiting with Review`)
-          const one = screen.filled === null ? seen.actions.length === 0 : seen.actions.length === 1 && seen.actions[0] === screen.filled
-          if (!one) wrong.push(`${screen.path} fills [${seen.actions.join(', ')}] in the accent; want ${screen.filled ?? 'nothing'}`)
+          if (seen.actions.join('\n') !== screen.filled.join('\n'))
+            wrong.push(`${screen.path} fills [${seen.actions.join(', ')}] in the accent; want ${screen.filled.length ? `[${screen.filled.join(', ')}]` : 'nothing'}`)
           if (seen.cards === 0) wrong.push(`${screen.path} shows no card${seen.unread ? ` ("${seen.unread}")` : ''}`)
           else if (seen.unread === 'Reading…') wrong.push(`${screen.path} still says "Reading…" after ${HEADING_TIMEOUT_MS / 1000}s`)
           if (seen.offPlane.length > 0) wrong.push(`${screen.path}: ${seen.offPlane.length} card(s) neither cloud nor the page with its shadow: ${seen.offPlane.join(', ')}`)
