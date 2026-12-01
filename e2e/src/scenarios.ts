@@ -37,6 +37,7 @@ import { payeeByName } from './payeeByName.ts'
 import { savedPayeeByName } from './savedPayeeByName.ts'
 import { scheduleListingEdit } from './scheduleListingEdit.ts'
 import { scheduleSigned } from './scheduleSigned.ts'
+import { scheduleSignedWeb } from './scheduleSignedWeb.ts'
 import { secondApprover } from './secondApprover.ts'
 import { secondApproverPicker } from './secondApproverPicker.ts'
 import { agentCardReplace } from './agentCardReplace.ts'
@@ -5761,6 +5762,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B17.612 — editing a schedule that pays a listing (B28.479), once a run, on a workspace of its own: with the amount cleared Save
   // stays disabled saying "Type the most a use may cost" and Lens keeps it; an edit of only the memo keeps the amount it had.
   if (i === 6) list.push(scheduleListingEdit())
+  // B17.613 — the web signs a schedule's create, raise and resume (B28.480), once a run, on a workspace of its own: with the owner's
+  // passkey in the browser each is sent signed and applies, the pause unsigned; its first tick pays the payee 0.1 LXC once.
+  if (i === 6) list.push(scheduleSignedWeb())
   // B52.34 — an assistant's Connect token, once a run, on a workspace of its own: a payment inside its agent's rules lands once on
   // both statements; one above the approval amount answers 202 pending with nothing moved; approve, rules, keys and card refuse it.
   if (i === 6) list.push(connectPay())
