@@ -120,26 +120,23 @@ describe('untrusted text is only ever text', () => {
     assertInert(screen.getByRole('dialog', { name: 'Its card' })) // B57.167: it opens over the page
   })
 
-  it('in a Room message', async () => {
+  // B68.13 — a Room draws no messages now, so the payload rides in its description.
+  it('in a Room', async () => {
     const me = { workspace_id: 'ws_me', role: 'owner', may_spend: true, terms_version: 1, terms_current: true, joined_at: '' }
     mockBff({
       '/api/rooms': { rooms: [], joined: [], invited: null },
       '/api/rooms/room_1': {
-        id: 'room_1', owner_workspace_id: 'ws_me', title: 'Agent pricing', topic: 'research', description: '', visibility: 'public',
+        id: 'room_1', owner_workspace_id: 'ws_me', title: 'Agent pricing', topic: 'research', description: PAYLOAD, visibility: 'public',
         status: 'open', terms_version: 1, member_count: 2, created_at: '', last_activity_at: '2026-10-07T10:00:00Z',
         terms: { version: 1, split_rule: 'equal', remix_share_bps: 1000, default_price_usd_micros: 100_000, spend_policy: 'owner_only', created_at: '' },
         members: [me], agents: null, me,
       },
-      '/api/rooms/room_1/messages': {
-        messages: [{ id: 'm_1', cursor: 1, room_id: 'room_1', author_workspace_id: 'ws_other', kind: 'text', body: PAYLOAD, refs: {}, created_at: '2026-10-07T10:00:00Z' }],
-        more: false,
-        events_cursor: 1,
-      },
+      '/api/rooms/room_1/messages': { messages: [], more: false, events_cursor: 1 },
       '/api/rooms/room_1/contributions': { contributions: [] },
     })
     window.history.pushState({}, '', '/rooms/room_1')
     const { container } = render(<App />)
-    await within(await screen.findByRole('list', { name: 'Messages' })).findByText(/onerror=/)
+    await screen.findByText(/onerror=/)
     assertInert(container)
   })
 })

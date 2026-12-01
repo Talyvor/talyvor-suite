@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Button, cn, focusRing, inlineLink } from '@talyvor/ui'
+import { Button, focusRing, inlineLink } from '@talyvor/ui'
 import { Region } from '../../components/Region'
 import { DocsPagePicker } from '../chat/DocsPagePicker'
 import { docsApi } from '../docs/api'
@@ -71,21 +71,6 @@ export function currentSpec(messages: RoomMessage[], room: RoomDetail): Spec | n
     if (s) return s
   }
   return null
-}
-
-/** A spec message in the conversation: what it is, and its text one click away. */
-export function SpecMessage({ spec }: { spec: Spec }) {
-  return (
-    <span className="flex flex-col gap-1" data-testid="spec-message">
-      <span className="text-body text-ink">
-        {spec.updated ? 'Updated the room’s spec' : 'Attached the room’s spec'}: <span className="text-head">{spec.title}</span>
-      </span>
-      <details>
-        <summary className={cn('cursor-pointer text-caption text-muted', focusRing)}>The page’s text</summary>
-        <span className="mt-1 block whitespace-pre-wrap break-words text-body text-ink">{spec.text}</span>
-      </details>
-    </span>
-  )
 }
 
 /** The room's spec and asking the room's AI, which reads it. */
