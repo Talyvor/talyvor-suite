@@ -239,6 +239,8 @@
 //
 // B17.612 adds a schedule to a listing (Lens B19.17): another workspace's public listing sold per use, amount 0 stored as its
 // price now, and an edit refused below that price or at 0, as Lens's EditAgentSchedule refuses it. Its ticks are not run here.
+//
+// B17.613: a passkey's assertion over a schedule's challenge is read from its client data, as a browser's is sent.
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -2054,14 +2056,21 @@ export class Bank {
 
   /** B17.611 — why `act` on workspace `ws`'s schedule is refused, or undefined: at once with no key, else only with an assertion by
    *  one of its keys over a challenge issued for exactly `act`, which it spends. */
-  private scheduleUnsigned(ws: string, act: string, a: { credential_id?: string; device_id?: string; challenge?: string; signature?: string } | undefined): string | undefined {
+  private scheduleUnsigned(ws: string, act: string, a: { credential_id?: string; client_data_json?: string; device_id?: string; challenge?: string; signature?: string } | undefined): string | undefined {
     const keys = this.passkeys.get(ws) ?? []
     if ((keys.length === 0 && !this.devices.any(ws)) || this.broken('schedule-unsigned')) return undefined
     const by = a?.device_id !== undefined ? this.devices.refused(ws, a) === undefined : keys.some((k) => k.credential_id === a?.credential_id)
-    if (!by || a?.challenge === undefined || this.scheduleChallenges.get(a.challenge) !== act) {
+    // B17.613 — a passkey's assertion names its challenge inside its client data, as a browser signs it; a phone key's beside it.
+    let over = a?.challenge
+    if (a?.device_id === undefined && a?.client_data_json !== undefined) {
+      try {
+        over = String((JSON.parse(Buffer.from(a.client_data_json, 'base64url').toString()) as { challenge?: unknown }).challenge ?? '')
+      } catch { /* not signed over anything */ }
+    }
+    if (!by || over === undefined || this.scheduleChallenges.get(over) !== act) {
       return "economy: creating a scheduled payment, letting one pay more or resuming one is signed with your passkey or your phone: sign this change's challenge"
     }
-    this.scheduleChallenges.delete(a.challenge)
+    this.scheduleChallenges.delete(over)
     return undefined
   }
 
