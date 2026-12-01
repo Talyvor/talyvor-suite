@@ -236,6 +236,9 @@
 // create's body, …/schedules/{sid}/challenge with the edit's, …/schedules/{sid}/resume/challenge). Pausing and tightening stay
 // at once. Its defect:
 //   schedule-unsigned — every one of them applies unsigned, as before B28.477
+//
+// B17.612 adds a schedule to a listing (Lens B19.17): another workspace's public listing sold per use, amount 0 stored as its
+// price now, and an edit refused below that price or at 0, as Lens's EditAgentSchedule refuses it. Its ticks are not run here.
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -547,6 +550,8 @@ interface Schedule {
   to_payee_id?: string; amount_minor?: number; currency?: string; end_at?: string
   /** B28.77 — paused by the owner (Lens B28.347): tick() runs none of its ticks until it is resumed. */
   paused?: boolean
+  /** B17.612 — a schedule to another workspace's per-use listing (Lens B19.17): amount_ulxc is the most a use may cost. */
+  to_listing_id?: string
 }
 interface CashOut {
   id: string; workspace_id: string; agent_id: string; amount_ulxc: number; amount_uusd: number; test_funded_ulxc: number; destination: string
@@ -2179,6 +2184,7 @@ export class Bank {
       }
     }
     for (const sc of this.schedules) {
+      if (sc.to_listing_id !== undefined) continue
       if (sc.to_payee_id !== undefined) {
         if (sc.paused && !this.broken('standing-order-paused-pays')) continue
         while (sc.active && Date.parse(sc.next_run_at) <= now) this.standingOrderTick(sc, now)
@@ -2895,6 +2901,11 @@ export class Bank {
         if (sc.to_payee_id !== undefined ? b.amount_ulxc !== undefined || (b.amount_minor ?? 1) <= 0 : b.amount_minor !== undefined || (b.amount_ulxc ?? 1) <= 0) {
           return json(res, 400, { error: "economy: agent rule: a standing order's amount is a positive amount_minor, any other schedule's amount_ulxc" }), true
         }
+        // B17.612 — a listing's schedule never pays less than a use costs (Lens EditAgentSchedule).
+        const listing = sc.to_listing_id === undefined ? undefined : this.listings.get(sc.to_listing_id)
+        if (listing !== undefined && b.amount_ulxc !== undefined && b.amount_ulxc < listing.price_per_use_ulxc) {
+          return json(res, 400, { error: `economy: this schedule cannot pay that listing: the listing costs more than ${b.amount_ulxc} µLXC a use` }), true
+        }
         // B17.611 — an edit that lets it pay more or sooner is signed over exactly this edit once the workspace has a key.
         const rank = (every: string) => ['hour', 'day', 'week', 'month'].indexOf(every)
         const later = (x: string | undefined, y: string | undefined) => x !== undefined && y !== undefined && Date.parse(x) > Date.parse(y)
@@ -3025,10 +3036,25 @@ export class Bank {
     // B17.611 — Lens B28.477: creating a schedule is signed over its payer and its whole body once the workspace has a key.
     if (action === '/schedules/challenge' && method === 'POST') return json(res, 200, this.scheduleChallenge(ws.id, `create:${a.id}:${JSON.stringify(await this.body(req))}`)), true
     if (action === '/schedules' && method === 'POST') {
-      const { assertion, ...b } = await this.body<{ to_agent_id?: string; to_payee_id?: string; amount_ulxc?: number; amount_minor?: number; currency?: string; memo?: string; every?: string
+      const { assertion, ...b } = await this.body<{ to_agent_id?: string; to_payee_id?: string; to_listing_id?: string; amount_ulxc?: number; amount_minor?: number; currency?: string; memo?: string; every?: string
         first_run_at?: string; end_at?: string; assertion?: { device_id?: string; challenge?: string; signature?: string } }>(req)
       const refused = this.scheduleUnsigned(ws.id, `create:${a.id}:${JSON.stringify(b)}`, assertion)
       if (refused !== undefined) return json(res, 403, { error: refused }), true
+      // B17.612 — to a listing (Lens CreateAgentListingSchedule): another workspace's, sold per use; amount 0 is its price now.
+      if (b.to_listing_id) {
+        const l = this.listings.get(b.to_listing_id)
+        const why = l === undefined || (l.visibility !== 'public' && l.workspace_id !== ws.id) ? 'there is no such listing'
+          : l.workspace_id === ws.id ? "a schedule cannot pay the workspace's own listing" : l.price_per_use_ulxc === 0 ? 'the listing is free, so there is nothing to pay' : undefined
+        if (l === undefined || why !== undefined) return json(res, 400, { error: `economy: this schedule cannot pay that listing: ${why}` }), true
+        if (PERIOD_MS[b.every ?? ''] === undefined) return json(res, 400, { error: 'economy: agent rule: every must be hour, day, week or month' }), true
+        const amount = b.amount_ulxc || l.price_per_use_ulxc
+        if (amount < l.price_per_use_ulxc) return json(res, 400, { error: `economy: this schedule cannot pay that listing: the listing costs more than ${amount} µLXC a use` }), true
+        const sc: Schedule = { id: id('sch_'), ws: ws.id, from_agent_id: a.id, to_agent_id: '', to_listing_id: l.id, amount_ulxc: amount, memo: b.memo ?? '', every: b.every ?? 'month',
+          next_run_at: b.first_run_at ?? now, active: true, created_at: now, runs: [] }
+        this.schedules.push(sc)
+        const { ws: _w, runs: _r, ...out } = sc
+        return json(res, 201, out), true
+      }
       if (b.to_payee_id) {
         if (!((b.amount_minor ?? 0) > 0) || !b.currency || PERIOD_MS[b.every ?? ''] === undefined) {
           return json(res, 400, { error: 'economy: a standing order needs a positive amount_minor in a currency and every hour, day, week or month' }), true
