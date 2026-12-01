@@ -133,6 +133,7 @@ const PINNED_CONSOLE: Readonly<Record<string, string>> = {
   // B68.7 — the first screen is Chats, and `/` only sends a person on to it; the wallet home is Money, one address over.
   '/': 'Chats',
   '/chats': 'Chats',
+  '/chats/agent/:id': 'Chats', // B68.11: the agent card, in the right panel over Chats
   '/money': 'Money',
   '/overview': 'Overview',
   '/ledger': 'Ledger',

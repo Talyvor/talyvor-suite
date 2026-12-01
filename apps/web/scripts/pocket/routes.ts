@@ -23,6 +23,7 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/docs/s/:token': '/docs/s/doc_sample',
   '/': '/',
   '/chats': '/chats',
+  '/chats/agent/:id': '/chats/agent/agt_research',
   '/money': '/money',
   '/pay': '/pay',
   '/approvals': '/approvals',

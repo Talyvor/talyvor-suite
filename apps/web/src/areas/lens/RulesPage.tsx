@@ -77,7 +77,7 @@ const ULXC_OF: Record<LimitField, keyof AgentRules> = {
 }
 
 /** A limit as the rules hold it, in their own currency's minor units: from the µLXC form, cents at the peg, when Lens names no currency. */
-function heldMinor(r: AgentRules, f: LimitField, peg: number): number {
+export function heldMinor(r: AgentRules, f: LimitField, peg: number): number {
   if (r.currency) return r[f] ?? 0
   const ulxc = (r[ULXC_OF[f]] as number | undefined) ?? 0
   return ulxc > 0 ? Math.max(Math.floor((ulxc * peg) / 10_000), 1) : 0
