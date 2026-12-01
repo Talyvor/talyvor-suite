@@ -57,6 +57,7 @@ import { approvalStoppedPayee } from './approvalStopped.ts'
 import { phoneTeamRoles } from './phoneTeamRoles.ts'
 import { phoneCardReplace } from './phoneCardReplace.ts'
 import { phoneFundRequestLink } from './phoneFundRequestLink.ts'
+import { phoneScheduleSigned } from './phoneScheduleSigned.ts'
 import { bulkPayouts } from './bulkPayouts.ts'
 import { mandateAsked } from './mandateAsked.ts'
 import { limitRequest } from './limitRequest.ts'
@@ -5833,6 +5834,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // web export: the link opens the phone's sheet, Approve with Face ID signed by the phone's key funds the agent once, one fund line
   // under the request's key, and a second request declined from its link on the phone moves nothing.
   if (i === 7) list.push(phoneFundRequestLink())
+  // B17.614 — the phone signs a schedule's create, raise and resume (B28.481), once a run, on a workspace of its own, in the phone
+  // app's web export: with the phone's key turned on each is sent signed and applies, the pause unsigned; its first tick pays 0.1 LXC once.
+  if (i === 7) list.push(phoneScheduleSigned())
   // B52.28 — Scan in the app, once a run, on a workspace of its own: a watch keeps the owner's measure of unusual and stops when
   // told, the public track record scores a hit only inside its range, and Scan agents and Track record show both.
   if (i === 7) list.push(scanAgents())
