@@ -47,3 +47,7 @@ auditConfig:
     # build and test time only, on the repo's own globs): no patched picomatch release exists (4.0.7 is the latest, 17 Nov
     # 2026). Drop this line and refresh the lockfile once a release >=4.0.8 is past minimumReleaseAge.
     - GHSA-fc5q-39xc-vjpf
+    # B17.611 — cross-spawn <7.1.0, command injection on Windows when spawning batch files (via eslint, lint-time only, on
+    # Linux and macOS): 7.1.0 (28 Nov 2026) is younger than minimumReleaseAge. Drop this line and refresh the lockfile once
+    # it is seven days old (5 Dec 2026).
+    - GHSA-ghv9-86vm-4v8m
