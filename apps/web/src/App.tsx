@@ -62,6 +62,7 @@ import { useCurrentAccount, useCurrentAccountWatch } from './areas/lens/accounts
 import { Features } from './areas/lens/Features'
 import { AgentPage, AgentRulesPage } from './areas/lens/AgentPageRoute'
 import { BOOK_KEY } from './areas/lens/AgentBank'
+import { AgentProfile } from './areas/lens/AgentProfile'
 import { ChatsPage } from './areas/lens/ChatsPage'
 import { CardsScreen } from './areas/lens/Cards'
 import { StatementsScreen, usePendingApprovals } from './areas/lens/WalletScreens'
@@ -214,6 +215,8 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   // your yes and the agents list.
   { path: '/', title: 'Chats', element: <Moved to="/chats" /> },
   { path: '/chats', title: 'Chats', element: <ChatsPage /> },
+  // B68.11 — the agent card (talyvor-chat screen 3), opened from the agent's name in its chat's header.
+  { path: '/chats/agent/:id', title: 'Chats', element: <AgentProfile />, panel: '/chats' },
   { path: '/money', title: 'Money', element: <Home /> },
   { path: '/approvals', title: 'Chats', element: <Moved to="/chats" /> },
   { path: '/pay', title: 'Pay', element: <Moved to="/money/pay" /> },

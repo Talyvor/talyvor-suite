@@ -123,6 +123,7 @@ const CARD_HEADER_CENSUS: Readonly<Record<string, number>> = {
   '/': 0,
   // B68.7 — Chats: what waits for your yes (Approvals' screen) and the agents, both Pocket, no card header.
   '/chats': 0,
+  '/chats/agent/:id': 0, // B68.11: the agent card, in the right panel over Chats
   // B28.7 — Approvals (waiting, decided). B57.24: Statements opens on an agent's statement, a Pocket document whose
   // name is its own heading, so it has no card header.
   // B57.43: 1 → 0, the Face ID and notifications card moved to Approvals and devices. B68.7 — it opens Chats.

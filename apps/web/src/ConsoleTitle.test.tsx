@@ -103,6 +103,7 @@ const PINNED: Readonly<Record<string, string>> = {
   // sidebar had for what now lives in Chats (/approvals, and /agents with its filter). /pay opens Pay under Money.
   '/': 'Chats',
   '/chats': 'Chats',
+  '/chats/agent/:id': 'Chats', // B68.11: the agent card, in the right panel over Chats
   '/money': 'Money',
   '/pay': 'Pay',
   '/overview': 'Overview',

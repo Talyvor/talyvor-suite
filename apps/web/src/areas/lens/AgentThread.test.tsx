@@ -154,7 +154,7 @@ describe('a chat with an agent (B68.9)', () => {
     await open()
     const header = screen.getByTestId('thread-header')
     expect(within(header).getByTestId('chat-label').textContent).toBe('AI agent')
-    expect(within(header).getByTestId('thread-agent').getAttribute('href')).toBe(`/agents/${ID}`)
+    expect(within(header).getByTestId('thread-agent').getAttribute('href')).toBe(`/chats/agent/${ID}`)
     await waitFor(() => expect(within(header).getByTestId('thread-agent-line').textContent).toBe('Your Travel agent · €600.00'))
   })
 
