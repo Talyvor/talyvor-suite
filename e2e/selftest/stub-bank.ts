@@ -229,6 +229,13 @@
 // B17.603 adds what an agent's own key reads of the approvals (Lens B28.476): its own agent's, and those of an agent it is the
 // approver for, in the list and its CSV; another agent's approval and its evidence are 404. Its defect:
 //   agent-key-all-approvals — an agent's key reads every approval in its workspace, as Lens did before B28.476
+//
+// B17.611 adds Lens B28.477's signed schedules: once the workspace holds a passkey or a phone key, creating a schedule, an edit
+// that lets it pay more or sooner (a bigger amount, a faster cadence, an earlier next tick, a later end) and resuming a paused one
+// are refused 403 unless they carry an assertion over a single-use challenge for exactly that act (…/schedules/challenge with the
+// create's body, …/schedules/{sid}/challenge with the edit's, …/schedules/{sid}/resume/challenge). Pausing and tightening stay
+// at once. Its defect:
+//   schedule-unsigned — every one of them applies unsigned, as before B28.477
 
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -679,6 +686,8 @@ export class Bank {
   private readonly settledCardEvents = new Set<string>()
   /** B28.84 — each workspace's passkeys (Lens B19.16): once it has one, a decision must carry an assertion. */
   private readonly passkeys = new Map<string, { credential_id: string; name: string; created_at: string }[]>()
+  /** B17.611 — each schedule challenge not yet spent, by the challenge: the act it was issued for. */
+  private readonly scheduleChallenges = new Map<string, string>()
   /** B30.126 — each passkey's public key (SPKI, base64url), by credential id, which a payee's confirmation is verified with. */
   private readonly passkeyKeys = new Map<string, string>()
   /** B50.38 — Lens B55.1: an unsigned second passkey waits here, signing nothing, until a key the workspace has lets it in. */
@@ -2031,6 +2040,26 @@ export class Bank {
    * Moves `amount` from `from` to `to` as Lens's transfers do (B22.3): judged by the payer's rules, one
    * posting on each side's book with the transfer as its ref. A refusal is its status and sentence.
    */
+  /** B17.611 — a schedule challenge for `act`, listing workspace `ws`'s passkeys, as Lens B28.477 answers one. */
+  private scheduleChallenge(ws: string, act: string): { challenge: string; allow_credentials: string[]; user_verification: string } {
+    const challenge = randomBytes(32).toString('base64url')
+    this.scheduleChallenges.set(challenge, act)
+    return { challenge, allow_credentials: (this.passkeys.get(ws) ?? []).map((k) => k.credential_id), user_verification: 'required' }
+  }
+
+  /** B17.611 — why `act` on workspace `ws`'s schedule is refused, or undefined: at once with no key, else only with an assertion by
+   *  one of its keys over a challenge issued for exactly `act`, which it spends. */
+  private scheduleUnsigned(ws: string, act: string, a: { credential_id?: string; device_id?: string; challenge?: string; signature?: string } | undefined): string | undefined {
+    const keys = this.passkeys.get(ws) ?? []
+    if ((keys.length === 0 && !this.devices.any(ws)) || this.broken('schedule-unsigned')) return undefined
+    const by = a?.device_id !== undefined ? this.devices.refused(ws, a) === undefined : keys.some((k) => k.credential_id === a?.credential_id)
+    if (!by || a?.challenge === undefined || this.scheduleChallenges.get(a.challenge) !== act) {
+      return "economy: creating a scheduled payment, letting one pay more or resuming one is signed with your passkey or your phone: sign this change's challenge"
+    }
+    this.scheduleChallenges.delete(a.challenge)
+    return undefined
+  }
+
   private transfer(from: Agent, to: Agent, amount: number, memo: string, links: Partial<Transfer> = {}, credit = true): Transfer | { status: number; error: string } {
     if (!(amount > 0)) return { status: 400, error: 'economy: the amount must be positive µLXC' }
     if (from.id === to.id) return { status: 400, error: 'economy: an agent cannot pay itself' }
@@ -2826,10 +2855,13 @@ export class Bank {
       return json(res, 200, e), true
     }
     if (rest === '/cash-outs' && method === 'GET') return json(res, 200, { cash_outs: this.cashOuts.filter((c) => c.workspace_id === ws.id) }), true
-    if ((m = /^\/agents\/schedules\/([^/]+)(\/runs|\/skip|\/pause|\/resume)?$/.exec(rest)) !== null) {
+    if ((m = /^\/agents\/schedules\/([^/]+)(\/runs|\/skip|\/pause|\/resume|\/challenge|\/resume\/challenge)?$/.exec(rest)) !== null) {
       const sc = this.schedules.find((x) => x.id === m?.[1] && x.ws === ws.id)
       if (sc === undefined) return json(res, 404, { error: 'economy: no such schedule in this workspace' }), true
       if (m[2] === '/runs') return json(res, 200, { runs: sc.runs }), true
+      // B17.611 — Lens B28.477's challenges: an edit's over the schedule and the edit exactly as asked, a resume's over the schedule.
+      if (m[2] === '/challenge' && method === 'POST') return json(res, 200, this.scheduleChallenge(ws.id, `edit:${sc.id}:${JSON.stringify(await this.body(req))}`)), true
+      if (m[2] === '/resume/challenge' && method === 'POST') return json(res, 200, this.scheduleChallenge(ws.id, `resume:${sc.id}`)), true
       // B30.132 — Lens B30.18's skip: the next tick recorded skipped, the order moved on a period; STUB_BREAK=standing-order-skip-pays pays it too.
       if (m[2] === '/skip' && method === 'POST') {
         if (!sc.active) return json(res, 404, { error: 'economy: no such payment schedule in this workspace' }), true
@@ -2845,6 +2877,8 @@ export class Bank {
         if (!sc.active) return json(res, 404, { error: 'economy: no such payment schedule in this workspace' }), true
         if (m[2] === '/pause') sc.paused = true
         else if (sc.paused) {
+          const refused = this.scheduleUnsigned(ws.id, `resume:${sc.id}`, (await this.body<{ assertion?: { device_id?: string; challenge?: string; signature?: string } }>(req)).assertion)
+          if (refused !== undefined) return json(res, 403, { error: refused }), true
           sc.paused = false
           while (Date.parse(sc.next_run_at) < Date.now()) sc.next_run_at = new Date(Date.parse(sc.next_run_at) + (PERIOD_MS[sc.every] ?? PERIOD_MS.month)).toISOString()
           if (sc.end_at !== undefined && Date.parse(sc.next_run_at) > Date.parse(sc.end_at)) sc.active = false
@@ -2854,12 +2888,20 @@ export class Bank {
       }
       if (m[2] === undefined && method === 'PATCH') {
         if (!sc.active) return json(res, 404, { error: 'economy: no such payment schedule in this workspace' }), true
-        const b = await this.body<Partial<Pick<Schedule, 'amount_ulxc' | 'amount_minor' | 'memo' | 'every' | 'next_run_at' | 'end_at'>>>(req)
+        const { assertion, ...b } = await this.body<Partial<Pick<Schedule, 'amount_ulxc' | 'amount_minor' | 'memo' | 'every' | 'next_run_at' | 'end_at'>> & {
+          assertion?: { device_id?: string; challenge?: string; signature?: string } }>(req)
         if (b.next_run_at !== undefined && Date.parse(b.next_run_at) < Date.now()) return json(res, 400, { error: 'economy: agent rule: next_run_at is in the past' }), true
         if (b.every !== undefined && PERIOD_MS[b.every] === undefined) return json(res, 400, { error: 'economy: agent rule: every must be hour, day, week or month' }), true
         if (sc.to_payee_id !== undefined ? b.amount_ulxc !== undefined || (b.amount_minor ?? 1) <= 0 : b.amount_minor !== undefined || (b.amount_ulxc ?? 1) <= 0) {
           return json(res, 400, { error: "economy: agent rule: a standing order's amount is a positive amount_minor, any other schedule's amount_ulxc" }), true
         }
+        // B17.611 — an edit that lets it pay more or sooner is signed over exactly this edit once the workspace has a key.
+        const rank = (every: string) => ['hour', 'day', 'week', 'month'].indexOf(every)
+        const later = (x: string | undefined, y: string | undefined) => x !== undefined && y !== undefined && Date.parse(x) > Date.parse(y)
+        const loosens = (b.amount_ulxc ?? 0) > sc.amount_ulxc || (b.amount_minor ?? 0) > (sc.amount_minor ?? 0) || (b.every !== undefined && rank(b.every) < rank(sc.every)) ||
+          later(sc.next_run_at, b.next_run_at) || later(b.end_at, sc.end_at)
+        const refused = loosens ? this.scheduleUnsigned(ws.id, `edit:${sc.id}:${JSON.stringify(b)}`, assertion) : undefined
+        if (refused !== undefined) return json(res, 403, { error: refused }), true
         Object.assign(sc, b, b.next_run_at !== undefined ? { next_run_at: new Date(b.next_run_at).toISOString() } : {})
         const { ws: _w, runs: _r, ...out } = sc
         return json(res, 200, { paused: false, ...out }), true
@@ -2980,9 +3022,13 @@ export class Bank {
       this.pots.push(p)
       return json(res, 201, { ...p, balance_ulxc: 0 }), true
     }
+    // B17.611 — Lens B28.477: creating a schedule is signed over its payer and its whole body once the workspace has a key.
+    if (action === '/schedules/challenge' && method === 'POST') return json(res, 200, this.scheduleChallenge(ws.id, `create:${a.id}:${JSON.stringify(await this.body(req))}`)), true
     if (action === '/schedules' && method === 'POST') {
-      const b = await this.body<{ to_agent_id?: string; to_payee_id?: string; amount_ulxc?: number; amount_minor?: number; currency?: string; memo?: string; every?: string
-        first_run_at?: string; end_at?: string }>(req)
+      const { assertion, ...b } = await this.body<{ to_agent_id?: string; to_payee_id?: string; amount_ulxc?: number; amount_minor?: number; currency?: string; memo?: string; every?: string
+        first_run_at?: string; end_at?: string; assertion?: { device_id?: string; challenge?: string; signature?: string } }>(req)
+      const refused = this.scheduleUnsigned(ws.id, `create:${a.id}:${JSON.stringify(b)}`, assertion)
+      if (refused !== undefined) return json(res, 403, { error: refused }), true
       if (b.to_payee_id) {
         if (!((b.amount_minor ?? 0) > 0) || !b.currency || PERIOD_MS[b.every ?? ''] === undefined) {
           return json(res, 400, { error: 'economy: a standing order needs a positive amount_minor in a currency and every hour, day, week or month' }), true
@@ -3567,7 +3613,7 @@ export class Bank {
     }
     // B52.28 — Scan agents' watches (stub-scan.ts), before the agent routes below catch …/scan-watches.
     if (await this.scan.route(req, res, ws.id, rest, now)) return true
-    if ((m = /^\/agents\/([^/]+)(\/card\/(?:un)?freeze|\/card\/(?:replace|cancel)|\/card\/draws-on|\/wallet\/activity|\/rules\/challenge|\/cash-outs\/challenge|\/[a-z-]+)?$/.exec(rest)) !== null) {
+    if ((m = /^\/agents\/([^/]+)(\/card\/(?:un)?freeze|\/card\/(?:replace|cancel)|\/card\/draws-on|\/wallet\/activity|\/rules\/challenge|\/cash-outs\/challenge|\/schedules\/challenge|\/[a-z-]+)?$/.exec(rest)) !== null) {
       const a = this.agents.get(m[1])
       if (a === undefined || a.ws !== ws.id) return json(res, 404, { error: 'economy: no such agent in this workspace' }), true
       const action = m[2] ?? ''

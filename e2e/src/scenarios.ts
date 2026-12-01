@@ -35,6 +35,7 @@ import { creditsFromAccount } from './creditsFromAccount.ts'
 import { paymentsOut } from './paymentsOut.ts'
 import { payeeByName } from './payeeByName.ts'
 import { savedPayeeByName } from './savedPayeeByName.ts'
+import { scheduleSigned } from './scheduleSigned.ts'
 import { secondApprover } from './secondApprover.ts'
 import { secondApproverPicker } from './secondApproverPicker.ts'
 import { agentCardReplace } from './agentCardReplace.ts'
@@ -5753,6 +5754,9 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // B40.28 — a phone's device key, once a run, on a workspace of its own: it signs an agent's approval, which is approved;
   // revoked, its signature on a new approval is refused, an unsigned decision too, and that approval stays pending.
   if (i === 6) list.push(deviceKeyApproval())
+  // B17.611 — loosening a schedule is signed (B28.477), once a run, on a workspace of its own: with the phone's key on, a schedule's
+  // create, a raise and a resume are refused 403 unsigned and change nothing; signed they apply, and its ticks pay 0.1 then 0.2 LXC once.
+  if (i === 6) list.push(scheduleSigned())
   // B52.34 — an assistant's Connect token, once a run, on a workspace of its own: a payment inside its agent's rules lands once on
   // both statements; one above the approval amount answers 202 pending with nothing moved; approve, rules, keys and card refuse it.
   if (i === 6) list.push(connectPay())
