@@ -2,12 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { populatedBff, settleQueries } from '../../populatedBff'
-import { answered, currencySign, dayPill, firstLine } from './AgentThread'
+import { afterDecision, answered, currencySign, dayPill, firstLine } from './AgentThread'
+import { b64u } from './passkeys'
 
 // B68.9 — a chat with an agent on the web (talyvor-chat CHAT-DESIGN.md section 3, screen 2): the first line always
 // first, the thread in Lens's order with its day pills, owner and agent bubbles, money only ever as solid cards (a
-// receipt, a decision, and a request waiting as one row opening today's approval sheet), the read marker posted on
-// opening, the composer posting to /messages and showing the reply when it lands, and "[Name]'s money" opening
+// receipt, a decision, and a request waiting as its request card, B68.10), the read marker posted on opening, the composer posting to /messages and showing the reply when it lands, and "[Name]'s money" opening
 // today's sheets and pages.
 
 const ID = 'agt_research'
@@ -65,7 +65,7 @@ const ITEMS = [
 let calls: [string, string, string | undefined][] = []
 let overrides: Record<string, unknown> = {}
 
-async function open(items: unknown[] = ITEMS) {
+async function open(items: unknown[] = ITEMS, more: Record<string, unknown> = {}) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   calls = []
   overrides = {
@@ -74,6 +74,7 @@ async function open(items: unknown[] = ITEMS) {
     [`/api/agents/${ID}/thread`]: { agent_id: ID, items, read_at: null },
     [`/api/agents/${ID}/read`]: { agent_id: ID, read_at: now.toISOString() },
     [`/api/agents/${ID}/pause`]: { paused: true },
+    ...more,
   }
   populatedBff(
     (impl) =>
@@ -113,7 +114,7 @@ describe('a chat with an agent (B68.9)', () => {
       'thread-receipt',
       'thread-day',
       'thread-bubble-row',
-      'thread-waiting',
+      'thread-request',
       'thread-decision',
       'thread-receipt',
     ])
@@ -131,7 +132,7 @@ describe('a chat with an agent (B68.9)', () => {
     await open()
     for (const b of screen.getAllByTestId('thread-bubble')) expect(b.querySelector('[data-solid]')).toBeNull()
     const solid = document.querySelectorAll('[data-testid="thread"] [data-solid="true"]')
-    expect([...solid].map((el) => el.getAttribute('data-testid'))).toEqual(['thread-receipt', 'thread-waiting', 'thread-decision', 'thread-receipt'])
+    expect([...solid].map((el) => el.getAttribute('data-testid'))).toEqual(['thread-receipt', 'thread-request', 'thread-decision', 'thread-receipt'])
     for (const el of solid) expect(el.closest('[data-testid="thread-bubble"]')).toBeNull()
     const [inside, approved] = screen.getAllByTestId('thread-receipt')
     expect(inside.textContent).toContain('€186.40')
@@ -140,11 +141,8 @@ describe('a chat with an agent (B68.9)', () => {
     expect(screen.getByTestId('thread-decision').textContent).toContain('Approved by you')
   })
 
-  it('opens today’s approval sheet from a request waiting, and the payment from a receipt', async () => {
+  it('opens the payment from a receipt', async () => {
     await open()
-    const waiting = screen.getByTestId('thread-waiting')
-    expect(waiting.textContent).toContain('Needs your yes')
-    expect(waiting.getAttribute('href')).toBe(`/chats?chat=${ID}&approval=apr_wait`)
     const [inside, approved] = screen.getAllByTestId('thread-receipt-open')
     expect(inside.getAttribute('href')).toBe(`/agents/${ID}`)
     expect(approved.getAttribute('href')).toBe(`/chats?chat=${ID}&approval=apr_done`)
@@ -216,5 +214,148 @@ describe('the thread’s small parts (B68.9)', () => {
     expect(answered(items, '1')).toBe(false)
     expect(answered([...items, msg('2', 'agent', 'hello', today(9, 1))] as typeof items, '1')).toBe(true)
     expect(answered([{ ...items[0], message: { ...items[0].message!, stopped: 'Juno’s limit stopped this reply.' } }], '1')).toBe(true)
+  })
+})
+
+// B68.10 — the request card in the thread (CHAT-DESIGN.md section 3, "A request" and "A decision"): Approve and Decline
+// make the approval sheet's own call, signed with the passkey exactly as the sheet signs it; a press sends once; a
+// request past its end says it expired, with no buttons; once decided it is drawn as its decision card. The authenticator
+// is stubbed (jsdom has none), as in ApprovalSheet.test.tsx.
+describe('the request card (B68.10)', () => {
+  const bytes = (t: string) => new TextEncoder().encode(t)
+  const WAIT = ITEMS[4] as { request: Record<string, unknown> }
+  const withRequest = (over: Record<string, unknown>) => ITEMS.map((it) => (it === WAIT ? { ...WAIT, request: { ...WAIT.request, ...over } } : it))
+  const PENDING = {
+    id: 'apr_wait', agent_id: ID, amount_ulxc: 0, model: '', status: 'pending', created_at: today(9, 17), expires_at: today(23, 0),
+    payee: lisbon, paid_from: { kind: 'account', account_id: 'macc_juno', name: 'Juno’s euro account', currency: 'EUR', amount_minor: 41200, balance_minor: 60000 },
+  }
+  /** A workspace whose passkey signs: the challenge names the approval, and the stubbed authenticator signs over it. */
+  const SIGNED = {
+    '/api/agents/passkeys': { passkeys: [{ credential_id: b64u(bytes('cred1')), name: 'This Mac', created_at: '2026-11-01T09:00:00Z' }] },
+    '/api/agents/approvals/apr_wait/challenge': { challenge: b64u(bytes('challenge-apr_wait')), allow_credentials: [b64u(bytes('cred1'))] },
+    '/api/agents/approvals': { approvals: [PENDING] },
+    '/api/agents/approvals/apr_wait/approve': { ...PENDING, status: 'approved' },
+    '/api/agents/approvals/apr_wait/deny': { ...PENDING, status: 'denied' },
+  }
+  const UNSIGNED = { '/api/agents/approvals/apr_wait/approve': { ...PENDING, status: 'approved' }, '/api/agents/approvals/apr_wait/deny': { ...PENDING, status: 'denied' } }
+  function authenticator() {
+    const get = vi.fn(async (opts: CredentialRequestOptions) => {
+      const c = new TextDecoder().decode(opts.publicKey!.challenge as Uint8Array)
+      return {
+        rawId: bytes('cred1').buffer,
+        response: { clientDataJSON: bytes(`cd-${c}`).buffer, authenticatorData: bytes('authdata').buffer, signature: bytes(`sig-over-${c}`).buffer },
+      }
+    })
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    return get
+  }
+  const posted = (path: string) => calls.filter(([m, u]) => m === 'POST' && u === path).map(([, , body]) => body)
+
+  it('draws the request in Talyvor’s words, with the passkey’s line', async () => {
+    await open(withRequest({ asks_above: { minor: 25000, currency: 'EUR' }, left_this_month_after: { minor: 20160, currency: 'EUR' } }), SIGNED)
+    const card = screen.getByTestId('thread-request')
+    await waitFor(() => expect(card.textContent).toContain('Your passkey confirms it. This approves this payment only.'))
+    expect(card.textContent).toContain('Needs your yes')
+    expect(card.textContent).toContain('Expires today at 23:00')
+    expect(card.textContent).toContain('Juno wants to pay')
+    expect(card.textContent).toContain('€412.00')
+    expect(card.textContent).toContain('to Lisbon Stay')
+    expect(card.textContent).toContain('Why it’s askingAbove its €250.00 limit')
+    expect(card.textContent).toContain('Left this month after€201.60')
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Decline', 'Approve'])
+  })
+
+  it('approves with the same signed body as today’s approval sheet', async () => {
+    authenticator()
+    await open(ITEMS, SIGNED)
+    const card = screen.getByTestId('thread-request')
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Approve' })).toBeEnabled())
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(posted('/api/agents/approvals/apr_wait/approve')).toHaveLength(1))
+    const fromCard = posted('/api/agents/approvals/apr_wait/approve')[0]
+    expect(JSON.parse(fromCard!)).toEqual({
+      assertion: { credential_id: b64u(bytes('cred1')), client_data_json: b64u(bytes('cd-challenge-apr_wait')), authenticator_data: b64u(bytes('authdata')), signature: b64u(bytes('sig-over-challenge-apr_wait')) },
+    })
+    expect(posted('/api/agents/approvals/apr_wait/challenge')).toHaveLength(1)
+
+    // Today's sheet, on the same approval, sends exactly that.
+    cleanup()
+    queryClient.clear()
+    vi.restoreAllMocks()
+    authenticator()
+    await open(ITEMS, SIGNED)
+    window.history.pushState({}, '', `/chats?chat=${ID}&approval=apr_wait`)
+    fireEvent(window, new PopStateEvent('popstate'))
+    const sheet = await screen.findByRole('dialog', { name: /wants to pay/ })
+    const approve = within(sheet).getByRole('button', { name: 'Approve with your passkey' })
+    await waitFor(() => expect(approve).toBeEnabled())
+    fireEvent.click(approve)
+    await waitFor(() => expect(posted('/api/agents/approvals/apr_wait/approve')).toHaveLength(1))
+    expect(posted('/api/agents/approvals/apr_wait/approve')[0]).toBe(fromCard)
+  })
+
+  it('declines with no signature in a workspace with no key, and asks no challenge', async () => {
+    const get = authenticator()
+    await open(ITEMS, UNSIGNED)
+    const card = screen.getByTestId('thread-request')
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Decline' })).toBeEnabled())
+    expect(card.textContent).toContain('This approves this payment only.')
+    expect(card.textContent).not.toContain('passkey')
+    fireEvent.click(within(card).getByRole('button', { name: 'Decline' }))
+    await waitFor(() => expect(posted('/api/agents/approvals/apr_wait/deny')).toHaveLength(1))
+    expect(JSON.parse(posted('/api/agents/approvals/apr_wait/deny')[0]!)).toEqual({})
+    expect(posted('/api/agents/approvals/apr_wait/challenge')).toHaveLength(0)
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('sends once on a double press', async () => {
+    await open(ITEMS, UNSIGNED)
+    const approve = within(screen.getByTestId('thread-request')).getByRole('button', { name: 'Approve' })
+    await waitFor(() => expect(approve).toBeEnabled())
+    fireEvent.click(approve)
+    fireEvent.click(approve)
+    await waitFor(() => expect(posted('/api/agents/approvals/apr_wait/approve')).toHaveLength(1))
+    await settleQueries(queryClient, waitFor)
+    expect(posted('/api/agents/approvals/apr_wait/approve')).toHaveLength(1)
+  })
+
+  it('says a request past its end expired, with no buttons', async () => {
+    await open(withRequest({ expires_at: earlier(9, 0) }), UNSIGNED)
+    const card = screen.getByTestId('thread-request')
+    expect(card.textContent).toContain('Expired')
+    expect(card.textContent).not.toContain('Needs your yes')
+    expect(within(card).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('turns into the decision card, and the agent’s answer and the receipt land in the thread', async () => {
+    await open(ITEMS, UNSIGNED)
+    const approve = within(screen.getByTestId('thread-request')).getByRole('button', { name: 'Approve' })
+    await waitFor(() => expect(approve).toBeEnabled())
+    const decided = {
+      kind: 'decision', at: today(9, 17),
+      request: { ...WAIT.request, outcome: 'approved', decided_at: today(9, 41), by: { kind: 'owner', user_id: 'user-owner' } },
+    }
+    overrides[`/api/agents/${ID}/thread`] = {
+      agent_id: ID,
+      items: [
+        ...ITEMS.map((it) => (it === WAIT ? decided : it)),
+        msg('11', 'agent', 'Thank you. Lisbon Stay is paid, 3 nights from the 14th.', today(9, 41)),
+      ],
+      read_at: null,
+    }
+    const chatsBefore = calls.filter(([m, u]) => m === 'GET' && u === '/api/chats').length
+    fireEvent.click(approve)
+    await waitFor(() => expect(screen.queryByTestId('thread-request')).toBeNull())
+    expect(screen.getAllByTestId('thread-decision')[0].textContent).toContain('Approved by you')
+    expect(screen.getAllByTestId('thread-bubble').at(-1)?.textContent).toContain('Lisbon Stay is paid')
+    // The count on Chats follows.
+    await waitFor(() => expect(calls.filter(([m, u]) => m === 'GET' && u === '/api/chats').length).toBeGreaterThan(chatsBefore))
+  })
+
+  it('is settled once the decision has the agent’s words or a receipt after it', () => {
+    const d = { kind: 'decision', at: today(9, 41), request: { approval_id: 'apr_wait' } } as unknown as Parameters<typeof afterDecision>[0][number]
+    expect(afterDecision([d], 'apr_wait')).toBe(false)
+    expect(afterDecision([d, msg('1', 'agent', 'ok', today(9, 42))] as never, 'apr_wait')).toBe(true)
+    expect(afterDecision([msg('1', 'agent', 'ok', today(9, 42))] as never, 'apr_wait')).toBe(false)
   })
 })

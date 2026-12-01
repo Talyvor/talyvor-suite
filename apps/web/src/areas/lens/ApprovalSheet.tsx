@@ -72,8 +72,17 @@ export function expiresText(iso: string, now = new Date()): string {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} at ${at}`
 }
 
+/**
+ * B68.10 — the one call that decides an approval, the sheet's and the thread's request card's: once the workspace holds
+ * a key (signed), signed over that approval's own challenge (Lens refuses either decision unsigned then), otherwise sent
+ * as it is.
+ */
+export async function decideApproval(id: string, decision: 'approve' | 'deny', signed: boolean, reason?: string, note?: string) {
+  return agentBankApi.decide(id, decision, signed ? await signApproval(id) : undefined, undefined, reason, note)
+}
+
 /** What went wrong, in words: never Lens's sentence or a µLXC count (problem 8). */
-function refusal(err: unknown): string {
+export function refusal(err: unknown): string {
   if (err instanceof DOMException && err.name === 'NotAllowedError') return 'Cancelled. Nothing changed.'
   if (isSessionExpired(err)) return 'Nothing was decided. Sign in again, then try once more.'
   // B28.40 — over the second-approver line (Lens B28.315's codes): two different people approve, one of them the second approver.
@@ -147,8 +156,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   const amountOnce = ownCurrency ? amount : (money(a.amount_ulxc) ?? amount)
 
   const decide = useMutation({
-    mutationFn: async ({ decision, reason }: { decision: 'approve' | 'deny'; reason?: string }) =>
-      agentBankApi.decide(a.id, decision, keys.signed ? await signApproval(a.id) : undefined, undefined, reason, note.trim() || undefined),
+    mutationFn: ({ decision, reason }: { decision: 'approve' | 'deny'; reason?: string }) =>
+      decideApproval(a.id, decision, keys.signed, reason, note.trim() || undefined),
     onSuccess: (got, { decision }) => {
       playSound(decision === 'approve' ? 'approved' : 'declined')
       if (decision === 'approve') moneyMoved('in')

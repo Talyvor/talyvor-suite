@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
-import { Button, Chip, Dialog, Eyebrow, Icon, type IconName, Input, Money, Shapes, pocketFocusRing, showSnack } from '@talyvor/ui/pocket'
+import { Button, Chip, Dialog, Eyebrow, Icon, type IconName, Input, Money, Shapes, moneyMoved, pocketFocusRing, showSnack } from '@talyvor/ui/pocket'
 import { cn, playSound } from '@talyvor/ui'
 import { useAuthMeReader } from '../../lib/authMe'
 import { isSessionExpired } from '../../lib/productState'
-import { BOOK_KEY, rulesKey } from './AgentBank'
+import { APPROVALS_KEY, BOOK_KEY, OnThePhone, rulesKey, useKeys } from './AgentBank'
 import { AgentFace } from './AgentFace'
 import { AgentFundingDialog } from './AgentFunding'
 import { agentCardTo } from './AgentProfile'
 import { summaryKey } from './AgentPage'
+import { decideApproval, expiresText, refusal } from './ApprovalSheet'
 import { approvalSheetTo } from './ApprovalSheet'
 import { CHATS_KEY } from './ChatsPage'
 import {
@@ -19,6 +20,7 @@ import {
   type ThreadMessage,
   type ThreadMoney,
   type ThreadPage,
+  type ThreadRequest,
   agentBankApi,
 } from './agentBankApi'
 
@@ -27,8 +29,8 @@ import {
 // as it changes; pressing it opens the agent card (B68.11), and Money and Rules and card sit on the right. The thread is Lens's
 // timeline (GET /api/agents/{id}/thread, B68.4 through B68.6), oldest first, after the first line, which is always first.
 // What the owner and the agent write are bubbles; a receipt and a decision are solid cards drawn from Lens's own
-// records, never bubbles. A request waiting is one "Needs your yes" row that opens today's approval sheet until B68.10
-// draws the request card. The composer's money button opens "[Name]'s money", whose entries open today's sheets and
+// records, never bubbles. A request waiting is its request card (B68.10): Approve and Decline make today's approval
+// sheet's own call (decideApproval), signed with the passkey exactly as the sheet signs it. The composer's money button opens "[Name]'s money", whose entries open today's sheets and
 // pages; the message box posts to /api/agents/{id}/messages and the agent's reply shows when it lands. Opening the chat
 // marks it read. Writing moves no money.
 
@@ -99,6 +101,13 @@ export function answered(items: ThreadItem[], sent: string): boolean {
   if (at < 0) return false
   if (items[at].message?.stopped) return true
   return items.slice(at + 1).some((it) => it.kind === 'message' && it.message?.author === 'agent')
+}
+
+/** After a decision on `approval`: settled once Lens draws it decided and the agent's words or a receipt follow it. */
+export function afterDecision(items: ThreadItem[], approval: string): boolean {
+  const at = items.findIndex((it) => it.kind === 'decision' && it.request?.approval_id === approval)
+  if (at < 0) return false
+  return items.slice(at + 1).some((it) => it.kind === 'receipt' || (it.kind === 'message' && it.message?.author === 'agent'))
 }
 
 function FirstLine({ name }: { name: string }) {
@@ -214,33 +223,148 @@ function Receipt({ item, agentId, agentName, me }: { item: ThreadItem; agentId: 
   )
 }
 
-/** Until B68.10 draws the request card, a request waiting is one row that opens today's approval sheet. */
-function Waiting({ item }: { item: ThreadItem }) {
+/** Why a request asks, in the card's words: the approval sheet's facts, from the rule Lens kept. */
+function whyAsking(q: ThreadRequest): React.ReactNode {
+  if (q.rule === 'second_approver') return 'Over the second approver line'
+  if (q.asks_above)
+    return (
+      <>
+        Above its <Amount m={q.asks_above} /> limit
+      </>
+    )
+  if (q.rule === 'quiet_hours') return 'Started in its quiet hours'
+  if (q.rule === 'payee_country') return 'Its payee’s country'
+  if (q.rule === 'payee_currency') return 'The currency its payee is paid in'
+  return null
+}
+
+/** True once `at` has passed, and again when it passes while the card is on screen. */
+function usePast(at: string | null): boolean {
+  const end = at ? new Date(at).getTime() : Infinity
+  const [past, setPast] = useState(() => Date.now() >= end)
+  useEffect(() => {
+    if (past || end === Infinity) return
+    const t = setTimeout(() => setPast(true), Math.min(end - Date.now(), 2 ** 31 - 1))
+    return () => clearTimeout(t)
+  }, [end, past])
+  return past
+}
+
+/**
+ * B68.10 — a request waiting, as its solid card (CHAT-DESIGN.md section 3, "A request"): the tangerine band, "[Name]
+ * wants to pay", the amount, the payee, why it asks and what is left this month after, then Decline and Approve. Both
+ * make the approval sheet's own call (decideApproval), signed with the passkey exactly when the sheet signs it, and are
+ * held exactly when the sheet holds its buttons. A press sends once. Once Lens has the decision, the thread draws it as
+ * its decision card. A request past its end says it expired, with no buttons.
+ */
+function RequestCard({ item, agentId, agentName, onDecided }: { item: ThreadItem; agentId: string; agentName: string; onDecided: (approval: string) => void }) {
   const q = item.request
-  const location = useLocation()
+  const qc = useQueryClient()
+  const keys = useKeys()
+  const sent = useRef(false)
+  const expired = usePast(q?.expires_at ?? null)
+  const decide = useMutation({
+    mutationFn: (decision: 'approve' | 'deny') => decideApproval(q!.approval_id, decision, keys.signed),
+    onSuccess: (_, decision) => {
+      playSound(decision === 'approve' ? 'approved' : 'declined')
+      if (decision === 'approve') moneyMoved('in')
+      onDecided(q!.approval_id)
+    },
+    onError: () => {
+      sent.current = false
+      playSound('refused')
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: threadKey(agentId) }),
+        qc.invalidateQueries({ queryKey: APPROVALS_KEY }),
+        qc.invalidateQueries({ queryKey: BOOK_KEY }),
+        qc.invalidateQueries({ queryKey: CHATS_KEY }),
+      ]),
+  })
   if (!q) return null
+  const press = (decision: 'approve' | 'deny') => {
+    if (sent.current) return
+    sent.current = true
+    decide.mutate(decision)
+  }
+  const uses = q.payee?.kind === 'listing' || (!q.payee && !!q.model)
+  const to = q.payee?.name ? `to ${q.payee.name}` : q.model ? `for ${q.model}` : ''
+  const why = whyAsking(q)
+  const decides = !keys.onlyThePhone && !keys.noLiveKey
+  const held = keys.hold || decide.isPending || decide.isSuccess
   return (
-    <Link
-      to={approvalSheetTo(location, q.approval_id)}
-      data-testid="thread-waiting"
+    <div
+      data-testid="thread-request"
       data-solid="true"
-      className={cn(
-        'flex w-full max-w-85 items-center gap-3 justify-self-start rounded-solid bg-page p-4 shadow-pocket transition-colors duration-fast hover:bg-cloud wide:max-w-95',
-        pocketFocusRing,
-      )}
+      data-expired={expired ? 'true' : undefined}
+      className="grid w-full max-w-85 justify-self-start rounded-solid bg-page shadow-pocket wide:max-w-95"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-tangerine-50 text-tangerine-ink">
-        <Icon name="check" size={18} />
-      </span>
-      <span className="grid min-w-0 flex-1">
-        <span className="font-semibold text-tangerine-ink">Needs your yes</span>
-        <span className="truncate text-body text-ink">
-          <Amount m={q.amount} />
-          {q.payee?.name ? ` to ${q.payee.name}` : q.model ? ` for ${q.model}` : ''}
+      {/* The band's words are #111216 in both themes: ink, read in the light theme. Pocket's planes carry words on
+          tangerine's tint, so the band is the tint with tangerine's dot (FOUND.md: solid tangerine has no plane for words). */}
+      {expired ? (
+        <span data-theme="light" className="flex h-8.5 items-center gap-2 rounded-t-solid bg-cloud-2 px-4 text-caption font-semibold text-ink">
+          <span className="flex-1">Expired</span>
         </span>
-      </span>
-      <Icon name="chev" size={16} />
-    </Link>
+      ) : (
+        <span data-theme="light" data-tangerine="your-move" className="flex h-8.5 items-center gap-2 rounded-t-solid bg-tangerine-50 px-4 text-caption font-semibold text-ink">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-tangerine" />
+          <span className="flex-1">Needs your yes</span>
+          {q.expires_at ? <span className="font-figure">Expires {expiresText(q.expires_at).replace(/^[TY]/, (c) => c.toLowerCase())}</span> : null}
+        </span>
+      )}
+      <div className="grid gap-2 p-4">
+        <span className="font-semibold text-ink">
+          {agentName} wants to {uses ? 'use' : 'pay'}
+        </span>
+        <span className="font-display text-pocket-balance-sm font-bold leading-none text-ink">
+          <Amount m={q.amount} />
+        </span>
+        {to ? <span className="text-reading text-ink-2">{to}</span> : null}
+        {why || q.left_this_month_after ? (
+          <dl className="grid gap-1.5 border-t border-dashed border-line pt-2.5 text-body">
+            {why ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Why it’s asking</dt>
+                <dd className="text-right text-ink">{why}</dd>
+              </div>
+            ) : null}
+            {q.left_this_month_after ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-3">Left this month after</dt>
+                <dd className="font-figure text-right text-ink">
+                  <Amount m={q.left_this_month_after} />
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+        {expired ? (
+          <p className="text-body text-ink-2" data-testid="thread-request-expired">
+            This request expired, so nothing was sent. If {agentName} asks again, it waits for you again.
+          </p>
+        ) : !decides ? (
+          <OnThePhone>Approve this on your phone: it is waiting in Talyvor there.</OnThePhone>
+        ) : (
+          <>
+            {decide.isError ? (
+              <p role="alert" className="text-body text-ink">
+                {refusal(decide.error)}
+              </p>
+            ) : null}
+            <div className="mt-1 grid grid-cols-5 gap-2.5">
+              <Button variant="secondary" className="col-span-2 h-12" disabled={held} onClick={() => press('deny')}>
+                Decline
+              </Button>
+              <Button className="col-span-3 h-12" disabled={held} onClick={() => press('approve')} icon={keys.signed ? <Icon name="key" size={18} /> : undefined}>
+                Approve
+              </Button>
+            </div>
+            <p className="text-caption text-ink-3">{keys.signed ? 'Your passkey confirms it. This approves this payment only.' : 'This approves this payment only.'}</p>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -506,10 +630,24 @@ export function AgentThread({ id }: { id: string }) {
   const summary = useQuery({ queryKey: summaryKey(id), queryFn: () => agentBankApi.summary(id), retry: false })
   const thread = useInfiniteQuery(threadQuery(id))
   const [money, setMoney] = useState(false)
+  // B68.10 — after a decision in the thread, it is read again until the decision, the agent's answer and (once it pays)
+  // the receipt have landed, for at most REPLY_WAIT_MS.
+  const [decided, setDecided] = useState<string | null>(null)
   // Pages arrive newest first; each is oldest first within itself.
   const items = [...(thread.data?.pages ?? [])].reverse().flatMap((p) => p.items ?? [])
   const newest = items.at(-1)
   const newestKey = newest ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id}:${newest.request?.outcome ?? ''}` : ''
+
+  const settled = decided !== null && afterDecision(items, decided)
+  useEffect(() => {
+    if (decided === null || settled) return
+    const tick = setInterval(() => void qc.invalidateQueries({ queryKey: threadKey(id) }), REPLY_POLL_MS)
+    const stop = setTimeout(() => setDecided(null), REPLY_WAIT_MS)
+    return () => {
+      clearInterval(tick)
+      clearTimeout(stop)
+    }
+  }, [decided, settled, id, qc])
 
   // Opening the chat marks it read, and so does each item that lands while it is open; the list's counts follow.
   const read = useMutation({
@@ -573,7 +711,7 @@ export function AgentThread({ id }: { id: string }) {
             ) : r.item.kind === 'receipt' ? (
               <Receipt key={r.key} item={r.item} agentId={id} agentName={s?.agent.name ?? ''} me={me} />
             ) : r.item.kind === 'request' ? (
-              <Waiting key={r.key} item={r.item} />
+              <RequestCard key={r.key} item={r.item} agentId={id} agentName={s?.agent.name ?? 'Your agent'} onDecided={setDecided} />
             ) : r.item.kind === 'decision' ? (
               <Decision key={r.key} item={r.item} me={me} />
             ) : null,
