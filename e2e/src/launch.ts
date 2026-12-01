@@ -96,6 +96,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
   home: [
     'agent-runs-out-date', 'app-shell', 'brand-planes', 'every-screen', 'home-cards', 'home-daily-briefing', 'one-search',
     'sidebar-unnamed-workspace', 'wallet-first-nav', 'wallet-home', 'pocket-07',
+    // B68.20 — Chats is the first screen (B68.7), and Talyvor Chat brings a Room's row back onto it (B68.13).
+    'chats-home', 'agent-thread-approve', 'owner-agent-message', 'room-row', 'room-message-off',
   ],
   website: [
     'brand-icons', 'brand-logo', 'brand-visual', 'company-line', 'hero-fade', 'honest-pages', 'marketing-board', 'pricing-approved',

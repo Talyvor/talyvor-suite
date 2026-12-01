@@ -189,6 +189,9 @@ const said = (p: Probe) => ('testid' in p ? `data-testid "${p.testid}"` : `${p.r
 const DRAWN_ONLY_WITH: Record<string, { data: string; drawnBy?: string }> = {
   'src/cardDisputeScreen.ts button "Dispute this payment"': { data: 'a card payment on an account statement' },
   'src/chatPaymentCard.ts group "Prepared payments"': { data: 'a payment Chat prepared' },
+  'src/chatPhase1.ts data-testid "thread"': { data: "an agent's chat open (/chats?chat=<id>), which the sweep's /chats is not" },
+  'src/chatPhase1.ts data-testid "thread-composer"': { data: "an agent's chat open (/chats?chat=<id>), which the sweep's /chats is not" },
+  'src/chatPhase1.ts data-testid "thread-request"': { data: "an agent's chat open with a request waiting for a person" },
   'src/decisionRecord.ts button "Approve"': { data: "an agent's payment waiting for a person, its approval sheet open" },
   'src/mandateAsked.ts button "Review"': { data: 'a mandate waiting for its owner' },
   'src/limitRequest.ts button "Review"': { data: "an agent's request for a higher daily limit waiting for a person" },

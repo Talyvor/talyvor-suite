@@ -45,6 +45,7 @@ import { agentEndDate } from './agentEndDate.ts'
 import { agentFunding } from './agentFunding.ts'
 import { fundRequestLink } from './fundRequestLink.ts'
 import { fundRequestPasskey } from './fundRequestPasskey.ts'
+import { chatPhase1 } from './chatPhase1.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
 import { agentKeyOwnApprovals } from './agentKeyOwnApprovals.ts'
@@ -5928,6 +5929,11 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   if (i === 4) list.push(moneyAccounts())
   if (i === 3) list.push(helpRequest(), helpComplaint(), yourDataRequest(), helpNoDeadControl())
   if (i === 2) list.push(sandboxLabelEveryScreen())
+  // B68.20 — Talyvor Chat Phase 1, once a run each, on workspaces of their own: Chats is the first screen with a waiting request
+  // first; a request approved in its agent's chat with the passkey is paid once, its decision and receipt in order; the owner and
+  // the agent write to each other (read_owner_messages, message_owner); a Room's row shows its tasks and money held and opens with
+  // no message box; and a Room message answers ROOM_MESSAGES_LATER.
+  if (i === 9) list.push(...chatPhase1())
   return list
 }
 
