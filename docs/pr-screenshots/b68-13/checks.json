@@ -1,0 +1,5 @@
+[
+ { "route": "/chats?filter=rooms" },
+ { "route": "/rooms/room_launch" },
+ { "route": "/rooms/room_launch", "dark": true }
+]

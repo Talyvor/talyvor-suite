@@ -41,6 +41,9 @@ const NORTHWIND_REQUEST = {
   ],
 }
 
+// B68.13 — this workspace in the sample's Room, as its owner.
+const ME_IN_ROOM = { workspace_id: 'ws_nicks_team', workspace_name: 'Nick’s team', role: 'owner', may_spend: true, terms_version: 1, terms_current: true, joined_at: '2026-10-12T09:00:00Z' }
+
 const SAMPLE: Record<string, unknown> = {
   // B52.46: the Join page names the workspace an invite link is to.
   '/api/invites/preview': { workspace_id: 'ws_northwind', name: 'Northwind Studio' },
@@ -108,6 +111,40 @@ const SAMPLE: Record<string, unknown> = {
       { kind: 'help', id: 'help', name: 'Talyvor Help', line: 'help', preview: 'Ask how anything in Talyvor works', at: null, waiting: 0, unread: 0 },
     ],
   },
+  // B68.13 — Rooms are on (Talyvor Chat brings them back), and the Room Chats lists, as GET /api/rooms/{id} answers it:
+  // its shared wallet holding $4,000.00 and seven tasks, three taken. It has no messages (Lens B68.12).
+  '/api/workspace/areas': { areas: ['rooms'] },
+  '/api/rooms/room_launch': {
+    id: 'room_launch', owner_workspace_id: 'ws_nicks_team', title: 'Brochure launch', topic: 'other', description: 'The spring brochure, from copy to print.',
+    visibility: 'private', status: 'open', terms_version: 1, member_count: 2, created_at: '2026-10-12T09:00:00Z', last_activity_at: '2026-10-21T15:40:00Z',
+    terms: { version: 1, split_rule: 'equal', remix_share_bps: 0, default_price_usd_micros: 0, spend_policy: 'owner_only', created_at: '2026-10-12T09:00:00Z' },
+    members: [ME_IN_ROOM, { ...ME_IN_ROOM, workspace_id: 'ws_print', workspace_name: 'Northside Print', role: 'member', may_spend: false }],
+    agents: null,
+    me: ME_IN_ROOM,
+    wallet: {
+      agent_id: 'agt_room', name: 'Room: Brochure launch', balance_ulxc: 40_000_000_000, monthly_limit_ulxc: 0, spent_this_month_ulxc: 0,
+      max_per_request_ulxc: 0, approval_above_ulxc: 0, budget_max_ulxc: -1, spend_policy: 'owner_only', may_spend: true,
+    },
+  },
+  '/api/rooms/room_launch/tasks': [
+      { id: 'task_1', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Write the cover copy', description: '', size: 's', points: 2, claimant_workspace_id: 'ws_print', claimant_workspace_name: 'Northside Print', claimed_at: '2026-10-20T11:00:00Z', created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_2', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Choose the paper', description: '', size: 's', points: 2, claimant_workspace_id: 'ws_print', claimant_workspace_name: 'Northside Print', claimed_at: '2026-10-20T11:00:00Z', created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_3', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Print proof', description: '', size: 'm', points: 5, claimant_workspace_id: 'ws_print', claimant_workspace_name: 'Northside Print', claimed_at: '2026-10-20T11:00:00Z', created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_4', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Photograph the range', description: '', size: 'm', points: 5, created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_5', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Lay out the inside pages', description: '', size: 'l', points: 8, created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_6', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Check the prices', description: '', size: 's', points: 2, created_at: '2026-10-12T09:30:00Z' },
+      { id: 'task_7', room_id: 'room_launch', poster_workspace_id: 'ws_nicks_team', title: 'Book delivery', description: '', size: 's', points: 2, created_at: '2026-10-12T09:30:00Z' },
+  ],
+  '/api/rooms/room_launch/rate-card': {
+    room_id: 'room_launch', pool_points: 100, item_cap_points: 10, updated_at: '2026-10-12T09:00:00Z',
+    sizes: [
+      { size: 's', hours: 1, points_per_hour: 2, points: 2 },
+      { size: 'm', hours: 2.5, points_per_hour: 2, points: 5 },
+      { size: 'l', hours: 4, points_per_hour: 2, points: 8 },
+    ],
+  },
+  '/api/rooms/room_launch/contributions': { contributions: [] },
+  '/api/rooms/room_launch/messages': { messages: [], more: false, events_cursor: 0 },
   // B68.9 — Research's thread as Lens answers it (B68.4): the hosting it was approved for, a print job inside its rules, and
   // today's request for Acme Hosting waiting, each with the agent's own words before its card.
   '/api/agents/agt_research/thread': {

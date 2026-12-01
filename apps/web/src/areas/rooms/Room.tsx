@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button, Input, NavIcon, cn, focusRing, inlineLink } from '@talyvor/ui'
@@ -17,7 +17,6 @@ import {
   type RoomWallet,
   type RunRefs,
   ROOMS_KEY,
-  followRoom,
   roomRefusal,
   roomsApi,
   upsertMessage,
@@ -32,13 +31,13 @@ import { RoomPoints, pointsKey } from './RoomPoints'
 import { ContributionSize, RoomRateCard } from './RoomRateCard'
 import { ContributionReviews } from './RoomReviews'
 import { RoomSharedOwnership } from './RoomSharedOwnership'
-import { RoomSpec, SpecMessage, currentSpec } from './RoomSpec'
+import { RoomSpec } from './RoomSpec'
 import { RoomTasks } from './RoomTasks'
 import { WorkspaceLabel } from '../../labels/workspace'
 
-// Room.tsx — B32.54: the room screen, for a member under the room's current terms. The conversation is fed by the
-// room's event stream (Lens B32.30 through apps/bff/rooms.go), so another member's message appears as it is posted;
-// the contributions board proposes, forks and votes on work (B32.31); and the run panel runs a contribution or a
+// Room.tsx — B32.54: the room screen, for a member under the room's current terms. B68.13: the room has no message
+// list and no message box until Talyvor Chat's encrypted groups (Lens answers ROOM_MESSAGES_LATER, B68.12); its tasks,
+// its shared wallet and its payouts are as built. The contributions board proposes, forks and votes on work (B32.31); and the run panel runs a contribution or a
 // marketplace listing on the room's budget or the member's own (B32.33), whose run message — what it cost and who
 // paid — reaches everyone in the room. The room wallet's spend this month against its budget sits at the top. B41.60:
 // the room's spec, a Docs page kept current in the conversation, and asking the room's AI, which reads it (RoomSpec.tsx).
@@ -174,133 +173,24 @@ function isRun(m: RoomMessage): m is RoomMessage & { refs: RunRefs } {
   return m.kind === 'run' && m.refs !== null && typeof (m.refs as RunRefs).pay === 'string'
 }
 
-function MessageItem({ m, me, room }: { m: RoomMessage; me: string; room?: RoomDetail }) {
+function MessageItem({ m, me }: { m: RoomMessage; me: string }) {
   const run = isRun(m)
-  const spec = room ? currentSpec([m], room) : null
   return (
     <li className={cn('flex flex-col gap-1', run && 'rounded-card border border-rule bg-raised p-3')} data-testid="room-message">
       <span className="flex items-baseline gap-2 text-caption text-muted">
         <Author ws={m.author_workspace_id} name={m.author_workspace_name} me={me} />
         {run ? <span className="font-figure text-eyebrow uppercase text-label">Run</span> : null}
         {m.kind === 'contribution' ? <span className="font-figure text-eyebrow uppercase text-label">Contribution</span> : null}
-        {spec ? <span className="font-figure text-eyebrow uppercase text-label">Spec</span> : null}
         <span className="font-figure">{formatWhen(m.created_at)}</span>
         {m.edited_at && !m.deleted_at ? <span>edited</span> : null}
       </span>
       {m.deleted_at ? (
         <span className="text-body italic text-muted">Message deleted.</span>
-      ) : spec ? (
-        <SpecMessage spec={spec} />
       ) : (
         <span className="whitespace-pre-wrap break-words text-body text-ink">{m.body}</span>
       )}
       {run ? <RunCost refs={m.refs} payer={m.author_workspace_name} me={me} /> : null}
     </li>
-  )
-}
-
-function Conversation({ room, me }: { room: RoomDetail; me: string }) {
-  const qc = useQueryClient()
-  const id = room.id
-  const page = useQuery({ queryKey: messagesKey(id), queryFn: () => roomsApi.messages(id) })
-  const [draft, setDraft] = useState('')
-  const listRef = useRef<HTMLOListElement>(null)
-  const cursor = page.data?.events_cursor
-  const ready = page.isSuccess
-
-  const upsert = (m: RoomMessage) =>
-    qc.setQueryData<MessagePage>(messagesKey(id), (p) =>
-      p ? { ...p, messages: upsertMessage(p.messages ?? [], m) } : p,
-    )
-
-  // The room's events from the cursor of the first read: each message as it is posted, edited or deleted. A
-  // contribution's message refreshes the board, and a run on the room the budget.
-  useEffect(() => {
-    if (!ready || cursor === undefined) return
-    const stop = new AbortController()
-    void followRoom(
-      id,
-      cursor,
-      (ev) => {
-        if (!ev.message) return
-        upsert(ev.message)
-        if (ev.message.kind === 'contribution') {
-          void qc.invalidateQueries({ queryKey: contributionsKey(id) })
-          void qc.invalidateQueries({ queryKey: pointsKey(id) })
-        }
-        if (isRun(ev.message) && ev.message.refs.pay === 'room')
-          void qc.invalidateQueries({ queryKey: [...ROOMS_KEY, 'room', id] })
-      },
-      stop.signal,
-    )
-    return () => stop.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one follow per room and first read
-  }, [id, ready, cursor === undefined])
-
-  const messages = page.data?.messages ?? []
-  useEffect(() => {
-    const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages.length])
-
-  const send = useMutation({
-    mutationFn: (body: string) => roomsApi.post(id, body),
-    onSuccess: (m) => {
-      upsert(m)
-      setDraft('')
-    },
-  })
-  const viewer = room.me?.role === 'viewer'
-  const submit = () => {
-    if (draft.trim() !== '' && !send.isPending && !viewer) send.mutate(draft)
-  }
-
-  return (
-    <Region index="01" label="Conversation" className="flex flex-col gap-4">
-      {page.isError ? (
-        <p className="text-body text-muted">{readFailure(page.error, 'The room’s messages')}</p>
-      ) : page.isPending ? (
-        <p className="text-body text-muted">Reading…</p>
-      ) : messages.length === 0 ? (
-        <p className="text-body text-muted">No messages yet. Send the first one below: say what you want to build.</p>
-      ) : (
-        <ol ref={listRef} aria-label="Messages" aria-live="polite" className="flex max-h-96 flex-col gap-4 overflow-y-auto pr-1">
-          {messages.map((m) => (
-            <MessageItem key={m.id} m={m} me={me} room={room} />
-          ))}
-        </ol>
-      )}
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit()
-        }}
-      >
-        <label className="flex flex-col gap-1 text-caption text-muted">
-          Message
-          <textarea
-            className={`min-h-20 w-full rounded-control border border-rule bg-surface p-3 text-body text-ink placeholder:text-faint transition-colors duration-200 hover:border-rule-strong disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
-            value={draft}
-            disabled={viewer}
-            placeholder={viewer ? 'A viewer reads the room.' : 'Write to the room'}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                submit()
-              }
-            }}
-          />
-        </label>
-        <div>
-          <Button type="submit" variant="primary" disabled={viewer || draft.trim() === '' || send.isPending}>
-            {send.isPending ? 'Sending…' : 'Send'}
-          </Button>
-        </div>
-        {send.isError ? <Note ok={false}>{roomRefusal(send.error)}</Note> : null}
-      </form>
-    </Region>
   )
 }
 
@@ -706,7 +596,6 @@ export function RoomLive({ room }: { room: RoomDetail }) {
   const me = room.me?.workspace_id ?? ''
   return (
     <>
-      <Conversation room={room} me={me} />
       <Board room={room} me={me} />
       <RunPanel room={room} me={me} />
       <RoomSpec room={room} me={me} messagesKey={messagesKey(room.id)} />

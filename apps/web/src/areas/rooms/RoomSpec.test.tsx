@@ -75,8 +75,6 @@ describe('the room’s spec', () => {
     const attached = specBody('Pricing spec', 'sp_1', 'pg_1', '2026-10-17T09:00:00Z', 'Charge per seat.', false)
     await waitFor(() => expect(bff.sent.filter((s) => s.url === '/api/rooms/room_1/messages').map((s) => s.body)).toEqual([{ body: attached }]))
     expect(await within(panel).findByText('Charge per seat.')).toBeTruthy()
-    const list = await screen.findByRole('list', { name: 'Messages' })
-    expect(within(list).getByTestId('spec-message').textContent).toContain('Attached the room’s spec: Pricing spec')
 
     // Edited in Docs; the next question carries it — the update is in the room before the ask.
     bff.page.content_text = 'Charge per seat, with a $10 floor.'
@@ -93,9 +91,5 @@ describe('the room’s spec', () => {
       ['/api/rooms/room_1/ask', { question: 'What is the floor?', model: 'gpt-4o-mini', pay: 'self' }],
     ])
     expect(within(panel).getByText('Charge per seat, with a $10 floor.')).toBeTruthy()
-    expect(within(list).getAllByTestId('spec-message').map((m) => m.textContent?.split('The page')[0])).toEqual([
-      'Attached the room’s spec: Pricing spec',
-      'Updated the room’s spec: Pricing spec',
-    ])
   })
 })

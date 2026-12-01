@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 
 // B32.54 — the room screen. The mock BFF plays Lens's room (B32.30–B32.33) for a member under its current terms: the
-// messages page and its event stream, which the test feeds as a second member posts; contributions proposed, forked
+// messages page and its event stream, which the screen must no longer read (B68.13); contributions proposed, forked
 // with their original recorded, and voted on with the latest vote counting; and a run on the room's budget, whose run
 // message carries its charge and who paid, and whose price the room wallet's month-to-date spend then counts.
 
@@ -109,6 +109,7 @@ function mockBff() {
       })
       return json({ use: { id: 'u_1' }, pay: 'room', payer_workspace_id: ME, message: m })
     }
+    if (url === '/api/rooms/room_1/tasks') return json([])
     if (url.startsWith('/api/marketplace/listings')) return json({ listings: [] })
     return new Response('null', { status: 404 })
   })
@@ -122,24 +123,21 @@ afterEach(() => {
 })
 
 describe('the room screen', () => {
-  it('shows a second member’s message as it is posted, and the member’s own', async () => {
+  // B68.13 — Rooms are back without messages until encrypted groups (Lens B68.12): the room opens with its budget, its
+  // board and its tasks, and draws no message list and no message box, and follows no message stream.
+  it('opens with its budget, board and tasks, and no message list, message box or message stream', async () => {
     const bff = mockBff()
     window.history.pushState({}, '', '/rooms/room_1')
     render(<App />)
-    const list = await screen.findByRole('list', { name: 'Messages' })
-    expect(within(list).getByText('Shall we build a pricing prompt?')).toBeTruthy()
-    // The stream is asked for what comes after the first read's cursor.
-    await waitFor(() => expect(bff.stream.push).toBeDefined())
-    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u) === `/api/rooms/room_1/events?after=${bff.cursor()}`)).toBe(true)
-
-    const theirs = bff.message(OTHER, 'I have a first draft — proposing it now.')
-    bff.stream.push!(`id: ${theirs.cursor}\ndata: ${JSON.stringify({ cursor: theirs.cursor, kind: 'message.posted', ref: theirs.id, at: '', message: theirs })}\n\n`)
-    expect(await within(list).findByText('I have a first draft — proposing it now.')).toBeTruthy()
-
-    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Great, go ahead.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await within(list).findByText('Great, go ahead.')).toBeTruthy()
-    expect(bff.sent.find((s) => s.url === '/api/rooms/room_1/messages')?.body).toEqual({ body: 'Great, go ahead.' })
+    await waitFor(() => expect(screen.getByTestId('room-budget-spent').textContent).toBe('$0.00'))
+    expect(await screen.findByRole('button', { name: 'Propose' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Tasks' })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'Messages' })).toBeNull()
+    expect(screen.queryByLabelText('Message')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    expect(screen.queryByText('Shall we build a pricing prompt?')).toBeNull()
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).startsWith('/api/rooms/room_1/events'))).toBe(false)
+    expect(bff.sent.some((s) => s.url === '/api/rooms/room_1/messages')).toBe(false)
   })
 
   it('proposes, forks and votes on a contribution, and runs it on the room with its cost and who paid', async () => {
@@ -183,28 +181,19 @@ describe('the room screen', () => {
     expect(bff.sent.find((s) => s.url === '/api/rooms/room_1/runs')?.body).toEqual({
       target: 'c_1', input: 'a seat-based CRM', variables: {}, model: '', pay: 'room',
     })
-    // The run message is in the conversation too, and the room's budget now counts it.
-    expect(within(screen.getByRole('list', { name: 'Messages' })).getAllByTestId('run-cost')[0].textContent).toBe('Cost$0.10Paid by the room')
+    // The room's budget now counts it.
     await waitFor(() => expect(screen.getByTestId('room-budget-spent').textContent).toBe('$0.10'))
   })
 
-  // B55.35 — another member's message, contribution and self-paid run read by their workspace's name, never its id.
-  it('shows another member’s messages, contributions and runs by name', async () => {
+  // B55.35 — another member's contribution reads by their workspace's name, never its id.
+  it('shows another member’s contributions by name', async () => {
     const bff = mockBff()
     bff.contributions.push({ id: 'c_9', room_id: 'room_1', listing_id: 'l_9', version: 1, kind: 'prompt', title: 'Ben’s prompt',
       author_workspace_id: OTHER, author_workspace_name: NAMES[OTHER], status: 'proposed', tally: 0, up: 0, down: 0, my_vote: 0, created_at: '2026-10-07T10:01:00Z' })
     window.history.pushState({}, '', '/rooms/room_1')
     render(<App />)
-    const list = await screen.findByRole('list', { name: 'Messages' })
-    await waitFor(() => expect(bff.stream.push).toBeDefined())
-    const run = bff.message(OTHER, 'ran a prompt “Ben’s prompt” on their own account', 'run', {
-      run: 'use', use_id: 'u_9', listing_id: 'l_9', version: 1, charge: 'billed', price_usd_micros: 100_000, pay: 'self', payer_workspace_id: OTHER,
-    })
-    bff.stream.push!(`id: ${run.cursor}\ndata: ${JSON.stringify({ cursor: run.cursor, kind: 'message.posted', ref: run.id, at: '', message: run })}\n\n`)
-    expect((await within(list).findByTestId('run-cost')).textContent).toBe('Cost$0.10Paid by Ben’s lab')
-    expect(within(list).getAllByText('Ben’s lab').length).toBeGreaterThan(1)
     const board = await screen.findByRole('list', { name: 'Contributions' })
-    expect(within(board).getByText('Ben’s lab')).toBeTruthy()
+    expect(await within(board).findByText('Ben’s lab')).toBeTruthy()
     expect(document.body.textContent).not.toContain(OTHER)
   })
 })
