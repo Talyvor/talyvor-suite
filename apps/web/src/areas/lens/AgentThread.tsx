@@ -1,0 +1,586 @@
+import { useEffect, useRef, useState } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
+import { Button, Chip, Dialog, Eyebrow, Icon, type IconName, Input, Money, Shapes, pocketFocusRing, showSnack } from '@talyvor/ui/pocket'
+import { cn, playSound } from '@talyvor/ui'
+import { useAuthMeReader } from '../../lib/authMe'
+import { isSessionExpired } from '../../lib/productState'
+import { BOOK_KEY, rulesKey } from './AgentBank'
+import { AgentFace } from './AgentFace'
+import { AgentFundingDialog } from './AgentFunding'
+import { summaryKey } from './AgentPage'
+import { approvalSheetTo } from './ApprovalSheet'
+import { CHATS_KEY } from './ChatsPage'
+import {
+  type AgentSummary,
+  type ThreadBy,
+  type ThreadItem,
+  type ThreadMessage,
+  type ThreadMoney,
+  type ThreadPage,
+  agentBankApi,
+} from './agentBankApi'
+
+// AgentThread.tsx — B68.9: a chat with an agent on the web (talyvor-chat CHAT-DESIGN.md section 3, screen 2), beside the
+// chat list. The header: the agent's face, its name, the "AI agent" label and "[job] · [balance]", the balance rolling
+// as it changes; pressing it opens the agent's page, and Money and Rules and card sit on the right. The thread is Lens's
+// timeline (GET /api/agents/{id}/thread, B68.4 through B68.6), oldest first, after the first line, which is always first.
+// What the owner and the agent write are bubbles; a receipt and a decision are solid cards drawn from Lens's own
+// records, never bubbles. A request waiting is one "Needs your yes" row that opens today's approval sheet until B68.10
+// draws the request card. The composer's money button opens "[Name]'s money", whose entries open today's sheets and
+// pages; the message box posts to /api/agents/{id}/messages and the agent's reply shows when it lands. Opening the chat
+// marks it read. Writing moves no money.
+
+export const threadKey = (id: string) => ['agent-thread', id] as const
+
+/** The agent's reply is looked for this often after a message is sent, for at most REPLY_WAIT_MS. */
+export const REPLY_POLL_MS = 2_500
+export const REPLY_WAIT_MS = 90_000
+
+/** The first line of an agent's chat, always first (CHAT-DESIGN.md section 4, approved). */
+export const firstLine = (name: string) => `${name} is an AI agent. Talyvor’s agent service and the company that runs its AI read what you write here.`
+
+/** An amount of the thread's, in its currency: LXC in µLXC, every other in minor units. */
+function Amount({ m }: { m: ThreadMoney }) {
+  return m.currency === 'LXC' ? <Money ulxc={m.minor} /> : <Money minor={m.minor} currency={m.currency} />
+}
+
+/** The signs of the currencies an agent holds, for the money button. */
+const SIGNS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$' }
+
+/** The agent's currency sign, in display type on the money button ("€"); the code where there is no sign. */
+export function currencySign(currency: string): string {
+  return SIGNS[currency.toUpperCase()] ?? currency.toUpperCase()
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+
+/** A day pill's words: "Today", "Yesterday", or the date ("12 Nov"). */
+export function dayPill(at: string, now: Date = new Date()): string {
+  const d = new Date(at)
+  if (dayKey(d) === dayKey(now)) return 'Today'
+  const y = new Date(now)
+  y.setDate(now.getDate() - 1)
+  if (dayKey(d) === dayKey(y)) return 'Yesterday'
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** "12 Nov at 14:05", or "today at 09:41". */
+function when(at: string, now: Date = new Date()): string {
+  const d = new Date(at)
+  const day = dayKey(d) === dayKey(now) ? 'today' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return `${day} at ${clock(at)}`
+}
+
+/** What paid a receipt, as its card's small line says it. */
+const RAIL: Record<string, string> = { card: 'Card', account: 'Account', lxc: 'Credits', marketplace_bill: 'Marketplace bill' }
+
+/** The thread in the order Lens keeps it, with a day pill before the first item of each day. */
+export function threadRows(items: ThreadItem[], now: Date = new Date()): ({ day: string; key: string } | { item: ThreadItem; key: string })[] {
+  const rows: ({ day: string; key: string } | { item: ThreadItem; key: string })[] = []
+  let last = ''
+  items.forEach((item, i) => {
+    const k = dayKey(new Date(item.at))
+    if (k !== last) {
+      rows.push({ day: dayPill(item.at, now), key: `day:${k}` })
+      last = k
+    }
+    rows.push({ item, key: `${item.kind}:${item.message?.id ?? item.request?.approval_id ?? item.receipt?.id ?? i}:${i}` })
+  })
+  return rows
+}
+
+/** The owner's message waiting for the agent's reply: answered once an agent message comes after it, or Lens stopped it. */
+export function answered(items: ThreadItem[], sent: string): boolean {
+  const at = items.findIndex((it) => it.kind === 'message' && it.message?.id === sent)
+  if (at < 0) return false
+  if (items[at].message?.stopped) return true
+  return items.slice(at + 1).some((it) => it.kind === 'message' && it.message?.author === 'agent')
+}
+
+function FirstLine({ name }: { name: string }) {
+  return (
+    <p
+      data-testid="thread-first-line"
+      className="mx-auto flex max-w-80 items-start gap-2 rounded-card-tight bg-cloud px-3.5 py-2.5 text-center text-caption text-ink-2 shadow-edge"
+    >
+      <span className="mt-0.5 shrink-0 text-ink-3">
+        <Icon name="eye" size={15} />
+      </span>
+      <span>{firstLine(name)}</span>
+    </p>
+  )
+}
+
+function DayPill({ day }: { day: string }) {
+  return (
+    <p data-testid="thread-day" className="mx-auto rounded-pill bg-cloud px-3 py-1 text-micro font-semibold text-ink-2 shadow-edge">
+      {day}
+    </p>
+  )
+}
+
+function Bubble({ m }: { m: ThreadMessage }) {
+  const mine = m.author === 'owner'
+  return (
+    <div data-testid="thread-bubble-row" className={cn('grid max-w-130 gap-1', mine ? 'ml-10 justify-self-end' : 'mr-10 justify-self-start')}>
+      <div
+        data-testid="thread-bubble"
+        data-author={m.author}
+        className={cn(
+          'grid gap-1 rounded-bubble px-4 py-2.5 text-reading',
+          mine ? 'rounded-br-tick bg-primary text-on-primary' : 'rounded-bl-tick bg-cloud text-ink shadow-edge',
+        )}
+      >
+        <p className="whitespace-pre-wrap break-words">{m.body}</p>
+        <span className={cn('justify-self-end font-figure text-micro', mine ? 'text-on-primary opacity-75' : 'text-ink-3')}>
+          {clock(m.created_at)}
+          {mine ? (
+            <span aria-label="Sent" className="ml-1 inline-flex align-middle">
+              <Icon name="check" size={13} />
+            </span>
+          ) : null}
+        </span>
+      </div>
+      {m.stopped ? (
+        <p data-testid="thread-stopped" className="justify-self-end text-caption text-ink-2">
+          {m.stopped}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** Whose yes it was, in a card's words: "you" when it is the person signed in. */
+function byYou(by: ThreadBy | null | undefined, me: string | undefined): boolean {
+  return !!by && (by.kind === 'owner' || by.kind === 'role') && !!me && by.user_id === me
+}
+
+/** The solid card frame money is drawn in: never a bubble. */
+function Solid({ children, testid, wide }: { children: React.ReactNode; testid: string; wide: 'receipt' | 'request' }) {
+  return (
+    <div
+      data-testid={testid}
+      data-solid="true"
+      className={cn(
+        'grid w-full justify-self-start gap-2 rounded-solid bg-page p-4 shadow-pocket',
+        wide === 'receipt' ? 'max-w-79.5 wide:max-w-90' : 'max-w-85 wide:max-w-95',
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Receipt({ item, agentId, agentName, me }: { item: ThreadItem; agentId: string; agentName: string; me: string | undefined }) {
+  const r = item.receipt
+  const location = useLocation()
+  if (!r) return null
+  // Open: a payment its owner approved opens the approval it used, which shows the payment and its proof (today's
+  // sheet); one inside its rules opens the agent's page, whose statement lists it.
+  const open = r.approved && r.approval_id ? approvalSheetTo(location, r.approval_id) : `/agents/${encodeURIComponent(agentId)}`
+  return (
+    <Solid testid="thread-receipt" wide="receipt">
+      <span className="flex items-center gap-2">
+        <span className="text-ink-3">
+          <Icon name="invoices" size={16} />
+        </span>
+        <Eyebrow className="flex-1">Receipt</Eyebrow>
+        <Chip tone="good" dot>
+          Paid
+        </Chip>
+      </span>
+      <span className="font-display text-pocket-question font-bold leading-none text-ink">
+        <Amount m={r.amount} />
+      </span>
+      <span className="text-reading text-ink-2">
+        to <span className="font-semibold text-ink">{r.payee.name}</span>
+      </span>
+      <span className="text-body text-ink-3">{`${RAIL[r.rail] ?? 'Payment'} · ${when(item.at)}`}</span>
+      <span className="mt-1 flex items-center gap-2 border-t border-dashed border-line pt-2.5 text-body">
+        <span className="text-ink-3">
+          <Icon name="check" size={16} />
+        </span>
+        <span className="flex-1 text-ink">{r.approved ? (byYou(r.by, me) ? 'Approved by you' : 'Approved') : `Inside ${agentName}’s rules`}</span>
+        <Link to={open} data-testid="thread-receipt-open" className={cn('inline-flex items-center gap-1 font-semibold text-ink', pocketFocusRing)}>
+          Open
+          <Icon name="chev" size={14} />
+        </Link>
+      </span>
+    </Solid>
+  )
+}
+
+/** Until B68.10 draws the request card, a request waiting is one row that opens today's approval sheet. */
+function Waiting({ item }: { item: ThreadItem }) {
+  const q = item.request
+  const location = useLocation()
+  if (!q) return null
+  return (
+    <Link
+      to={approvalSheetTo(location, q.approval_id)}
+      data-testid="thread-waiting"
+      data-solid="true"
+      className={cn(
+        'flex w-full max-w-85 items-center gap-3 justify-self-start rounded-solid bg-page p-4 shadow-pocket transition-colors duration-fast hover:bg-cloud wide:max-w-95',
+        pocketFocusRing,
+      )}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-tangerine-50 text-tangerine-ink">
+        <Icon name="check" size={18} />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="font-semibold text-tangerine-ink">Needs your yes</span>
+        <span className="truncate text-body text-ink">
+          <Amount m={q.amount} />
+          {q.payee?.name ? ` to ${q.payee.name}` : q.model ? ` for ${q.model}` : ''}
+        </span>
+      </span>
+      <Icon name="chev" size={16} />
+    </Link>
+  )
+}
+
+function Decision({ item, me }: { item: ThreadItem; me: string | undefined }) {
+  const q = item.request
+  if (!q) return null
+  const you = byYou(q.by, me)
+  const [head, chip, tone] =
+    q.outcome === 'approved'
+      ? [you ? 'Approved by you' : 'Approved', 'Approved', 'good' as const]
+      : q.outcome === 'declined'
+        ? [you ? 'Declined by you' : 'Declined', 'Declined', 'bad' as const]
+        : ['Expired', 'Expired', 'plain' as const]
+  const to = q.payee?.name ? ` to ${q.payee.name}` : q.model ? ` for ${q.model}` : ''
+  const after = q.outcome === 'approved' && q.decided_at ? ` · ${when(q.decided_at)}` : ' · Nothing was sent'
+  return (
+    <Solid testid="thread-decision" wide="request">
+      <span className="flex items-center gap-2">
+        <Eyebrow className="flex-1">{head}</Eyebrow>
+        <Chip tone={tone} dot>
+          {chip}
+        </Chip>
+      </span>
+      <span className="text-body text-ink">
+        <span className="font-semibold">
+          <Amount m={q.amount} />
+        </span>
+        {to}
+        {after}
+      </span>
+    </Solid>
+  )
+}
+
+/** "[Name]'s money": Add money, Take back, Change a limit and Pause, each opening today's sheets and pages unchanged. */
+function MoneySheet({ s, open, onClose, currency }: { s: AgentSummary; open: boolean; onClose: () => void; currency?: string }) {
+  const { agent } = s
+  const qc = useQueryClient()
+  const [moving, setMoving] = useState<'to_agent' | 'to_company' | null>(null)
+  const rules = useQuery({ queryKey: rulesKey(agent.id), queryFn: () => agentBankApi.rules(agent.id), enabled: open })
+  const account = pickAccount(s)
+  const pause = useMutation({
+    mutationFn: () => agentBankApi.pause(agent.id, 'paused from its chat'),
+    onSuccess: () => {
+      playSound('pause')
+      showSnack({ title: `${agent.name} is paused`, line: 'Talyvor refuses its next request or payment until you resume it.' })
+      onClose()
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: BOOK_KEY }),
+  })
+  const live = !agent.archived_at
+  const row = cn('flex min-h-16 w-full items-center gap-3 rounded-inset px-2 py-2 text-left transition-colors duration-fast hover:bg-cloud', pocketFocusRing)
+  const choice = (icon: IconName, title: string, line: string) => (
+    <>
+      <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-cloud-2 text-ink">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="font-semibold text-ink">{title}</span>
+        <span className="text-body text-ink-3">{line}</span>
+      </span>
+      <Icon name="chev" size={16} />
+    </>
+  )
+  const above = rules.data?.approval_above_ulxc ?? 0
+  return (
+    <>
+      <Dialog open={open && moving === null} onClose={onClose} title={`${agent.name}’s money`}>
+        <div className="grid gap-3" data-testid="thread-money-sheet">
+          {account ? (
+            <p className="text-body text-ink-2">
+              {agent.name} holds <Money minor={account.balance_minor} currency={account.currency} />
+              {above > 0 ? (
+                <>
+                  {' '}
+                  and pays up to <Money ulxc={above} /> on its own.
+                </>
+              ) : (
+                '.'
+              )}
+            </p>
+          ) : null}
+          <div className="grid gap-1">
+            {live ? (
+              <button type="button" className={row} onClick={() => setMoving('to_agent')}>
+                {choice('plus', 'Add money', 'From your account')}
+              </button>
+            ) : null}
+            {live ? (
+              <button type="button" className={row} onClick={() => setMoving('to_company')}>
+                {choice('arrow', 'Take back', 'Into your account')}
+              </button>
+            ) : null}
+            <Link to={`/agents/${encodeURIComponent(agent.id)}/rules`} className={row} onClick={onClose}>
+              {choice('sheet', 'Change a limit', 'Per payment, per day, per month')}
+            </Link>
+            {live && !agent.paused_at ? (
+              <button type="button" className={row} disabled={pause.isPending} onClick={() => pause.mutate()}>
+                {choice('pause', `Pause ${agent.name}`, 'It pays nothing until you resume it')}
+              </button>
+            ) : null}
+          </div>
+          {pause.isError ? (
+            <p role="alert" className="text-caption text-ink">
+              {isSessionExpired(pause.error) ? `${agent.name} is still running. Sign in again, then try once more.` : `${agent.name} is still running. You can try again.`}
+            </p>
+          ) : null}
+        </div>
+      </Dialog>
+      {moving ? (
+        <AgentFundingDialog
+          agent={agent}
+          direction={moving}
+          currency={currency}
+          onClose={() => {
+            setMoving(null)
+            onClose()
+          }}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** The account the header's balance and the money button's sign are in: its rules' currency, else its first. */
+function pickAccount(s: AgentSummary) {
+  const accounts = s.currency_accounts ?? []
+  return accounts.find((a) => a.currency === s.agent.fiat_currency) ?? accounts[0] ?? null
+}
+
+function Header({ s, onMoney }: { s: AgentSummary; onMoney: () => void }) {
+  const { agent } = s
+  const account = pickAccount(s)
+  const paused = !!agent.paused_at || !!s.all_paused_at
+  const job = paused ? 'Paused' : agent.description?.trim() || ''
+  const page = `/agents/${encodeURIComponent(agent.id)}`
+  return (
+    <div className="flex min-h-14.5 flex-wrap items-center gap-3" data-testid="thread-header">
+      <Link to={page} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-control', pocketFocusRing)} data-testid="thread-agent">
+        <AgentFace agent={agent} size={44} />
+        <span className="grid min-w-0 gap-0.5">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-display text-head font-bold text-ink">{agent.name}</span>
+            <span data-testid="chat-label" className="inline-flex h-5 shrink-0 items-center gap-1 rounded-pill px-1.5 text-caption text-ink-2 shadow-edge">
+              <Icon name="agents" size={13} />
+              AI agent
+            </span>
+          </span>
+          <span className="truncate text-body text-ink-2" data-testid="thread-agent-line">
+            {job}
+            {job && account ? ' · ' : null}
+            {account ? <Money minor={account.balance_minor} currency={account.currency} /> : null}
+          </span>
+        </span>
+      </Link>
+      {/* The web adds Money and Rules and card; on a phone the composer's money button is the way in. */}
+      <div className="hidden shrink-0 gap-2 wide:flex">
+        <Button variant="secondary" onClick={onMoney} icon={<span className="font-display font-bold">{currencySign(account?.currency ?? agent.fiat_currency ?? 'EUR')}</span>}>
+          Money
+        </Button>
+        <Button variant="secondary" asChild>
+          <Link to={page} className="inline-flex items-center gap-2">
+            <Icon name="sheet" size={18} />
+            Rules and card
+          </Link>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function Composer({ s, items, onMoney }: { s: AgentSummary; items: ThreadItem[]; onMoney: () => void }) {
+  const { agent } = s
+  const qc = useQueryClient()
+  const [text, setText] = useState('')
+  const [waitingFor, setWaitingFor] = useState<string | null>(null)
+  const sign = currencySign(pickAccount(s)?.currency ?? agent.fiat_currency ?? 'EUR')
+  const write = useMutation({
+    mutationFn: (body: string) => agentBankApi.writeToAgent(agent.id, body),
+    onSuccess: (m) => {
+      setText('')
+      setWaitingFor(m.id)
+      void qc.invalidateQueries({ queryKey: threadKey(agent.id) })
+    },
+  })
+  // Look for the agent's reply while it is being written, then stop: once it lands, or after REPLY_WAIT_MS.
+  const replied = waitingFor !== null && answered(items, waitingFor)
+  useEffect(() => {
+    if (waitingFor === null || replied) return
+    const tick = setInterval(() => void qc.invalidateQueries({ queryKey: threadKey(agent.id) }), REPLY_POLL_MS)
+    return () => clearInterval(tick)
+  }, [waitingFor, replied, agent.id, qc])
+  useEffect(() => {
+    if (waitingFor === null) return
+    const stop = setTimeout(() => setWaitingFor(null), REPLY_WAIT_MS)
+    return () => clearTimeout(stop)
+  }, [waitingFor])
+  const body = text.trim()
+  const send = () => {
+    if (body !== '' && !write.isPending) write.mutate(body)
+  }
+  return (
+    <div className="grid gap-1.5 pb-3" data-testid="thread-composer">
+      <form
+        className="flex items-center gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+      >
+        <button
+          type="button"
+          aria-label={`${agent.name}’s money`}
+          data-testid="thread-money"
+          onClick={onMoney}
+          className={cn('grid size-13 shrink-0 place-items-center rounded-pill bg-page font-display text-title font-bold text-ink shadow-pocket', pocketFocusRing)}
+        >
+          {sign}
+        </button>
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={4000}
+          placeholder={`Message ${agent.name}`}
+          aria-label={`Message ${agent.name}`}
+          className="h-13 min-w-0 flex-1 rounded-pill pl-5 pr-1.5"
+          unit={
+            <button
+              type="submit"
+              aria-label="Send"
+              aria-describedby={body === '' ? `${agent.id}-send-why` : undefined}
+              disabled={body === '' || write.isPending}
+              className={cn('grid size-11 shrink-0 place-items-center rounded-pill bg-primary text-on-primary transition-opacity duration-fast disabled:opacity-40', pocketFocusRing)}
+            >
+              <Icon name="arrow" size={20} className="-rotate-90" />
+            </button>
+          }
+        />
+      </form>
+      <span id={`${agent.id}-send-why`} className="sr-only">
+        Write a message first.
+      </span>
+      {write.isError ? (
+        <p role="alert" className="text-caption text-ink">
+          {isSessionExpired(write.error) ? 'Not sent. Sign in again, then try once more.' : 'Not sent. You can try again.'}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export const threadQuery = (id: string) => ({
+  queryKey: threadKey(id),
+  queryFn: ({ pageParam }: { pageParam: string }) => agentBankApi.thread(id, pageParam || undefined),
+  initialPageParam: '',
+  getNextPageParam: (last: ThreadPage) => last.next_cursor || undefined,
+})
+
+/** A chat with agent `id`, beside the chat list. */
+export function AgentThread({ id }: { id: string }) {
+  const qc = useQueryClient()
+  const me = useAuthMeReader().data?.user?.sub
+  const summary = useQuery({ queryKey: summaryKey(id), queryFn: () => agentBankApi.summary(id), retry: false })
+  const thread = useInfiniteQuery(threadQuery(id))
+  const [money, setMoney] = useState(false)
+  // Pages arrive newest first; each is oldest first within itself.
+  const items = [...(thread.data?.pages ?? [])].reverse().flatMap((p) => p.items ?? [])
+  const newest = items.at(-1)
+  const newestKey = newest ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id}:${newest.request?.outcome ?? ''}` : ''
+
+  // Opening the chat marks it read, and so does each item that lands while it is open; the list's counts follow.
+  const read = useMutation({
+    mutationFn: () => agentBankApi.readThread(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: CHATS_KEY }),
+  })
+  const { mutate: markRead } = read
+  useEffect(() => {
+    if (thread.isSuccess) markRead()
+  }, [id, newestKey, thread.isSuccess, markRead])
+
+  // Money that moved in the thread rolls the header's balance; the thread sits at its newest item.
+  const scroller = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!newestKey) return
+    void qc.invalidateQueries({ queryKey: summaryKey(id) })
+    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [newestKey, id, qc])
+
+  const s = summary.data
+  return (
+    <section data-design="pocket" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-testid="agent-thread" data-agent={id}>
+      {summary.isError ? (
+        <p className="text-body text-ink-2">
+          {isSessionExpired(summary.error) ? 'This agent can’t be read until you sign in again.' : 'This agent could not be read just now. Nothing changed.'}
+        </p>
+      ) : !s ? (
+        <Shapes rows={2} />
+      ) : (
+        <Header s={s} onMoney={() => setMoney(true)} />
+      )}
+      <div ref={scroller} className="grid min-h-0 flex-1 content-start gap-1.75 overflow-y-auto pb-2 pr-1" data-testid="thread">
+        {s ? <FirstLine name={s.agent.name} /> : null}
+        {thread.hasNextPage ? (
+          <button
+            type="button"
+            onClick={() => void thread.fetchNextPage()}
+            disabled={thread.isFetchingNextPage}
+            className={cn('mx-auto rounded-pill px-3 py-1 text-micro font-semibold text-ink-2 transition-colors duration-fast hover:bg-cloud', pocketFocusRing)}
+          >
+            Earlier
+          </button>
+        ) : null}
+        {thread.isError ? (
+          <div role="alert" className="grid justify-items-start gap-2">
+            <p className="text-body text-ink-2">
+              {isSessionExpired(thread.error) ? 'This chat can’t be read until you sign in again.' : 'This chat could not be read just now.'}
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => void thread.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : thread.isPending ? (
+          <Shapes rows={3} />
+        ) : (
+          threadRows(items).map((r) =>
+            'day' in r ? (
+              <DayPill key={r.key} day={r.day} />
+            ) : r.item.kind === 'message' && r.item.message ? (
+              <Bubble key={r.key} m={r.item.message} />
+            ) : r.item.kind === 'receipt' ? (
+              <Receipt key={r.key} item={r.item} agentId={id} agentName={s?.agent.name ?? ''} me={me} />
+            ) : r.item.kind === 'request' ? (
+              <Waiting key={r.key} item={r.item} />
+            ) : r.item.kind === 'decision' ? (
+              <Decision key={r.key} item={r.item} me={me} />
+            ) : null,
+          )
+        )}
+      </div>
+      {s ? <Composer s={s} items={items} onMoney={() => setMoney(true)} /> : null}
+      {s ? <MoneySheet s={s} open={money} onClose={() => setMoney(false)} currency={pickAccount(s)?.currency} /> : null}
+    </section>
+  )
+}

@@ -151,6 +151,13 @@ const ICONS = {
     </>
   ),
   check: <path d="M6 12.5l4 4 8-9" />,
+  // B68.9 — the first line of an agent's chat: who reads what you write there (CHAT-DESIGN.md section 3).
+  eye: (
+    <>
+      <path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </>
+  ),
   x: <path d="m7 7 10 10M17 7 7 17" />,
   clock: (
     <>

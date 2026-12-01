@@ -78,6 +78,7 @@ const NOT_LINKS: Record<string, string> = {
 const BLOCK_LINKS: Record<string, string> = {
   'packages/ui/src/pocket/Row.tsx': 'a Pocket row that is one link tints on hover, as Pocket Live\'s rows do (B61.72)',
   'apps/web/src/areas/lens/ChatsPage.tsx': 'a chat in the list and a choice under New are each one link that tints on hover (B68.8)',
+  'apps/web/src/areas/lens/AgentThread.tsx': 'a request waiting in a chat is one solid row, one link that tints on hover (B68.9)',
 }
 
 describe('every inline link in the product takes the one shape', () => {

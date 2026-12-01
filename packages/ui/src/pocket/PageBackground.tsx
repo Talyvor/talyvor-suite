@@ -28,6 +28,8 @@ export interface PageBackgroundProps {
   hues: BackgroundHues
   /** B61.129 — every agent is paused, or the agent whose page it is: the streams slow to a stop and turn grey. */
   still?: boolean
+  /** B68.9 — a screen for reading, a chat with an agent: the streams run at alpha .22 (CHAT-DESIGN.md section 3). */
+  reading?: boolean
   className?: string
 }
 
@@ -278,7 +280,7 @@ function useWindowHues(hues: BackgroundHues) {
  * everything in its frame. It is aria-hidden and never takes a press (pointer-events: none), so a top-bar button over it
  * answers as it did. With reduced motion the washes and the sheen stand at their first frame and the streams are still.
  */
-export function PageBackground({ hues, still = false, className }: PageBackgroundProps) {
+export function PageBackground({ hues, still = false, reading = false, className }: PageBackgroundProps) {
   const canvas = useRef<HTMLCanvasElement | null>(null)
   useStreams(canvas, hues, still)
   useWindowHues(hues)
@@ -287,6 +289,7 @@ export function PageBackground({ hues, still = false, className }: PageBackgroun
       aria-hidden="true"
       data-background="streams"
       data-still={still ? 'true' : undefined}
+      data-reading={reading ? 'true' : undefined}
       className={cn('pk-bg', className)}
       style={{ '--h1': hues[0], '--h2': hues[1] } as React.CSSProperties}
     >
