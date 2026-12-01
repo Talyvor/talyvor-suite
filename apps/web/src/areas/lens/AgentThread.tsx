@@ -8,6 +8,7 @@ import { isSessionExpired } from '../../lib/productState'
 import { APPROVALS_KEY, BOOK_KEY, OnThePhone, rulesKey, useKeys } from './AgentBank'
 import { AgentFace } from './AgentFace'
 import { AgentFundingDialog } from './AgentFunding'
+import { agentCardTo } from './AgentProfile'
 import { summaryKey } from './AgentPage'
 import { decideApproval, expiresText, refusal } from './ApprovalSheet'
 import { approvalSheetTo } from './ApprovalSheet'
@@ -25,7 +26,7 @@ import {
 
 // AgentThread.tsx — B68.9: a chat with an agent on the web (talyvor-chat CHAT-DESIGN.md section 3, screen 2), beside the
 // chat list. The header: the agent's face, its name, the "AI agent" label and "[job] · [balance]", the balance rolling
-// as it changes; pressing it opens the agent's page, and Money and Rules and card sit on the right. The thread is Lens's
+// as it changes; pressing it opens the agent card (B68.11), and Money and Rules and card sit on the right. The thread is Lens's
 // timeline (GET /api/agents/{id}/thread, B68.4 through B68.6), oldest first, after the first line, which is always first.
 // What the owner and the agent write are bubbles; a receipt and a decision are solid cards drawn from Lens's own
 // records, never bubbles. A request waiting is its request card (B68.10): Approve and Decline make today's approval
@@ -502,7 +503,7 @@ function Header({ s, onMoney }: { s: AgentSummary; onMoney: () => void }) {
   const page = `/agents/${encodeURIComponent(agent.id)}`
   return (
     <div className="flex min-h-14.5 flex-wrap items-center gap-3" data-testid="thread-header">
-      <Link to={page} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-control', pocketFocusRing)} data-testid="thread-agent">
+      <Link to={agentCardTo(agent.id)} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-control', pocketFocusRing)} data-testid="thread-agent">
         <AgentFace agent={agent} size={44} />
         <span className="grid min-w-0 gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">

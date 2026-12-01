@@ -1,0 +1,4 @@
+[
+ { "route": "/chats/agent/agt_research" },
+ { "route": "/chats/agent/agt_research", "dark": true }
+]

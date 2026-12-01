@@ -76,6 +76,7 @@ const PINNED: Readonly<Record<string, string>> = {
   // agents with their filter), /pay opens Pay: each names the page it lands on.
   '/': 'Chats',
   '/chats': 'Chats',
+  '/chats/agent/:id': 'Chats', // B68.11: the agent card, in the right panel over Chats
   '/money': 'Money',
   '/pay': 'Pay',
   '/overview': 'Overview',
