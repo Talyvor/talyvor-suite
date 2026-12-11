@@ -35,6 +35,9 @@ overrides:
   hono@<4.13.16: ^4.13.16
   # B43.54 — dompurify <3.5.0 (GHSA-hrxw-jjj6-2g2j) also reaches apps/web through mermaid, whose range (^3.4.17) takes the fix.
   dompurify@<3.5.0: ^3.5.0
+  # B43.59 — cross-spawn <7.1.1 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) comes in through
+  # eslint and @modelcontextprotocol/sdk, whose ranges take the fixed releases.
+  cross-spawn@<7.1.2: ^7.1.2
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:
@@ -49,7 +52,3 @@ auditConfig:
     # build and test time only, on the repo's own globs): no patched picomatch release exists (4.0.7 is the latest, 17 Nov
     # 2026). Drop this line and refresh the lockfile once a release >=4.0.8 is past minimumReleaseAge.
     - GHSA-fc5q-39xc-vjpf
-    # B17.611 — cross-spawn <7.1.0, command injection on Windows when spawning batch files (via eslint, lint-time only, on
-    # Linux and macOS): 7.1.0 (28 Nov 2026) is younger than minimumReleaseAge. Drop this line and refresh the lockfile once
-    # it is seven days old (5 Dec 2026).
-    - GHSA-ghv9-86vm-4v8m
