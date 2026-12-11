@@ -6,6 +6,7 @@
 // Pushes arrive through /sw.js, subscribed with the key Lens serves.
 
 import { playSound } from '@talyvor/ui'
+import { isSessionExpired } from '../../lib/productState'
 import {
   type Agent,
   AgentBankError,
@@ -23,6 +24,7 @@ import {
   type PayoutBatch,
   type PersonPayment,
   type PersonPaymentRequest,
+  type RoomPayoutRequest,
   type RecoveryPasskey,
   refusalText,
   type ScheduleEdit,
@@ -166,6 +168,27 @@ export async function payPersonSigned(body: PersonPaymentRequest): Promise<Perso
 export async function approvePayoutSigned(batchID: string): Promise<PayoutBatch> {
   const c = await agentBankApi.payoutChallenge(batchID)
   return agentBankApi.approvePayout(batchID, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B68.70 — a Room's payout is signed as a payout batch is (Lens B68.69): once the workspace has a passkey, Face ID asks
+ * here over the challenge naming this payout, every share and its total, under the payout's own Idempotency-Key, and
+ * nothing is paid without it. With none, it pays as before.
+ */
+export async function payOutRoomSigned(roomID: string, body: RoomPayoutRequest, key: string) {
+  const c = await agentBankApi.roomPayoutChallenge(roomID, body, key)
+  return agentBankApi.payOutRoom(roomID, body, key, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/** B68.70 — why a Room's payout did not pay, said so: a cancelled passkey, Lens refusing it unsigned, or what Lens said. */
+export function roomPayoutRefusal(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'NotAllowedError') return 'Cancelled. Nothing was paid.'
+  if (err instanceof AgentBankError && err.status === 403 && err.sentence.includes('signs its payments')) {
+    return 'Sign this payout with your passkey or on your phone. Nothing was paid.'
+  }
+  if (isSessionExpired(err)) return 'Nothing was paid. Sign in again.'
+  if (err instanceof AgentBankError && err.status < 500 && err.sentence) return `${refusalText(err)} Nothing was paid.`
+  return 'Nothing was paid. You can try again.'
 }
 
 /**

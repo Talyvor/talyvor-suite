@@ -13,7 +13,9 @@ import (
 //	PUT  /api/money/payout-details    {asset, holder, iban, bic} or {asset: "USDC", holder, network: "base", address}
 //	GET  /api/money/earnings-payouts  the payouts the workspace made or was paid, newest first (B28.59: ?format=csv as a CSV)
 //	POST /api/rooms/{id}/payouts      {amount_minor, currency, shares}, under an Idempotency-Key: the room's wallet pays
-//	                                  its members as the room's terms split it; one without verified details is held
+//	                                  its members as the room's terms split it; one without verified details is held.
+//	                                  B68.70: once the workspace has a key, the body carries "assertion" (Lens B68.69)
+//	POST /api/rooms/{id}/payouts/challenge  the same body and Idempotency-Key: the challenge that payout is signed over
 //
 // Lens decides who may (the workspace's owner or an admin; a room's payout, only its owner) and its sentence reaches
 // the screen. Each body is rebuilt from the fields named here, and bank details are never logged: the relay logs only
@@ -56,20 +58,33 @@ func (a *app) handleMoneyEarningsPayouts(w http.ResponseWriter, r *http.Request,
 }
 
 // handleRoomPayouts — POST /api/rooms/{id}/payouts. The relay forwards the screen's Idempotency-Key, which Lens
-// requires, so a retried click pays once.
-func (a *app) handleRoomPayouts(w http.ResponseWriter, r *http.Request, t tenant) {
+// requires, so a retried click pays once. B68.70: once the workspace has a passkey or a device key, Lens pays only with
+// "assertion", that key's signature over the payout's own challenge (Lens B68.69), so it goes up exactly as sent; and
+// POST /api/rooms/{id}/payouts/challenge relays the same body under the same key for the challenge Lens builds from it.
+func (a *app) handleRoomPayouts(challenge bool) func(http.ResponseWriter, *http.Request, tenant) {
+	return func(w http.ResponseWriter, r *http.Request, t tenant) {
+		a.roomPayout(w, r, t, challenge)
+	}
+}
+
+func (a *app) roomPayout(w http.ResponseWriter, r *http.Request, t tenant, challenge bool) {
 	if r.Method != http.MethodPost {
 		methodNotAllowed(w, http.MethodPost)
 		return
 	}
-	path, ok := roomPath(w, r, "/payouts", false)
+	rest := "/payouts"
+	if challenge {
+		rest += "/challenge"
+	}
+	path, ok := roomPath(w, r, rest, false)
 	if !ok {
 		return
 	}
 	var in struct {
-		AmountMinor int64          `json:"amount_minor"`
-		Currency    string         `json:"currency"`
-		Shares      map[string]int `json:"shares,omitempty"`
+		AmountMinor int64           `json:"amount_minor"`
+		Currency    string          `json:"currency"`
+		Shares      map[string]int  `json:"shares,omitempty"`
+		Assertion   json.RawMessage `json:"assertion,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32<<10)).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})

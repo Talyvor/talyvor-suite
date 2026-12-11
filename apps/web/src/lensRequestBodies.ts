@@ -1862,7 +1862,7 @@ export const LENS_BODIES: LensBody[] = [
     route: "POST /v1/rooms/{roomID}/payouts",
     file: "apps/bff/money_earnings.go",
     kind: "anon-struct",
-    fn: "func (a *app) handleRoomPayouts(",
+    fn: "func (a *app) roomPayout(",
     anchor: "var in struct {",
     upstreamFile: "cmd/lens/money_earnings_handler.go",
     upstreamAnchor:
