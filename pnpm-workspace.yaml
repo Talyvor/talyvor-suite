@@ -33,6 +33,9 @@ overrides:
   # ranges (^2.0.5, ^4.11.4) already take the fixed releases.
   '@hono/node-server@<2.1.6': ^2.1.6
   hono@<4.13.16: ^4.13.16
+  # B43.56 — ws >=8.0.0 <8.23.0 (GHSA-37g9-w4hg-h9qr) reaches e2e through openai, whose peer range (^8.18.0) already
+  # takes the fixed release.
+  ws@>=8.0.0 <8.23.0: ^8.23.0
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:
