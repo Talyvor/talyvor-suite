@@ -35,6 +35,8 @@ overrides:
   hono@<4.13.16: ^4.13.16
   # B43.51 — cross-spawn <7.1.0 (GHSA-ghv9-86vm-4v8m) reaches eslint (lint) and @modelcontextprotocol/sdk (e2e), both on ^7.0.
   cross-spawn@<7.1.0: ^7.1.0
+  # B43.54 — dompurify <3.5.0 (GHSA-hrxw-jjj6-2g2j) also reaches apps/web through mermaid, whose range (^3.4.17) takes the fix.
+  dompurify@<3.5.0: ^3.5.0
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:

@@ -218,6 +218,7 @@ async function drawDiagram(code: string, host: HTMLElement, dark: boolean): Prom
     FORBID_TAGS: ['a', 'image', 'foreignObject'],
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!drawn) return null
   for (const el of Array.from(drawn.querySelectorAll('*'))) {
     if (el.localName === 'style') el.textContent = insideOnly(el.textContent ?? '', id)
     if (el instanceof SVGElement || el instanceof HTMLElement) {

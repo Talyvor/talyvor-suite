@@ -16,7 +16,7 @@
     "@talyvor/ui": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
     "clsx": "^2.1.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "katex": "^0.19.0",
     "lowlight": "^3.3.0",
     "mermaid": "^12.1.0",
