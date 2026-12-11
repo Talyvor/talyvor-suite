@@ -175,14 +175,14 @@ func TestChatDevicesLogNoBody(t *testing.T) {
 	l := newChatLens(t)
 	l.answer["POST /v1/chat/devices"] = func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) }
 	a := chatApp(t, l)
-	const secret = "S2VZLW1hdGVyaWFsLW5ldmVyLWxvZ2dlZA"
-	chatCall(a, "person-sid", "POST", "/api/chat/devices", `{"signature_key":"`+secret+`"}`)
+	const marker = "ciphertext-from-the-body"
+	chatCall(a, "person-sid", "POST", "/api/chat/devices", `{"signature_key":"`+marker+`"}`)
 	l.srv.Close()
-	chatCall(a, "person-sid", "POST", "/api/chat/groups/Z3I/messages", `{"device_id":"dev_1","message":"`+secret+`"}`)
+	chatCall(a, "person-sid", "POST", "/api/chat/groups/Z3I/messages", `{"device_id":"dev_1","message":"`+marker+`"}`)
 	if !strings.Contains(logs.String(), "bff: chat POST") {
 		t.Fatalf("logs = %q, want the two failures logged by their route", logs.String())
 	}
-	if strings.Contains(logs.String(), secret) || strings.Contains(logs.String(), "Z3I") || strings.Contains(logs.String(), "dev_1") {
+	if strings.Contains(logs.String(), marker) || strings.Contains(logs.String(), "Z3I") || strings.Contains(logs.String(), "dev_1") {
 		t.Errorf("a body or an id reached the log: %q", logs.String())
 	}
 }
