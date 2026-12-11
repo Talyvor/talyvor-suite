@@ -1,13 +1,14 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { Button, Input, Pill, Row, type PillStatus, inlineLink } from '@talyvor/ui'
 import { Region } from '../../components/Region'
-import { Approvals, Rules, rulesKey } from '../lens/AgentBank'
+import { Approvals, OnThePhone, Rules, rulesKey, useKeys } from '../lens/AgentBank'
 import { type Agent, type AgentRules, type EarningsPayout, agentBankApi, formatMinor, minorOf, newMoveKey } from '../lens/agentBankApi'
 import { MONEY_ACCOUNTS_KEY } from '../lens/Invoices'
 import { useLxcText } from '../lens/money'
 import { formatWhen } from '../lens/format'
+import { payOutRoomSigned, roomPayoutRefusal } from '../lens/passkeys'
 import { parsePrice } from '../marketplace/marketApi'
 import { Card, Note, pressed, readFailure, selectClass } from '../marketplace/parts'
 import {
@@ -728,7 +729,9 @@ export function payoutLine(p: EarningsPayout, me: string, members: Member[]): st
 }
 
 /** B55.28 — the owner pays the room's members out of the room wallet's account in a currency, by the room's terms:
- *  equal, by votes, or a percent for each member the owner decides. Only members under the current terms are paid. */
+ *  equal, by votes, or a percent for each member the owner decides. Only members under the current terms are paid.
+ *  B68.70 — signed as a payout batch is (Lens B68.69): once the workspace has a passkey, Face ID asks over this payout's
+ *  own challenge; with only the phone's key nothing is sent from here; with no key it pays as before. One press, one send. */
 function PayOut({ room, me }: { room: RoomDetail; me: string }) {
   const qc = useQueryClient()
   const w = room.wallet
@@ -736,13 +739,18 @@ function PayOut({ room, me }: { room: RoomDetail; me: string }) {
   const [currency, setCurrency] = useState<string>('USD')
   const [percents, setPercents] = useState<Record<string, string>>({})
   const [key, setKey] = useState('')
+  const { signed, onlyThePhone, hold } = useKeys()
+  const sending = useRef(false)
   const accounts = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts, enabled: !!w })
   const open = useMutation({
     mutationFn: () => agentBankApi.openMoneyAccount(currency, w!.agent_id),
     onSuccess: () => qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY }),
   })
   const pay = useMutation({
-    mutationFn: () => agentBankApi.payOutRoom(room.id, { amount_minor: minor!, currency, ...(decides ? { shares } : {}) }, key),
+    mutationFn: () => payOutRoomSigned(room.id, { amount_minor: minor!, currency, ...(decides ? { shares } : {}) }, key),
+    onSettled: () => {
+      sending.current = false
+    },
     onSuccess: () => {
       setKey('')
       void qc.invalidateQueries({ queryKey: MONEY_ACCOUNTS_KEY })
@@ -841,9 +849,11 @@ function PayOut({ room, me }: { room: RoomDetail; me: string }) {
               ))}
             </fieldset>
           ) : null}
-          {key === '' ? (
+          {onlyThePhone ? (
+            <OnThePhone>Pay out with a passkey on this browser: add this browser first.</OnThePhone>
+          ) : key === '' ? (
             <div>
-              <Button type="submit" variant="primary" disabled={!ready || pay.isPending}>
+              <Button type="submit" variant="primary" disabled={!ready || hold || pay.isPending}>
                 Pay out {shown}
               </Button>
             </div>
@@ -852,8 +862,21 @@ function PayOut({ room, me }: { room: RoomDetail; me: string }) {
               <p className="text-body text-ink">
                 Pay {shown} to {paid.length} members by this room’s terms?
               </p>
+              {signed ? (
+                <p className="text-body text-muted" data-testid="room-payout-signs">
+                  Your passkey signs this payout: every member’s share and {shown}. If it changes after you sign, nothing is paid.
+                </p>
+              ) : null}
               <div className="flex gap-2">
-                <Button variant="primary" disabled={pay.isPending} onClick={() => pay.mutate()}>
+                <Button
+                  variant="primary"
+                  disabled={hold || pay.isPending}
+                  onClick={() => {
+                    if (sending.current) return
+                    sending.current = true
+                    pay.mutate()
+                  }}
+                >
                   Pay out
                 </Button>
                 <Button disabled={pay.isPending} onClick={() => setKey('')}>
@@ -862,7 +885,7 @@ function PayOut({ room, me }: { room: RoomDetail; me: string }) {
               </div>
             </div>
           )}
-          {pay.isError ? <Note ok={false}>{roomRefusal(pay.error)}</Note> : null}
+          {pay.isError ? <Note ok={false}>{roomPayoutRefusal(pay.error)}</Note> : null}
         </form>
       </Card>
       {results.length > 0 ? (

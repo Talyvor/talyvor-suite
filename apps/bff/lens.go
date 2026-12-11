@@ -896,7 +896,8 @@ func newApp(cfg config, auth *authenticator) *app {
 	// B55.28 — payout details, the earnings payouts and a room's payout by its terms. See money_earnings.go.
 	a.mux.HandleFunc("/api/money/payout-details", a.requireTenant(a.handleMoneyPayoutDetails))
 	a.mux.HandleFunc("/api/money/earnings-payouts", a.requireTenant(a.handleMoneyEarningsPayouts))
-	a.mux.HandleFunc("/api/rooms/{id}/payouts", a.requireTenant(a.handleRoomPayouts))
+	a.mux.HandleFunc("/api/rooms/{id}/payouts", a.requireTenant(a.handleRoomPayouts(false)))
+	a.mux.HandleFunc("/api/rooms/{id}/payouts/challenge", a.requireTenant(a.handleRoomPayouts(true))) // B68.70
 	a.mux.HandleFunc("/api/room-invites/{token}", a.requireTenant(a.handleRoomInvitePreview))
 	a.mux.HandleFunc("/api/room-invites/{token}/join", a.requireTenant(a.handleRoomInviteJoin))
 	// B11.3 — the Try-it pages: Tare and document conversion run on the person's input through Lens's

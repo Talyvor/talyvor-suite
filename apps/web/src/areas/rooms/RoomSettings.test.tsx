@@ -15,7 +15,8 @@ const PLAN_MAX_ULXC = 1_000_000_000 // Free's room_budget_max_usd, $100, at the 
 
 const LATE = 'ws_late'
 
-function mockBff(split = 'equal') {
+// B68.70 — what signs for the workspace: nothing, a passkey in this browser, or only the phone's key.
+function mockBff(split = 'equal', signs: 'none' | 'passkey' | 'phone' = 'none') {
   const members = [
     { workspace_id: ME, workspace_name: NAMES[ME], role: 'owner', may_spend: true, terms_version: 1, terms_current: true, joined_at: '2026-10-01T09:00:00Z' },
     { workspace_id: OTHER, workspace_name: NAMES[OTHER], role: 'member', may_spend: false, terms_version: 1, terms_current: true, joined_at: '2026-10-02T09:00:00Z' },
@@ -113,7 +114,17 @@ function mockBff(split = 'equal') {
       return json({ accounts: [{ id: 'macc_room', agent_id: 'ag_room', currency: 'USD', purpose: 'agent', status: 'open', name: 'Room: Agent pricing',
         balance_minor: 50_000, test_minor: 50_000, live_minor: 0 }] })
     }
+    // B68.70: Lens's keys for the workspace, the challenge a payout is signed over, and its refusal of one unsigned (Lens B68.69).
+    if (url === '/api/agents/passkeys') return json({ passkeys: signs === 'passkey' ? [{ id: 'pk_1', credential_id: 'Y3JlZDE', name: 'This Mac' }] : [] })
+    if (url === '/api/money/devices') return json({ devices: signs === 'phone' ? [{ id: 'dk_1', platform: 'ios', name: 'Work iPhone' }] : [] })
+    if (url === '/api/rooms/room_1/payouts/challenge' && method === 'POST') {
+      keys.push(new Headers(init?.headers).get('Idempotency-Key') ?? '')
+      return json({ challenge: 'Y2g1', allow_credentials: signs === 'passkey' ? ['Y3JlZDE'] : [], user_verification: 'required' })
+    }
     if (url === '/api/rooms/room_1/payouts' && method === 'POST') {
+      if (signs !== 'none' && !body.assertion) {
+        return json({ error: "economy: this workspace signs its payments with a passkey or the phone app. Sign this payout's challenge (POST /v1/rooms/{roomID}/payouts/challenge)" }, 403)
+      }
       // B55.28: Lens pays the owner's half and holds the member's, who has no verified payout details.
       keys.push(new Headers(init?.headers).get('Idempotency-Key') ?? '')
       const half = Number(body.amount_minor) / 2
@@ -266,8 +277,80 @@ describe('room settings', () => {
     expect(bff.sent.filter((s) => s.url === '/api/rooms/room_1/payouts')).toEqual([
       { method: 'POST', url: '/api/rooms/room_1/payouts', body: { amount_minor: 9000, currency: 'USD' } },
     ])
-    expect(bff.keys).toHaveLength(1)
+    // B68.70: with no key, the challenge comes back with nothing to sign and the payout goes up unsigned, under one key.
+    expect(bff.keys).toHaveLength(2)
     expect(bff.keys[0]).not.toBe('')
+    expect(bff.keys[1]).toBe(bff.keys[0])
+  })
+
+  // B68.70 — a Room's payout is signed as a payout batch is (Lens B68.69).
+  const ASSERTED = { rawId: new Uint8Array([1]).buffer,
+    response: { clientDataJSON: new Uint8Array([2]).buffer, authenticatorData: new Uint8Array([3]).buffer, signature: new Uint8Array([4]).buffer } }
+  const startPayout = async (amount: string) => {
+    const form = await screen.findByRole('form', { name: 'Pay out' })
+    await within(form).findByTestId('room-payout-account')
+    fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: amount } })
+    const start = within(form).getByRole('button', { name: /^Pay out (US)?\$/ }) as HTMLButtonElement
+    await waitFor(() => expect(start.disabled).toBe(false))
+    fireEvent.click(start)
+    return form
+  }
+
+  it('signs a payout with the passkey over its own challenge, and a double press sends it once', async () => {
+    const bff = mockBff('owner_decides', 'passkey')
+    const get = vi.fn().mockResolvedValue(ASSERTED)
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    window.history.pushState({}, '', '/rooms/room_1/settings')
+    render(<App />)
+
+    const form = await screen.findByRole('form', { name: 'Pay out' })
+    fireEvent.change(within(form).getByLabelText('Percent for you'), { target: { value: '60' } })
+    fireEvent.change(within(form).getByLabelText(`Percent for ${NAMES[OTHER]}`), { target: { value: '40' } })
+    await startPayout('90')
+    expect(within(form).getByTestId('room-payout-signs').textContent).toMatch(
+      /^Your passkey signs this payout: every member’s share and (US)?\$90\.00\. If it changes after you sign, nothing is paid\.$/)
+    const confirm = within(form).getByRole('button', { name: 'Pay out' })
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+    await screen.findByRole('list', { name: 'Payout' })
+
+    const split = { amount_minor: 9000, currency: 'USD', shares: { [ME]: 6000, [OTHER]: 4000 } }
+    expect(bff.sent.filter((s) => s.url.startsWith('/api/rooms/room_1/payouts'))).toEqual([
+      { method: 'POST', url: '/api/rooms/room_1/payouts/challenge', body: split },
+      { method: 'POST', url: '/api/rooms/room_1/payouts',
+        body: { ...split, assertion: { credential_id: 'AQ', client_data_json: 'Ag', authenticator_data: 'Aw', signature: 'BA' } } },
+    ])
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(new Uint8Array(get.mock.calls[0][0].publicKey.challenge as ArrayBuffer)).toEqual(new Uint8Array([0x63, 0x68, 0x35]))
+    expect(bff.keys).toHaveLength(2)
+    expect(bff.keys[1]).toBe(bff.keys[0])
+  })
+
+  it('says nothing was paid when the passkey is cancelled, and sends no payout', async () => {
+    const bff = mockBff('equal', 'passkey')
+    const get = vi.fn().mockRejectedValue(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'))
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    window.history.pushState({}, '', '/rooms/room_1/settings')
+    render(<App />)
+
+    const form = await startPayout('90')
+    fireEvent.click(within(form).getByRole('button', { name: 'Pay out' }))
+    expect(await within(form).findByText('Cancelled. Nothing was paid.')).toBeTruthy()
+    expect(bff.sent.map((s) => s.url).filter((u) => u.startsWith('/api/rooms/room_1/payouts'))).toEqual(['/api/rooms/room_1/payouts/challenge'])
+    expect(screen.queryByRole('list', { name: 'Payout' })).toBeNull()
+  })
+
+  it('with only the phone’s key, sends nothing from here and says to add this browser', async () => {
+    const bff = mockBff('equal', 'phone')
+    window.history.pushState({}, '', '/rooms/room_1/settings')
+    render(<App />)
+
+    const form = await screen.findByRole('form', { name: 'Pay out' })
+    const phone = await within(form).findByTestId('on-the-phone')
+    expect(phone.textContent).toBe('Pay out with a passkey on this browser: add this browser first.Add this browser')
+    expect(within(form).queryByRole('button', { name: /^Pay out/ })).toBeNull()
+    fireEvent.submit(form)
+    expect(bff.sent.filter((s) => s.url.startsWith('/api/rooms/room_1/payouts'))).toEqual([])
   })
 
   it('cannot pay out while the owner’s percents do not add to 100, and leaves out a member under old terms', async () => {

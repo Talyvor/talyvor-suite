@@ -143,3 +143,48 @@ func TestPayoutDetailsNeverLogged(t *testing.T) {
 		}
 	}
 }
+
+// B68.70 — a Room's payout is signed (Lens B68.69): the challenge goes up with the payout's own body and Idempotency-Key,
+// and the signed payout carries the browser's assertion to Lens exactly as sent, the split beside it unchanged.
+func TestRoomPayoutChallengeAndAssertionReachLensAsSent(t *testing.T) {
+	var mu sync.Mutex
+	got := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == provisionPath {
+			serveFakeProvision(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, r.Method+" "+r.URL.Path+" key="+r.Header.Get("Idempotency-Key")+" "+string(raw))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"challenge":"Y2g","allow_credentials":["cred1"]}`))
+	}))
+	t.Cleanup(srv.Close)
+	a := newApp(config{addr: "127.0.0.1:0", lensBaseURL: srv.URL, provisionSecret: testProvisionSecret, webDist: t.TempDir(), authMode: authModeDisabled}, nil)
+
+	assertion := `{"credential_id":"cred1","client_data_json":"Y2Q","authenticator_data":"YWQ","signature":"c2ln"}`
+	for _, c := range []struct{ path, body string }{
+		{"/api/rooms/room_1/payouts/challenge", `{"amount_minor":9000,"currency":"USD","shares":{"ws_a":6000,"ws_b":4000}}`},
+		{"/api/rooms/room_1/payouts", `{"amount_minor":9000,"currency":"USD","shares":{"ws_a":6000,"ws_b":4000},"assertion":` + assertion + `}`},
+	} {
+		req := httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(c.body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "pay-3")
+		rec := httptest.NewRecorder()
+		a.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d %s", c.path, rec.Code, rec.Body.String())
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{
+		`POST /v1/rooms/room_1/payouts/challenge key=pay-3 {"amount_minor":9000,"currency":"USD","shares":{"ws_a":6000,"ws_b":4000}}`,
+		`POST /v1/rooms/room_1/payouts key=pay-3 {"amount_minor":9000,"currency":"USD","shares":{"ws_a":6000,"ws_b":4000},"assertion":` + assertion + `}`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("Lens saw:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}

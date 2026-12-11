@@ -1990,8 +1990,13 @@ export const agentBankApi = {
   savePayoutDetails: (body: PayoutDetailsRequest) => send<PayoutDetails>('PUT', '/api/money/payout-details', body),
   earningsPayouts: () => getJSON<{ payouts: EarningsPayout[] | null }>('/api/money/earnings-payouts', { payouts: 'list' }),
   /** The room's wallet pays its members by the room's terms, once under key however many times it is sent. */
-  payOutRoom: (roomID: string, body: RoomPayoutRequest, key: string) =>
-    send<{ agreement: string; payouts: EarningsPayout[] | null }>('POST', `/api/rooms/${e(roomID)}/payouts`, body, { 'Idempotency-Key': key }),
+  /** B68.70 — the challenge a Room's payout is signed over: the same body and Idempotency-Key as the payout (Lens B68.69). */
+  roomPayoutChallenge: (roomID: string, body: RoomPayoutRequest, key: string) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/rooms/${e(roomID)}/payouts/challenge`, body, { 'Idempotency-Key': key }),
+  payOutRoom: (roomID: string, body: RoomPayoutRequest, key: string, assertion?: PasskeyAssertion) =>
+    send<{ agreement: string; payouts: EarningsPayout[] | null }>('POST', `/api/rooms/${e(roomID)}/payouts`, assertion ? { ...body, assertion } : body, {
+      'Idempotency-Key': key,
+    }),
   payouts: () => getJSON<{ payouts: PayoutBatch[] | null }>('/api/money/payouts', { payouts: 'list' }),
   payout: (id: string) => getSaid<PayoutBatch>(`/api/money/payouts/${e(id)}`),
   /** The CSV as the person chose it, under one Idempotency-Key: Lens parses and validates every row. */
