@@ -414,6 +414,17 @@ func newApp(cfg config, auth *authenticator) *app {
 	// B40.12 — talking to Talyvor in Chat: the recording transcribed and the answer spoken, through Lens. See chat_voice.go.
 	a.mux.HandleFunc("/api/chat/voice/transcriptions", a.requireTenant(a.handleVoiceTranscription))
 	a.mux.HandleFunc("/api/chat/voice/speech", a.requireTenant(a.handleVoiceSpeech))
+	// B68.71 — Talyvor Chat's devices and delivery for the phone, the person's own session only. See chat_devices.go.
+	a.mux.HandleFunc("/api/chat/devices/challenge", a.requireChatPerson(a.chatPost("/v1/chat/devices/challenge", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices", a.requireChatPerson(chatGetOrPost(a.chatGet("/v1/chat/devices"), a.chatPost("/v1/chat/devices", chatDeviceBodyMax)), http.MethodGet, http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/revoke", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/revoke", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/key-packages", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/key-packages", chatKeyPackagesBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/welcomes", a.requireChatPerson(a.chatGet("/v1/chat/devices/{deviceID}/welcomes", "after"), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/people/{userID}/devices", a.requireChatPerson(a.chatGet("/v1/chat/people/{userID}/devices"), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/people/{userID}/key-packages/claim", a.requireChatPerson(a.chatPost("/v1/chat/people/{userID}/key-packages/claim", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups", a.requireChatPerson(a.chatPost("/v1/chat/groups", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/messages", a.requireChatPerson(chatGetOrPost(
+		a.chatGet("/v1/chat/groups/{groupID}/messages", "device_id", "after", "limit"), a.chatPost("/v1/chat/groups/{groupID}/messages", chatMessageBodyMax)), http.MethodGet, http.MethodPost))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
 	a.mux.HandleFunc("/api/voice/key", a.requireTenant(a.handleVoiceKey))
 	a.mux.HandleFunc("/api/public/chats/{token}", a.publicChatShare())
