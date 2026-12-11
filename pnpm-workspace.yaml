@@ -33,6 +33,8 @@ overrides:
   # ranges (^2.0.5, ^4.11.4) already take the fixed releases.
   '@hono/node-server@<2.1.6': ^2.1.6
   hono@<4.13.16: ^4.13.16
+  # B43.54 — dompurify <3.5.0 (GHSA-hrxw-jjj6-2g2j) also reaches apps/web through mermaid, whose range (^3.4.17) takes the fix.
+  dompurify@<3.5.0: ^3.5.0
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:
