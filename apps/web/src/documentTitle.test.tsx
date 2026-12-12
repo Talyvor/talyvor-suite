@@ -222,6 +222,9 @@ const PINNED_CONSOLE: Readonly<Record<string, string>> = {
  *  truthfully. The tab has to say the same thing. */
 const NO_SUCH_PAGE = ['/admin', '/specimen', '/nonesuch', '/keys/extra', '/billingx', '/docs-old']
 
+/** sha256 of public/og-card.jpg, the Talyvor card B64.8 cut for a shared link. */
+const OG_CARD_SHA256 = '07bdb615b9c8ac118d4cd8217c98f399a344f21ecc5d66dc3b2f0095e3dc7363'
+
 /** Public addresses and the WHOLE title each must carry. `/marketing` is the front door. */
 const PINNED_PUBLIC: ReadonlyArray<readonly [string, string]> = [
   ['/marketing', 'Talyvor'],
@@ -250,16 +253,17 @@ describe('the format, and the brand it ends in', () => {
     expect(m?.[1]).toBe(HOME_TITLE)
   })
 
-  it('ships website version 4\'s title, description and share image (B28.1, B64.8)', () => {
+  it('ships website version 5\'s description, the brand title and the same share image (B28.1, B64.8, B70.9)', () => {
     // A crawler and a link unfurler read index.html's bytes and never run the script, so these
     // tags are the whole of what a search result or a shared link shows.
     const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8')
     const tag = (attr: 'name' | 'property', key: string) =>
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- test-only: the pattern is built from this repo's own source names or the test's own constants, never from a person's input
       new RegExp(`<meta\\s+${attr}="${key}"\\s+content="([^"]*)"`).exec(html)?.[1]
-    // B64.8: the meta description of design/website-2026-11-17-v4/index.html, word for word.
+    // B70.9: the meta description of design/website-2026-12-11-v5/index.html, word for word. Its
+    // title ("Talyvor Website 5") names Nick's review page only; talyvor.com stays "Talyvor".
     const description =
-      'Give your AI agent its own account, wallet and card. Sign up, open an account, give your agent a card. It pays inside your rules and asks you before anything else.'
+      'Chats, money and AI agents in one app. Give your AI agent its own account and card. It pays inside your rules and asks you in the chat before anything else.'
     const image = 'https://app.talyvor.com/og-card.jpg'
     expect(/<title>([^<]*)<\/title>/.exec(html)?.[1]).toBe('Talyvor')
     expect(tag('name', 'description')).toBe(description)
@@ -285,6 +289,8 @@ describe('the format, and the brand it ends in', () => {
       at += 2 + jpg.readUInt16BE(at + 2)
     }
     expect(size).toEqual([1200, 630])
+    // B70.9: the share image stays the Talyvor card B64.8 shipped, byte for byte.
+    expect(createHash('sha256').update(jpg).digest('hex')).toBe(OG_CARD_SHA256)
   })
 
   it('ships the brand icons the tab, the Home Screen and an install name (B29.1)', () => {
