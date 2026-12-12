@@ -233,6 +233,16 @@ export const LENS_BODIES: LensBody[] = [
       "func newProviderKeyPutHandler(s *byok.Store) http.HandlerFunc {",
     subject: "lensProviderKeyBody",
   },
+  // B68.66 — the Slack, Teams or Discord webhook sent approvals and receipts, saved on Settings.
+  {
+    route: "PUT /v1/workspaces/{wsID}/approval-chat",
+    file: "apps/bff/approval_chat.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]any{"kind": in.Kind, "url": in.URL,',
+    upstreamFile: "cmd/lens/approval_chat_routes.go",
+    upstreamAnchor: "func newApprovalChatPutHandler(s *approvalchat.Store) http.HandlerFunc {",
+    subject: "lensApprovalChatBody",
+  },
   // B21.4 — Features' Stored answers: deleting them, and asking Talyvor to delete everything.
   {
     route: "DELETE /v1/workspaces/{wsID}/stored-answers",

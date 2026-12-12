@@ -433,6 +433,12 @@ const BODIES: Record<string, unknown> = {
     enabled: true,
     data: { byok: false, providers: ['anthropic', 'google', 'groq', 'mistral', 'openai'], keys: [] },
   },
+  // B68.66 — Talyvor in other chats: a Slack webhook sent approvals, kind and host only.
+  '/api/approval-chat': {
+    capability: 'approval_chat',
+    enabled: true,
+    data: { on: true, hook: { kind: 'slack', host: 'hooks.slack.com', approvals: true, receipts: false, updated_at: '2026-10-20T09:00:00Z' } },
+  },
 
   // B61.93 — Settings, Privacy: a person with a Talyvor name, found by phone number only.
   '/api/people/finding': { name: 'maya.l', email: 'maya@example.com', phone: '+447700900456', by_name: false, by_phone: true, by_email: false },

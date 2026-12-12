@@ -215,6 +215,9 @@ func newApp(cfg config, auth *authenticator) *app {
 	// while it holds custody (LENS_PROVIDER_SECRET_KEK), so absent reads as {enabled:false}. See provider_keys.go.
 	a.mux.HandleFunc("/api/provider-keys", a.requireSession(a.wsProxyGated("/provider-keys", "provider_keys")))
 	a.mux.HandleFunc("/api/provider-keys/{provider}", a.requireTenant(a.handleProviderKey))
+	// B68.66 — "Talyvor in other chats": the Slack, Teams or Discord webhook sent approvals and receipts (Lens
+	// B56.16, B68.65), registered there only with custody, so absent reads as {enabled:false}. See approval_chat.go.
+	a.mux.HandleFunc("/api/approval-chat", a.requireTenant(a.handleApprovalChat))
 
 	// PRODUCT UPSTREAMS (inc6). Track and Docs gate /v1 behind their gatewayauth
 	// boundary: a request must carry X-Gateway-Auth equal to their GATEWAY_AUTH_SECRET
