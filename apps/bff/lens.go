@@ -425,6 +425,8 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/groups", a.requireChatPerson(a.chatPost("/v1/chat/groups", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/messages", a.requireChatPerson(chatGetOrPost(
 		a.chatGet("/v1/chat/groups/{groupID}/messages", "device_id", "after", "limit"), a.chatPost("/v1/chat/groups/{groupID}/messages", chatMessageBodyMax)), http.MethodGet, http.MethodPost))
+	// B68.73 — Talyvor Chat's sealed backup for the phone, the person's own session only. See chat_backup.go.
+	a.mux.HandleFunc("/api/chat/backup", a.requireChatPerson(a.handleChatBackup, http.MethodPut, http.MethodGet, http.MethodDelete))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
 	a.mux.HandleFunc("/api/voice/key", a.requireTenant(a.handleVoiceKey))
 	a.mux.HandleFunc("/api/public/chats/{token}", a.publicChatShare())
