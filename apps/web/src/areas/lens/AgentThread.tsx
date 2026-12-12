@@ -31,6 +31,7 @@ import {
   useKeys,
 } from "./AgentBank";
 import { AgentFace } from "./AgentFace";
+import { ServiceCard, serviceCurrency } from "./AgentServices";
 import { AgentFundingDialog } from "./AgentFunding";
 import { agentCardTo } from "./AgentProfile";
 import { summaryKey } from "./AgentPage";
@@ -152,7 +153,7 @@ export function threadRows(
     }
     rows.push({
       item,
-      key: `${item.kind}:${item.message?.id ?? item.request?.approval_id ?? item.receipt?.id ?? item.plan?.id ?? item.option?.item.id ?? i}:${i}`,
+      key: `${item.kind}:${item.message?.id ?? item.request?.approval_id ?? item.receipt?.id ?? item.plan?.id ?? item.option?.item.id ?? item.service?.id ?? i}:${i}`,
     });
   });
   return rows;
@@ -1012,7 +1013,7 @@ export function AgentThread({ id }: { id: string }) {
     .flatMap((p) => p.items ?? []);
   const newest = items.at(-1);
   const newestKey = newest
-    ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id ?? newest.plan?.id ?? newest.option?.item.id}:${newest.request?.outcome ?? ""}`
+    ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id ?? newest.plan?.id ?? newest.option?.item.id ?? newest.service?.id}:${newest.request?.outcome ?? ""}:${newest.service?.connection ? "on" : ""}`
     : "";
 
   const settled = decided !== null && afterDecision(items, decided);
@@ -1114,6 +1115,16 @@ export function AgentThread({ id }: { id: string }) {
                 agentId={id}
                 onOpen={setFull}
               />
+            ) : r.item.kind === "service" && r.item.service ? (
+              s ? (
+                <ServiceCard
+                  key={r.key}
+                  s={r.item.service}
+                  agentId={id}
+                  agentName={s.agent.name}
+                  currency={serviceCurrency(s.agent)}
+                />
+              ) : null
             ) : r.item.kind === "plan" && r.item.plan ? (
               <PlanCard key={r.key} plan={r.item.plan} onOpen={setFull} />
             ) : r.item.kind === "message" && r.item.message ? (
