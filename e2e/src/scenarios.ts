@@ -1692,6 +1692,82 @@ export function chatTour(): Scenario {
   }
 }
 
+/** What how-to-film reads of /marketing's how-to film at one width: for each of the five steps, pressed in turn, the
+ *  step's data-t, where the film is 900 ms after the press, whether it plays, and whether that step is the open one;
+ *  and the status a Range request for the film answers from the page's own origin. */
+export interface HowToFilmRead {
+  width: number
+  steps: Array<{ want: number; t: number; paused: boolean; on: boolean }>
+  range: number
+}
+
+/** B70.4 — the how-to film as index.html plays it (design/website-2026-12-11-v5): five steps at 0, 12.5, 25.8, 37.9
+ *  and 45.7 s, and a press on one seeks the film to its time and plays it. Seeking needs the origin to answer a byte
+ *  range, so a Range request for the film answers 206. */
+export function howToFilmFaults(r: HowToFilmRead): string[] {
+  const at = `${r.width}px`
+  const times = r.steps.map((s) => s.want)
+  return [
+    times.join(',') === '0,12.5,25.8,37.9,45.7' ? '' : `${at}: the steps start at ${times.join(', ')} s, not 0, 12.5, 25.8, 37.9 and 45.7`,
+    ...r.steps.flatMap((s, i) => [
+      s.t >= s.want && s.t < s.want + 3 ? '' : `${at}: step ${i + 1} left the film at ${s.t.toFixed(1)} s, not ${s.want} s`,
+      s.paused ? `${at}: step ${i + 1} did not play the film` : '',
+      s.on ? '' : `${at}: step ${i + 1} is not the open step after its press`,
+    ]),
+    r.range === 206 ? '' : `${at}: a Range request for the film answered ${r.range}, not 206`,
+  ].filter((m) => m !== '')
+}
+
+/** B70.4 — each step of /marketing's how-to film seeks the film to its time and plays it, at 1440 and at 390, and the
+ *  film answers a Range request from our origin with 206. */
+export function howToFilm(): Scenario {
+  return {
+    id: 'how-to-film',
+    owner: 'talyvor-suite',
+    items: ['B70.4'],
+    title: "each step of /marketing's how-to film seeks to its time and plays, and the film answers a Range request with 206",
+    run: async (ctx) => {
+      const page = await ctx.app.tab('/marketing')
+      const wrong: string[] = []
+      try {
+        for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+          await page.setViewportSize({ width, height })
+          await page.reload()
+          await page.locator('#film').scrollIntoViewIfNeeded()
+          const steps: HowToFilmRead['steps'] = []
+          for (let i = 0; i < 5; i++) {
+            // Scrolled to first, as a person does: on a phone the steps sit under the tall film, and the film pauses
+            // when it leaves the screen (index.html's player), so a press that scrolled would race that pause.
+            const step = page.locator(`#steps li:nth-child(${i + 1}) button`)
+            await step.scrollIntoViewIfNeeded()
+            await page.waitForTimeout(300)
+            await step.click()
+            await page.waitForTimeout(900)
+            steps.push(await page.evaluate((i) => {
+              const v = document.querySelector<HTMLVideoElement>('#howvid')!, li = document.querySelectorAll<HTMLLIElement>('#steps li')[i]
+              return { want: Number(li.dataset.t), t: v.currentTime, paused: v.paused, on: li.classList.contains('on') }
+            }, i))
+          }
+          const range = await page.evaluate(async () => {
+            const res = await fetch(document.querySelector<HTMLVideoElement>('#howvid')!.currentSrc, { headers: { Range: 'bytes=1000-1999' } })
+            await res.arrayBuffer()
+            return res.status
+          })
+          await page.evaluate(() => document.querySelector<HTMLVideoElement>('#howvid')!.pause())
+          const read = { width, steps, range }
+          ctx.evidence.push({ note: `how-to film ${JSON.stringify(read)}` })
+          wrong.push(...howToFilmFaults(read))
+        }
+      } finally {
+        await page.close()
+      }
+      return wrong.length === 0
+        ? { pass: true, detail: 'each of the five steps seeks the film to its time and plays it at 1440 and 390; a Range request answers 206' }
+        : { pass: false, detail: `/marketing #how: ${wrong.join('; ')}` }
+    },
+  }
+}
+
 /** What who-can-read reads of /marketing's two privacy lists at one width: each column's box, and whether the page
  *  scrolls sideways. */
 export interface WhoCanReadRead {
@@ -5232,7 +5308,7 @@ export function journeyFor(i: number, users: number, streamable: readonly string
     // B29.4 — then /marketing in the board's design, at 1440 and at 390; B29.5 — /pricing in the brand.
     // B28.274 — and /terms and /privacy dated and read to their last line.
     // B36.1 — and the hero photograph fading into the page, in both themes.
-    case 9: list.push(walletHero(), chatTour(), whoCanRead(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
+    case 9: list.push(walletHero(), chatTour(), howToFilm(), whoCanRead(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
   }
   // Catalog v2, one in ten again. A scenario that changes the workspace's settings stays off users
   // 9, 19, …: they are the partners another user's question is asked in.
