@@ -100,7 +100,7 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'chats-home', 'agent-thread-approve', 'owner-agent-message', 'room-row', 'room-message-off',
   ],
   website: [
-    'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'pricing-approved',
+    'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'penny-chat', 'pricing-approved',
     'pricing-board', 'pricing-truth', 'reading-pages', 'services-plans', 'site-truth', 'social-preview', 'waitlist-join', 'waitlist-referral', 'wallet-docs', 'wallet-hero',
   ],
   plans: ['billing-return-pages', 'plan-agents-company', 'plan-agents-group', 'plan-change', 'plan-personal', 'plan-solo-free-exchange', 'pricing-studio-agents'],

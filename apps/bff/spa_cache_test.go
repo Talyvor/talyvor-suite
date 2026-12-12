@@ -217,6 +217,38 @@ func TestSiteMediaNamedByContentIsCachedAYear(t *testing.T) {
 	}
 }
 
+// B70.8 — every file the marketing page ships in apps/web/public/site is answered from this origin with a year's cache,
+// and a range of it on request, so a pressed film step can seek. The names are the real ones, read from the folder.
+func TestEverySiteFileIsCachedAYearAndSeeks(t *testing.T) {
+	src := filepath.Join("..", "web", "public", "site")
+	files, err := os.ReadDir(src)
+	if err != nil || len(files) < 20 {
+		t.Fatalf("read %s: %d files, %v", src, len(files), err)
+	}
+	a := newBundleApp(t)
+	site := filepath.Join(a.cfg.webDist, "site")
+	if err := os.MkdirAll(site, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(site, f.Name()), []byte("0123456789"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range files {
+		req := httptest.NewRequest(http.MethodGet, "/site/"+f.Name(), nil)
+		req.Header.Set("Range", "bytes=2-5")
+		rec := httptest.NewRecorder()
+		a.ServeHTTP(rec, req)
+		if rec.Code != http.StatusPartialContent || rec.Body.String() != "2345" {
+			t.Errorf("GET /site/%s with a range: %d %q, want 206 \"2345\"", f.Name(), rec.Code, rec.Body.String())
+		}
+		if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=31536000, immutable" {
+			t.Errorf("GET /site/%s: Cache-Control = %q, want a year", f.Name(), cc)
+		}
+	}
+}
+
 // contains is strings.Contains, spelled locally so this file states its own floor without
 // reaching for an import that would make the failure message less specific.
 func contains(haystack, needle string) bool {
