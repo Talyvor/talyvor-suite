@@ -337,6 +337,9 @@ const preset = {
         // B68.9 — a chat with an agent (CHAT-DESIGN.md section 3): its header 58 high (14.5), its first line at most 320
         // wide (80), a receipt 318 (79.5, the web's 360, 90), a request 340 (85, the web's 380, 95), a bubble at most 520 (130).
         14.5: '3.625rem', 80: '20rem', 79.5: '19.875rem', 90: '22.5rem', 85: '21.25rem', 95: '23.75rem', 130: '32.5rem',
+        // B69.27 — Services and Plans (CHAT-DESIGN.md section 9): an option card 206 wide (51.5), the photo in your bubble 132
+        // high (33), the picture of an option in full 190 high (47.5).
+        51.5: '12.875rem', 33: '8.25rem', 47.5: '11.875rem',
       },
       // B57.198 — Pocket's ticked choices (pocket.css .pickrow): two to a row where they fit, one where they do not, each
       // at least as wide as "Advertising" with its box; never more than two (half the row less half the 8px gap).

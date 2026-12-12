@@ -636,6 +636,8 @@ const BY_PATH: Record<string, unknown> = {
       { kind: 'help', id: 'help', name: 'Talyvor Help', line: 'help', preview: 'Ask how anything in Talyvor works', at: null, waiting: 0, unread: 0 },
     ],
   },
+  // B69.27 — no agent has made a plan yet (Lens B69.3).
+  '/api/plans': { plans: [] },
   // B19.10 — no passkey yet, so approvals are sent unsigned, as B19.4 sends them.
   '/api/agents/passkeys': { passkeys: [] },
   // B61.106 — the person's sign-in keys, for Settings, Security.
