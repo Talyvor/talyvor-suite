@@ -61,7 +61,10 @@ describe('StatusLabel is the only label', () => {
       let text = readFileSync(file, 'utf8')
       // B64.1 — the website's Penny demo keeps the dashed Sandbox chip design/website-2026-11-17-v4 draws (FOR-V7.md
       // section 3: "the Sandbox label stays in the demo"), on the site's own dark stylesheet. That one chip, nothing else.
-      if (file.endsWith(join('areas', 'marketing', 'Landing.tsx'))) text = text.replace('<span className="sandbox">Sandbox</span>', '')
+      // B70.1 — version 5 (design/website-2026-12-11-v5, Nick approved 12 Dec 2026) adds Penny's chat header's chip and
+      // the page's own two labels, Sandbox (.st.sb) and Building (.st.bd), which change only when Nick says (B70.3).
+      if (file.endsWith(join('areas', 'marketing', 'Landing.tsx')))
+        text = text.replaceAll('<span className="sandbox">Sandbox</span>', '').replace(/<span className="st (sb|bd)">(Sandbox|Building)<\/span>/g, '')
       for (const re of CHIP_WORDS) if (re.test(text)) drawn.push(`${file}: ${re}`)
     }
     expect(drawn).toEqual([])

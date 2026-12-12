@@ -1570,12 +1570,16 @@ export function brandLogo(): Scenario {
 }
 
 /** What wallet-hero reads on /marketing, and each way it falls short. */
-export function walletHeroFaults({ h1, sections, text, footer }: { h1: string; sections: string[]; text: string; footer: string }): string[] {
+export function walletHeroFaults({ h1, sections, text, footer, ids }: { h1: string; sections: string[]; text: string; footer: string; ids: string[] }): string[] {
   // B17.478: version 4 of the front door (B64.1, design/website-2026-11-17-v4, Nick approved 17 Nov 2026) leads with
   // the agent's own account and card under the owner's rules; it no longer lists the four things a wallet does.
+  // B70.1: version 5 (design/website-2026-12-11-v5, Nick approved 12 Dec 2026) leads with chats, money and AI agents in
+  // one app, and adds the chat tour, Services and Plans, and who can read what. Version 4's hero line is gone.
   return [
-    h1 === 'Your AI agent wants your card. Give it its own.' ? '' : `the hero (h1 reads "${h1}")`,
-    /its own account and its own card/i.test(text) ? '' : 'the hero line: its own account and its own card',
+    h1 === 'Chats. Money. AI agents. One app.' ? '' : `the hero (h1 reads "${h1}")`,
+    /Your AI agent wants your card/i.test(text) ? 'version 4’s hero line is still there' : '',
+    /Every agent gets its own account and card/i.test(text) ? '' : 'the hero line: every agent gets its own account and card',
+    ...['chat', 'services', 'privacy'].map((id) => (ids.includes(id) ? '' : `no section #${id}`)),
     /anything outside them waits for your yes/i.test(text) ? '' : 'the rules line: anything outside them waits for your yes',
     sections.some((s) => /stop lending your agent your card/i.test(s.replace(/\s+/g, ' '))) ? '' : 'the idea section heading',
     // B59.5: Chat, the Marketplace and pooling are hidden areas, so the front door has no section for them.
@@ -1592,7 +1596,7 @@ export function walletHero(): Scenario {
   return {
     id: 'wallet-hero',
     owner: 'talyvor-suite',
-    items: ['B28.2', 'B17.256', 'B17.478'],
+    items: ['B28.2', 'B17.256', 'B17.478', 'B70.1'],
     title: 'the front door leads with a wallet for every agent, not pooling',
     run: async (ctx) => {
       const page = await ctx.app.tab('/marketing')
@@ -1601,8 +1605,9 @@ export function walletHero(): Scenario {
         const sections = await page.getByRole('heading', { level: 2 }).allInnerTexts()
         const text = await page.locator('main').innerText()
         const footer = await page.locator('footer').innerText()
-        ctx.evidence.push({ note: `h1="${h1}" h2=${JSON.stringify(sections)} footer="${footer.split('\n')[0]}"` })
-        const missing = walletHeroFaults({ h1, sections, text, footer })
+        const ids = await page.locator('main section[id]').evaluateAll((els) => els.map((e) => e.id))
+        ctx.evidence.push({ note: `h1="${h1}" h2=${JSON.stringify(sections)} ids=${ids.join(',')} footer="${footer.split('\n')[0]}"` })
+        const missing = walletHeroFaults({ h1, sections, text, footer, ids })
         return missing.length === 0
           ? { pass: true, detail: 'leads with an account and a card of its own; no chat, marketplace or pooling section; no price curve' }
           : { pass: false, detail: `/marketing: ${missing.join('; ')}` }
