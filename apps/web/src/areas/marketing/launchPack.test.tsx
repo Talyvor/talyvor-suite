@@ -112,7 +112,10 @@ describe('B59.5 — the public website shows the launch pack only', () => {
     // B64.1 — three of version 4's lines use the words for something else: the usual way's docs, and your own card.
     const own = ['Read the docs, install an SDK, wire up keys', 'No borrowing your card', 'Stop lending your agent']
     for (const line of own) expect(text).toContain(line)
-    expect(named(own.reduce((t, line) => t.split(line).join(' '), text))).toEqual([])
+    // B70.1 — version 5 (Nick approved 12 Dec 2026) is chats, money and AI agents in one app: Chat is on the page since
+    // Talyvor Chat (B68) brought it back. Every other hidden area stays off it.
+    expect(text).toContain('Your agents live in your chats.')
+    expect(named(own.reduce((t, line) => t.split(line).join(' '), text)).filter((n) => !n.startsWith('Chat:'))).toEqual([])
     expect(hrefs.filter((h) => HIDDEN_HREF.test(h))).toEqual([])
   })
 

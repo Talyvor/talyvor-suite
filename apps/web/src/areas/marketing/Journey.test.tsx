@@ -65,10 +65,10 @@ describe('a signed-out visitor arrives from talyvor.com and can act', () => {
   it('lands on the page and is told the product — its agent gets its own card — not a placeholder', async () => {
     mockBff()
     at('/marketing')
-    // The claim the page exists to make (B64.1, version 4). If this heading goes, the page has lost its argument.
-    expect(await screen.findByRole('heading', { level: 1, name: /your ai agent wants your card\. give it its own\./i })).toBeInTheDocument()
-    // And the three steps it promises.
-    expect(screen.getByText(/sign up, open an account, give your agent a card\. it pays inside your rules/i)).toBeInTheDocument()
+    // The claim the page exists to make (B70.1, version 5). If this heading goes, the page has lost its argument.
+    expect(await screen.findByRole('heading', { level: 1, name: /chats\. money\. ai agents\. one app\./i })).toBeInTheDocument()
+    // And the account and card every agent gets.
+    expect(screen.getByText(/every agent gets its own account and card\./i)).toBeInTheDocument()
   })
 
   it('reaches signup — the address it publishes resolves to the real signup screen', async () => {
@@ -106,7 +106,7 @@ describe('a signed-out visitor arrives from talyvor.com and can act', () => {
     const link = (await screen.findAllByRole('link', { name: /^pricing$/i }))[0]
     // B17.498: the nav is the site's one header (B51.1), so its Pricing is /pricing, as on every public page.
     expect(link.getAttribute('href')).toBe('/pricing')
-    // B64.1: version 4 still carries its plans on the page (B64.3 draws them from Lens's plan table).
+    // B64.1: version 4, and version 5 after it, carry the plans on the page (B64.3 draws them from Lens's plan table).
     const section = container.querySelector('#pricing')
     expect(section).not.toBeNull()
     expect(section).toHaveTextContent('Start free. Seriously.')

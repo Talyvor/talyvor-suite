@@ -7,8 +7,9 @@ import { CONTACT_EMAIL, Landing } from './Landing'
 import { COMPANY_CONTACT, COMPANY_LINE } from '../../company'
 
 // Area-owned test. Kept from the scaffold contract: the landing renders with NO providers — no auth gate, no query
-// client, no router — because it is a public page. B64.1: the page is version 4 (design/website-2026-11-17-v4,
-// Nick approved 17 Nov 2026), so what is pinned here is that page's words and the rules FOR-V7.md section 3 keeps on.
+// client, no router — because it is a public page. B64.1: the page was version 4 (design/website-2026-11-17-v4,
+// Nick approved 17 Nov 2026). B70.1: it is version 5 (design/website-2026-12-11-v5, Nick approved 12 Dec 2026), so
+// what is pinned here is that page's words and the rules its FOR-V7.md section 4 keeps on.
 
 afterEach(() => {
   cleanup()
@@ -24,27 +25,33 @@ function pageText(container: HTMLElement): string {
 }
 
 describe('Landing', () => {
-  it('renders standalone — no router, no providers — under version 4’s one headline', () => {
-    render(<Landing />)
+  it('renders standalone — no router, no providers — under version 5’s one headline', () => {
+    const { container } = render(<Landing />)
     const h1 = screen.getAllByRole('heading', { level: 1 })
     expect(h1).toHaveLength(1)
-    expect(h1[0]).toHaveTextContent('Your AI agent wants your card.Give it its own.')
+    expect(h1[0]).toHaveTextContent('Chats. Money. AI agents. One app.')
+    expect(pageText(container)).not.toMatch(/Your AI agent wants your card/)
   })
 
   it('draws index.html section by section, each under its own heading', () => {
     render(<Landing />)
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Your agents live in your chats.',
       'Stop lending your agent your card.',
       'Agent money shouldn’t need a manual.',
       'One minute. The whole app.',
       'Press it. You’ll get it in ten seconds.',
+      'Ask for a weekend. Get a plan.',
       'Your shopping agent. Your company’s agent army.',
       'Claude does the legwork. You keep the final say.',
+      'Your chats are yours. Money is never hidden.',
       'They built it for engineers. We built it for you.',
       'Start free. Seriously.',
       'Built. Running. Moving fast.',
       'Your move.',
     ])
+    const ids = [...document.querySelectorAll('main section[id]')].map((el) => el.id)
+    expect(ids).toEqual(['top', 'chat', 'simple', 'how', 'try', 'services', 'everyone', 'privacy', 'pricing'])
   })
 
   it('says no LXC, never that Talyvor is or is not a bank, and none of the words FOR-V7.md keeps off the page', () => {
@@ -52,7 +59,7 @@ describe('Landing', () => {
     const text = pageText(container)
     expect(text).not.toMatch(/LXC/)
     expect(text).not.toMatch(/not a bank/i)
-    expect(text).not.toMatch(/\bbank\b|licensed partners|coming soon|ChatGPT/i)
+    expect(text).not.toMatch(/\bbank\b|licensed partners|coming soon|ChatGPT|super app/i)
   })
 
   it('sends every Open your account and Open an account to /signup', () => {
@@ -64,8 +71,9 @@ describe('Landing', () => {
 
   it('keeps the Sandbox label in the demo and the "Where we are" block, and says real money is next, not live', () => {
     const { container } = render(<Landing />)
-    expect(within(container.querySelector<HTMLElement>('#try')!).getByText('Sandbox')).toBeInTheDocument()
+    expect(within(container.querySelector<HTMLElement>('#try')!).getAllByText('Sandbox')).toHaveLength(2)
     expect(screen.getByText('Sandbox today')).toBeInTheDocument()
+    expect(within(container.querySelector<HTMLElement>('.where')!).getByText('Building')).toBeInTheDocument()
     expect(screen.getByText('It switches on with our launch partner, and early users go first.')).toBeInTheDocument()
   })
 
@@ -227,43 +235,88 @@ describe('the loops', () => {
   })
 })
 
-describe('Try Penny', () => {
-  it('pays inside the rules on its own, asks above the line, and lands what you approve on the statement', () => {
+describe('The chat tour', () => {
+  it('opens the step you press, and a press on the picture moves on', () => {
+    const { container } = render(<Landing />)
+    const tour = container.querySelector<HTMLElement>('#chat')!
+    const shown = () => [...tour.querySelectorAll('#tourdev img')].findIndex((i) => i.classList.contains('on'))
+    expect(shown()).toBe(0)
+    fireEvent.click(within(tour).getByRole('button', { name: /Pay people where you talk/ }))
+    expect(shown()).toBe(2)
+    expect(within(tour).getByRole('button', { name: 'Step 3' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(tour.querySelector('#tourdev')!)
+    expect(shown()).toBe(3)
+    expect(tour.querySelectorAll('li.on')).toHaveLength(1)
+  })
+})
+
+describe('Try Penny, in a chat', () => {
+  const thread = (c: HTMLElement) => c.querySelector<HTMLElement>('#thr')!
+  it('pays inside the rules with a receipt, asks in the chat above the line, and Face ID turns the card into your answer', () => {
     vi.useFakeTimers()
     const { container } = render(<Landing />)
     const tryIt = container.querySelector<HTMLElement>('#try')!
-    fireEvent.click(within(tryIt).getByRole('button', { name: /Acme Hosting/ }))
+    const bill = (name: RegExp) => {
+      fireEvent.click(within(tryIt).getByRole('button', { name }))
+      act(() => void vi.runAllTimers())
+    }
+    bill(/Acme Hosting/)
+    expect(within(thread(tryIt)).getByText('$34.00 to Acme Hosting is inside your rules, so it’s paid.')).toBeInTheDocument()
+    expect(within(thread(tryIt)).getByText('Inside Penny’s rules')).toBeInTheDocument()
     expect(within(tryIt).getByText('Paid on its own')).toBeInTheDocument()
 
-    fireEvent.click(within(tryIt).getByRole('button', { name: /Northwind Data/ }))
-    const sheet = screen.getByRole('dialog', { hidden: true })
-    expect(sheet).toHaveClass('on')
-    expect(within(sheet).getByText('Above your $50 line')).toBeInTheDocument()
-    expect(document.documentElement.style.overflowY).toBe('hidden')
-
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve with Face ID' }))
+    bill(/Northwind Data/)
+    expect(within(thread(tryIt)).getByText('Needs your yes')).toBeInTheDocument()
+    expect(within(thread(tryIt)).getByText('Above your $50 line')).toBeInTheDocument()
+    fireEvent.click(within(thread(tryIt)).getByRole('button', { name: 'Approve' }))
+    expect(tryIt.querySelector('#fid')).toHaveClass('on')
     act(() => void vi.runAllTimers())
-    expect(sheet).not.toHaveClass('on')
-    expect(document.documentElement.style.overflowY).toBe('')
+    expect(tryIt.querySelector('#fid')).not.toHaveClass('on')
+    expect(within(thread(tryIt)).getByText('Approved by you', { selector: '.lab span' })).toBeInTheDocument()
+    expect(within(thread(tryIt)).getByText('Thank you. Northwind Data is paid.')).toBeInTheDocument()
     expect(within(tryIt).getByText('You approved')).toBeInTheDocument()
     expect(within(tryIt).getByText('$186.00')).toBeInTheDocument()
 
-    fireEvent.click(within(tryIt).getByRole('button', { name: /Brightline Leads/ }))
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(sheet).not.toHaveClass('on')
+    bill(/Brightline Leads/)
+    expect(within(thread(tryIt)).getByText('Above your $50 line. Over the $300 daily limit. A payee you haven’t chosen')).toBeInTheDocument()
+    fireEvent.click(within(thread(tryIt)).getByRole('button', { name: 'Decline' }))
+    act(() => void vi.runAllTimers())
+    expect(within(thread(tryIt)).getByText('Declined by you')).toBeInTheDocument()
     expect(within(tryIt).getByText('You declined')).toBeInTheDocument()
+    expect(within(thread(tryIt)).queryByText('Needs your yes')).toBeNull()
+  })
+
+  it('pauses every bill, resumes with Face ID, and Start over clears the chat and the statement', () => {
+    vi.useFakeTimers()
+    const { container } = render(<Landing />)
+    const tryIt = container.querySelector<HTMLElement>('#try')!
+    fireEvent.click(within(tryIt).getByRole('button', { name: 'Pause every agent' }))
+    expect(tryIt).toHaveClass('paused')
+    fireEvent.click(within(tryIt).getByRole('button', { name: /Acme Hosting/ }))
+    act(() => void vi.runAllTimers())
+    expect(within(tryIt).getByText('Stopped, Penny is paused')).toBeInTheDocument()
+    fireEvent.click(within(tryIt).getByRole('button', { name: 'Resume every agent' }))
+    act(() => void vi.runAllTimers())
+    expect(tryIt).not.toHaveClass('paused')
+    expect(within(tryIt).getByText('Resumed with Face ID')).toBeInTheDocument()
+    fireEvent.click(within(tryIt).getByRole('button', { name: 'Start over' }))
+    expect(thread(tryIt).children).toHaveLength(1)
+    expect(within(tryIt).getByText('Nothing yet. Send Penny a bill.')).toBeInTheDocument()
   })
 })
 
 describe('Smooth, and kept that way (B64.7)', () => {
-  it('locks page scroll under the approval sheet and gives back the page’s own no-sideways-scroll rule when it closes', () => {
+  it('keeps the chat to its last 16 pieces, scrolling inside itself, and never takes the page’s scroll', () => {
+    vi.useFakeTimers()
     const { container } = render(<Landing />)
     const html = document.documentElement
     expect(html.style.overflowX).toBe('clip')
-    fireEvent.click(within(container.querySelector<HTMLElement>('#try')!).getByRole('button', { name: /Brightline Leads/ }))
-    expect(html.style.overflowY).toBe('hidden')
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.getByRole('dialog', { hidden: true })).not.toHaveClass('on')
+    const tryIt = container.querySelector<HTMLElement>('#try')!
+    for (let i = 0; i < 12; i++) {
+      fireEvent.click(within(tryIt).getByRole('button', { name: /Acme Hosting/ }))
+      act(() => void vi.runAllTimers())
+    }
+    expect(container.querySelector('#thr')!.children).toHaveLength(16)
     expect(html.style.overflowY).toBe('')
     expect(html.style.overflowX).toBe('clip')
   })

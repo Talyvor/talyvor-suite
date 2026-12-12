@@ -20,6 +20,13 @@ import { StatusLabel } from '../../labels/StatusLabel'
 // while the sign-up gate says so. B64.4: each loop is fetched whole and plays from a blob (useLoops), and every file
 // in /site is named by its own content so the BFF caches it a year.
 //
+// ── B70.1: VERSION 5 (Nick approved 12 Dec 2026) ─────────────────────────────────────────────────
+//
+// design/website-2026-12-11-v5/index.html on top of version 4, in the order of its FOR-V7.md section 1: chats, money and
+// AI agents in one app, the chat tour (#chat), Penny in a chat, Services and Plans (#services) and who can read what
+// (#privacy), with its new films and nine app screens in /site. Its script for the tour and for Penny is ported as it
+// is; B70.2 to B70.9 make each part exact.
+//
 // Rules that stay on (FOR-V7.md section 3): the Sandbox label in the demo and "Where we are" stay, no line says real
 // money is live, and the page never says LXC or that Talyvor is not a bank (Landing.test.tsx).
 
@@ -167,8 +174,10 @@ function Nav() {
           <img {...smallLogoSrc('dark')} alt="Talyvor" width={240} height={76} data-brand="logo" />
         </a>
         <nav className="links" aria-label="Main">
+          <a href="#chat">Chat</a>
           <a href="#how">How it works</a>
           <a href="#try">Try it</a>
+          <a href="#services">Plans</a>
           <a href="/pricing">Pricing</a>
           <a href="/your-money">Your money</a>
           <a href="/documentation">Documentation</a>
@@ -196,13 +205,11 @@ function Hero({ onWatch }: { onWatch: () => void }) {
             </span>
           ) : null}
           <h1>
-            Your AI agent wants your card.
-            <br />
-            <span className="l2">Give it its own.</span>
+            <span className="ln">Chats. Money.</span> <span className="ln">AI agents.</span> <span className="l2">One app.</span>
           </h1>
           <p className="sub">
-            Everyone else made agent money complicated. <b>We made it three steps.</b> Sign up, open an account, give your
-            agent a card. It pays inside your rules and asks you before anything else.
+            Talyvor is where you, your people and your AI agents talk and pay. <b>Every agent gets its own account and card.</b>{' '}
+            It pays inside your rules and asks you in the chat before anything else.
           </p>
           <div className="ctas">
             <a className="btn hot" href={SIGNUP}>
@@ -215,9 +222,9 @@ function Hero({ onWatch }: { onWatch: () => void }) {
             </a>
           </div>
           <div className="meta">
-            <span>No setup homework</span>
             <span>Free for people</span>
             <span>Personal or business</span>
+            <span>Inside Claude</span>
           </div>
         </div>
         <video
@@ -236,13 +243,13 @@ function Hero({ onWatch }: { onWatch: () => void }) {
           <div className="phone">
             <video
               data-loop
-              data-src={`${MEDIA}/approve-loop-hd.0322c6fb.mp4`}
-              poster={`${MEDIA}/approve-loop-poster.2c32b32e.jpg`}
+              data-src={`${MEDIA}/chat-loop.8a86fe00.mp4`}
+              poster={`${MEDIA}/chat-loop-poster.99de6e5e.jpg`}
               muted
               loop
               playsInline
               preload="auto"
-              aria-label="The Talyvor app on a phone. An agent asks to pay, the owner approves with Face ID."
+              aria-label="The Talyvor app on a phone. The chat list, then an agent asks to pay in its chat and the owner approves with Face ID."
             />
           </div>
           <div className="toast t1">
@@ -266,7 +273,7 @@ function Hero({ onWatch }: { onWatch: () => void }) {
               II
             </span>
             <span>
-              Every agent paused<small>One tap</small>
+              Juno paused<small>From its chat</small>
             </span>
           </div>
         </div>
@@ -275,7 +282,7 @@ function Hero({ onWatch }: { onWatch: () => void }) {
   )
 }
 
-const MARQUEE = ['No SDK homework', 'No protocol degree', 'No borrowing your card', 'One look to approve', 'One tap to stop', 'For people and businesses', 'Inside Claude']
+const MARQUEE = ['Agents in your chats', 'A card for every agent', 'No borrowing your card', 'One look to approve', 'Two taps to stop', 'For people and businesses', 'Inside Claude']
 
 function Marquee() {
   return (
@@ -288,6 +295,159 @@ function Marquee() {
         </div>
       </div>
     </div>
+  )
+}
+
+// ── The chat tour ────────────────────────────────────────────────────────────────────────────────
+
+// B70.1: index.html's chat tour, five real screens one at a time. It moves on every 5.2 s while it is on screen, holds
+// while a pointer or the keyboard is on it, and a press on a step, a number or the picture picks one. Reduced motion
+// never moves it by itself. Pictures after the first load lazily, and each is asked for at once when its step opens.
+const TOUR_MS = 5200
+const TOUR: Array<{ src: string; alt: string; title: string; label: 'Sandbox' | 'Building'; body: string }> = [
+  { src: 'chats.124e3d89.webp', alt: 'The Talyvor chat list. Two agents wait for a yes, with people and a group below them.', title: 'Chats are home.', label: 'Sandbox', body: 'One list, and what needs your yes sits on top. Your agents are there today. People and groups are joining them.' },
+  { src: 'agent-asks.a9099fec.webp', alt: 'A chat with Juno, a travel agent. A card asks to pay 412 euros, with Decline and Approve.', title: 'It asks. You say yes.', label: 'Sandbox', body: 'Inside its rules an agent pays on its own and leaves a receipt. Outside them, a card lands in the chat and waits for Face ID.' },
+  { src: 'pay-a-person.1550273e.webp', alt: 'A chat with Dana. A card shows 120 dollars sent for half of dinner.', title: 'Pay people where you talk.', label: 'Building', body: 'Send, request or split from the money button. The payment sits in the chat as a card.' },
+  { src: 'group-pot.e3d3fe03.webp', alt: 'A group chat called Lisbon trip, with a shared pot of 1,240 euros and an agent in the group.', title: 'Groups with a pot.', label: 'Building', body: 'People and agents in one group, with shared money and the split agreed up front.' },
+  { src: 'call.cd7e9ef4.webp', alt: 'A video call with Dana, marked end-to-end encrypted.', title: 'Calls too.', label: 'Building', body: 'Voice and video with the people in your chats, end-to-end encrypted.' },
+]
+
+function ChatTour() {
+  const [on, setOn] = useState(0)
+  const grid = useRef<HTMLDivElement>(null)
+  const bars = useRef<Array<HTMLElement | null>>([])
+  const opened = useRef(new Set([0]))
+  const pick = useRef<(i: number) => void>(() => {})
+  useEffect(() => {
+    const el = grid.current
+    if (!el) return
+    let i = 0, t0 = 0, seen = false, hold = false, raf = 0
+    const show = (k: number) => {
+      i = k
+      t0 = performance.now()
+      opened.current.add(k)
+      bars.current.forEach((b, n) => {
+        if (b) b.style.width = n < k ? '100%' : '0%'
+      })
+      setOn(k)
+    }
+    const tick = (now: number) => {
+      raf = 0
+      if (!seen || hold || document.hidden || reduceMotion()) return
+      const k = Math.min(1, (now - t0) / TOUR_MS)
+      const bar = bars.current[i]
+      if (bar) bar.style.width = k * 100 + '%'
+      if (k >= 1) show((i + 1) % TOUR.length)
+      raf = requestAnimationFrame(tick)
+    }
+    const run = () => {
+      if (raf || !seen || hold || reduceMotion() || document.hidden) return
+      t0 = performance.now() - ((parseFloat(bars.current[i]?.style.width ?? '') || 0) / 100) * TOUR_MS
+      raf = requestAnimationFrame(tick)
+    }
+    pick.current = (k) => {
+      show(k)
+      run()
+    }
+    const holdOn = () => {
+      hold = true
+    }
+    const holdOff = () => {
+      hold = false
+      run()
+    }
+    el.addEventListener('pointerenter', holdOn)
+    el.addEventListener('focusin', holdOn)
+    el.addEventListener('pointerleave', holdOff)
+    el.addEventListener('focusout', holdOff)
+    let io: IntersectionObserver | undefined
+    if (typeof IntersectionObserver === 'function') {
+      io = new IntersectionObserver(
+        (es) =>
+          es.forEach((e) => {
+            seen = e.isIntersecting
+            run()
+          }),
+        { threshold: 0.35 },
+      )
+      io.observe(el)
+    }
+    document.addEventListener('visibilitychange', run)
+    return () => {
+      cancelAnimationFrame(raf)
+      io?.disconnect()
+      document.removeEventListener('visibilitychange', run)
+      el.removeEventListener('pointerenter', holdOn)
+      el.removeEventListener('focusin', holdOn)
+      el.removeEventListener('pointerleave', holdOff)
+      el.removeEventListener('focusout', holdOff)
+    }
+  }, [])
+  return (
+    <section className="band one" id="chat" aria-labelledby="o-h">
+      <div className="wrap">
+        <p className="eyebrow">One app</p>
+        <h2 className="h2" id="o-h">
+          Your agents live in <span className="pill">your chats.</span>
+        </h2>
+        <p className="lede">
+          Open Talyvor and you land on your chats. Agents sit there like any contact, each with its own account and card.
+          When one needs your yes, it asks right in its chat.
+        </p>
+        <div className="grid" ref={grid}>
+          <div className="stagewrap">
+            <div className="tabs" id="tourtabs" role="group" aria-label="Pick a step">
+              {TOUR.map((s, k) => (
+                <button key={s.src} type="button" aria-label={`Step ${k + 1}`} aria-pressed={k === on} onClick={() => pick.current(k)}>
+                  {k + 1}
+                </button>
+              ))}
+            </div>
+            {/* index.html: a press on the picture moves on. The steps and the numbers are its keyboard way in. */}
+            <div className="device" id="tourdev" onClick={() => pick.current((on + 1) % TOUR.length)}>
+              {TOUR.map((s, k) => (
+                <img
+                  key={s.src}
+                  className={k === on ? 'on' : undefined}
+                  src={`${MEDIA}/${s.src}`}
+                  width={660}
+                  height={1384}
+                  alt={s.alt}
+                  loading={opened.current.has(k) ? undefined : 'lazy'}
+                  decoding="async"
+                />
+              ))}
+            </div>
+          </div>
+          <div>
+            <ol id="tour">
+              {TOUR.map((s, k) => (
+                <li key={s.src} className={k === on ? 'on' : undefined}>
+                  <button type="button" aria-pressed={k === on} onClick={() => pick.current(k)}>
+                    <span className="n">{k + 1}</span>
+                    <span>
+                      <span className="tt">
+                        <b>{s.title}</b>
+                        <span className={s.label === 'Sandbox' ? 'st sb' : 'st bd'}>{s.label}</span>
+                      </span>
+                      <p>{s.body}</p>
+                    </span>
+                    <span className="bar">
+                      <i
+                        ref={(b) => {
+                          bars.current[k] = b
+                        }}
+                      />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="note">Sandbox means you can try it now. Building means we’re making it now.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -437,15 +597,16 @@ function Jargon() {
 
 const STEPS: Array<{ t: number; title: string; body: string }> = [
   { t: 0, title: 'Sign up with your phone.', body: 'Number, the code we text you, a passcode.' },
-  { t: 12, title: 'Open your account.', body: 'Personal or business. Fiat, crypto or both. Turn on Face ID.' },
-  { t: 31.5, title: 'Give your agent a card.', body: 'Pick a helper, name it, set what it can spend. Create.' },
-  { t: 44.5, title: 'Stay in charge.', body: 'It asks before anything outside the rules. One tap pauses every agent.' },
+  { t: 12.5, title: 'Open your account.', body: 'Personal or business. Fiat, crypto or both. Turn on Face ID.' },
+  { t: 25.8, title: 'Give your agent a card.', body: 'Pick a helper, name it, set what it can spend. It joins your chats.' },
+  { t: 37.9, title: 'Say yes in the chat.', body: 'It asks before anything outside the rules. One look approves it.' },
+  { t: 45.7, title: 'Stay in charge.', body: 'Pause an agent from its chat. It pays nothing until you resume it.' },
 ]
 
 function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null) => void> }) {
   const vid = useRef<HTMLVideoElement>(null), film = useRef<HTMLDivElement>(null)
   const [playing, setPlaying] = useState(false)
-  const [time, setTime] = useState({ t: 0, d: 63 })
+  const [time, setTime] = useState({ t: 0, d: 53 })
   const playFrom = useCallback((t: number | null) => {
     const v = vid.current
     if (!v) return
@@ -490,16 +651,16 @@ function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null)
           One minute. <span className="pill">The whole app.</span>
         </h2>
         <p className="lede">
-          The new Talyvor phone app, start to finish. Sign up, open an account, give an agent its own card, approve a
-          payment and stop everything. Press a step to jump to it.
+          The Talyvor phone app, start to finish. Sign up, open an account, give an agent its own card, say yes in the chat
+          and pause it. Press a step to jump to it.
         </p>
         <div className="grid">
           <div className={`film${playing ? ' playing' : ''}`} id="film" ref={film}>
             <video
               id="howvid"
               ref={vid}
-              src={`${MEDIA}/how-it-works.11b64358.mp4`}
-              poster={`${MEDIA}/how-it-works-poster.bd2e3ba7.jpg`}
+              src={`${MEDIA}/how-it-works.581ff004.mp4`}
+              poster={`${MEDIA}/how-it-works-poster.767052f2.jpg`}
               muted
               playsInline
               preload="metadata"
@@ -507,7 +668,7 @@ function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null)
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play()?.catch(() => {}) : e.currentTarget.pause())}
-              onTimeUpdate={(e) => setTime({ t: e.currentTarget.currentTime, d: e.currentTarget.duration || 63 })}
+              onTimeUpdate={(e) => setTime({ t: e.currentTarget.currentTime, d: e.currentTarget.duration || 53 })}
             />
             <button className="play" id="playbtn" type="button" aria-label="Play the how-to video" onClick={() => playFrom(null)}>
               <span>
@@ -545,15 +706,34 @@ function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null)
   )
 }
 
-// ── Try Penny ────────────────────────────────────────────────────────────────────────────────────
+// ── Try Penny, in a chat ─────────────────────────────────────────────────────────────────────────
+
+// B70.1: index.html's "try Penny, in a chat". What she says is a glass bubble, what carries money is a solid card, and the
+// only tangerine is the request card's "Needs your yes". Approve and Resume run Face ID over the chat. The chat keeps its
+// last 16 pieces and scrolls inside itself.
 
 // Built, not written: deadClasses.test.ts reads a quoted "0 0 64 64" as a list of classes.
 const FACE_ID_BOX = [0, 0, 64, 64].join(' ')
 const fmt = (n: number) => '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const START = 400
+const HELLO = 'Hi, I’m Penny. Send me a bill and I’ll pay it inside your rules. Anything outside them, I ask you here first.'
+const THREAD_MAX = 16
+
+const FaceIdMark = () => (
+  <svg viewBox={FACE_ID_BOX} aria-hidden="true">
+    <path d="M8 20V12a4 4 0 0 1 4-4h8M44 8h8a4 4 0 0 1 4 4v8M56 44v8a4 4 0 0 1-4 4h-8M20 56h-8a4 4 0 0 1-4-4v-8" />
+    <path d="M24 26v4M40 26v4M32 26v10h-3M25 44c4 3 10 3 14 0" />
+  </svg>
+)
 
 type Line = { id: number; name: string; amt: string; st: string; cls: string }
-type Pending = { mode: 'pay' | 'resume'; name: string; a: number; facts: Array<[string, string]> }
+type Card = { label: string; tag: string; cls: string; amt: string; name: string; foot?: string }
+type Piece = { id: number } & (
+  | { kind: 'say'; who: 'ai' | 'me' | 'sys'; text: string }
+  | ({ kind: 'card' } & Card)
+  | { kind: 'ask'; name: string; a: number; why: string[] }
+)
+type NewPiece = Piece extends infer P ? (P extends Piece ? Omit<P, 'id'> : never) : never
 
 const REQUESTS = [
   { p: 'Acme Hosting', a: 34, k: 'known', ic: 'AH', note: 'A payee you chose' },
@@ -561,31 +741,58 @@ const REQUESTS = [
   { p: 'Brightline Leads', a: 95, k: 'new', ic: 'BL', note: 'New payee' },
 ] as const
 
+function TCard({ c }: { c: Card }) {
+  return (
+    <div className="tcard">
+      <div className="in">
+        <div className="lab">
+          <span>{c.label}</span>
+          <span className={`tag ${c.cls}`}>{c.tag}</span>
+        </div>
+        <div className="amt">{c.amt}</div>
+        <div className="to">
+          to <b>{c.name}</b>
+        </div>
+        {c.foot ? <div className="foot">{c.foot}</div> : null}
+      </div>
+    </div>
+  )
+}
+
 function Penny() {
   const [ask, setAsk] = useState(50)
   const [day, setDay] = useState(300)
   const [payees, setPayees] = useState(true)
   const [nights, setNights] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [bal, setBal] = useState(START)
-  const [spent, setSpent] = useState(0)
+  const [paused, setPausedView] = useState(false)
   const [shown, setShown] = useState(START)
   // None until the first payment, and again after Start over, as index.html's statement does.
   const [lines, setLines] = useState<Line[] | null>(null)
-  const [pending, setPending] = useState<Pending | null>(null)
-  const [faceid, setFaceid] = useState<'off' | 'scan' | 'ok'>('off')
-  const busy = useRef(false), opener = useRef<HTMLElement | null>(null), approveBtn = useRef<HTMLButtonElement>(null)
-  const nextId = useRef(0), shownRef = useRef(START), frame = useRef(0), timers = useRef<Array<ReturnType<typeof setTimeout>>>([])
+  const [thread, setThread] = useState<Piece[]>([{ id: 0, kind: 'say', who: 'ai', text: HELLO }])
+  const [fid, setFid] = useState<{ word: string; ok: boolean } | null>(null)
+  // What the timers read when they land: the money, the pause, a Face ID in progress, and the rules as they are now.
+  const S = useRef({ bal: START, spent: 0, paused: false, busy: false })
+  const rules = useRef({ ask, day, payees, nights })
+  rules.current = { ask, day, payees, nights }
+  const thr = useRef<HTMLDivElement>(null)
+  const nextId = useRef(1), shownRef = useRef(START), frame = useRef(0), timers = useRef<Array<ReturnType<typeof setTimeout>>>([])
 
   useEffect(
     () => () => {
       cancelAnimationFrame(frame.current)
       timers.current.forEach(clearTimeout)
-      document.documentElement.style.overflowY = ''
     },
     [],
   )
+  // The chat scrolls inside itself, never the page.
+  useEffect(() => {
+    const el = thr.current
+    el?.scrollTo?.({ top: el.scrollHeight, behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [thread])
 
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(setTimeout(fn, reduceMotion() ? 0 : ms))
+  }
   const roll = (to: number) => {
     const from = shownRef.current, t0 = performance.now(), dur = reduceMotion() ? 1 : 700
     shownRef.current = to
@@ -597,107 +804,111 @@ function Penny() {
     }
     frame.current = requestAnimationFrame(step)
   }
+  const put = (p: NewPiece) => {
+    const id = nextId.current++
+    setThread((t) => [...t, { ...p, id } as Piece].slice(-THREAD_MAX))
+  }
+  const say = (text: string) => put({ kind: 'say', who: 'ai', text })
+  const me = (text: string) => put({ kind: 'say', who: 'me', text })
+  const sys = (text: string) => put({ kind: 'say', who: 'sys', text })
+  const card = (label: string, tag: string, cls: string, amt: string, name: string, foot?: string) =>
+    put({ kind: 'card', label, tag, cls, amt, name, foot })
   const line = (name: string, amt: string, st: string, cls: string) =>
     setLines((ls) => [{ id: nextId.current++, name, amt, st, cls }, ...(ls ?? [])].slice(0, 6))
-  // The latest balance and spend, for the approval that lands after the Face ID pause.
-  const balRef = useRef(START), spentRef = useRef(0)
-  balRef.current = bal
-  spentRef.current = spent
   const pay = (name: string, a: number, how: 'own' | 'you') => {
-    const left = balRef.current - a
-    balRef.current = left
-    spentRef.current += a
-    setBal(left)
-    setSpent(spentRef.current)
-    roll(left)
+    S.current.bal -= a
+    S.current.spent += a
+    roll(S.current.bal)
     line(name, '−' + fmt(a), how === 'own' ? 'Paid on its own' : 'You approved', how === 'own' ? 'st-ok' : 'st-you')
   }
-
-  const open = (p: Pending) => {
-    opener.current = document.activeElement as HTMLElement | null
-    // The vertical axis only: the overflow shorthand would take the page's overflow-x: clip with it on close.
-    document.documentElement.style.overflowY = 'hidden'
-    setFaceid('off')
-    setPending(p)
+  const faceid = (word: string, done: () => void) => {
+    if (S.current.busy) return
+    S.current.busy = true
+    setFid({ word, ok: false })
+    later(() => {
+      setFid({ word: 'Done', ok: true })
+      later(() => {
+        setFid(null)
+        S.current.busy = false
+        done()
+      }, 480)
+    }, 850)
   }
-  useEffect(() => {
-    if (pending) approveBtn.current?.focus({ preventScroll: true })
-  }, [pending])
-  const close = useCallback(() => {
-    document.documentElement.style.overflowY = ''
-    setPending(null)
-    setFaceid('off')
-    busy.current = false
-    opener.current?.focus?.({ preventScroll: true })
-  }, [])
-  const dismiss = useCallback(
-    (label: string) => {
-      if (busy.current || !pending) return
-      if (pending.mode !== 'resume') line(pending.name, fmt(pending.a), label, label === 'You declined' ? 'st-no' : 'st-you')
-      close()
-    },
-    [pending, close],
-  )
-  useEffect(() => {
-    if (!pending) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismiss('You declined')
+  /** The request card turns into what you decided, where it sat. Gone from the last 16, it stays gone. */
+  const settle = (id: number, label: string, tag: string, cls: string) =>
+    setThread((t) => t.map((p) => (p.id === id && p.kind === 'ask' ? { id, kind: 'card', label, tag, cls, amt: fmt(p.a), name: p.name } : p)))
+  const decline = (id: number, name: string, a: number) => {
+    if (S.current.busy) return
+    settle(id, 'Declined by you', 'Declined', 'st-no')
+    line(name, fmt(a), 'You declined', 'st-no')
+    later(() => say('Understood. I won’t pay ' + name + '.'), 380)
+  }
+  const approve = (id: number, name: string, a: number) => {
+    if (S.current.busy) return
+    if (S.current.paused) return sys('Penny is paused. Resume her first.')
+    if (a > S.current.bal) return sys('Penny holds ' + fmt(S.current.bal) + '. That isn’t enough for this one.')
+    faceid('Approving', () => {
+      settle(id, 'Approved by you', 'Approved', 'st-ok')
+      pay(name, a, 'you')
+      later(() => {
+        say('Thank you. ' + name + ' is paid.')
+        card('Receipt', 'Paid', 'st-ok', fmt(a), name, 'Approved by you')
+      }, 380)
+    })
+  }
+  const bill = (name: string, a: number, isNew: boolean) => {
+    const s = S.current, r = rules.current
+    if (s.paused) {
+      sys('Penny is paused. She pays nothing until you resume her.')
+      return line(name, fmt(a), 'Stopped, Penny is paused', 'st-no')
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [pending, dismiss])
-
-  const request = (name: string, a: number, isNew: boolean) => {
-    if (paused) return line(name, fmt(a), 'Stopped, Penny is paused', 'st-no')
-    if (a > bal) return line(name, fmt(a), 'Not enough in Penny’s account', 'st-no')
+    if (a > s.bal) {
+      say('I hold ' + fmt(s.bal) + '. That isn’t enough for ' + name + '.')
+      return line(name, fmt(a), 'Not enough in Penny’s account', 'st-no')
+    }
     const why: string[] = []
-    if (a > ask) why.push(`Above your ${'$' + ask} line`)
-    if (spent + a > day) why.push(`Over the ${'$' + day} daily limit`)
-    if (isNew && payees) why.push('A payee you haven’t chosen')
-    if (nights) why.push('Nights off is on')
-    if (!why.length) return pay(name, a, 'own')
-    open({ mode: 'pay', name, a, facts: [['To', name], ['Amount', fmt(a)], ['Why it asks', why.join('. ')], ['Paid from', 'Penny’s account, ' + fmt(bal)]] })
+    if (a > r.ask) why.push(`Above your ${'$' + r.ask} line`)
+    if (s.spent + a > r.day) why.push(`Over the ${'$' + r.day} daily limit`)
+    if (isNew && r.payees) why.push('A payee you haven’t chosen')
+    if (r.nights) why.push('Nights off is on')
+    if (!why.length) {
+      pay(name, a, 'own')
+      say(fmt(a) + ' to ' + name + ' is inside your rules, so it’s paid.')
+      return card('Receipt', 'Paid', 'st-ok', fmt(a), name, 'Inside Penny’s rules')
+    }
+    say(name + ' is ' + fmt(a) + '. That’s outside your rules, so it needs your yes.')
+    put({ kind: 'ask', name, a, why })
   }
-  const resume = () => {
-    setPaused(false)
-    line('Every agent', '', 'Resumed with Face ID', 'st-ok')
+  const send = (name: string, a: number, isNew: boolean) => {
+    me('Pay ' + name + ' ' + fmt(a))
+    later(() => bill(name, a, isNew), 520)
   }
-  const approve = () => {
-    if (busy.current || !pending) return
-    busy.current = true
-    const p = pending
-    const quick = reduceMotion()
-    setFaceid('scan')
-    timers.current.push(
-      setTimeout(() => {
-        setFaceid('ok')
-        timers.current.push(
-          setTimeout(() => {
-            if (p.mode === 'resume') resume()
-            else pay(p.name, p.a, 'you')
-            close()
-          }, quick ? 0 : 480),
-        )
-      }, quick ? 0 : 850),
-    )
+  const setPaused = (on: boolean) => {
+    S.current.paused = on
+    setPausedView(on)
   }
   const panic = () => {
-    if (!paused) {
+    if (S.current.busy) return
+    if (!S.current.paused) {
       setPaused(true)
-      line('Every agent', '', 'Paused in one tap', 'st-no')
-      return
+      sys('Every agent is paused. Nothing gets paid.')
+      return line('Every agent', '', 'You paused every agent', 'st-no')
     }
-    open({ mode: 'resume', name: 'Resume every agent', a: 0, facts: [['What happens', 'Your agents can pay again inside their rules'], ['Why it asks', 'Resuming always asks you']] })
+    faceid('Resuming', () => {
+      setPaused(false)
+      sys('Every agent is running again.')
+      line('Every agent', '', 'Resumed with Face ID', 'st-ok')
+    })
   }
   const reset = () => {
-    setBal(START)
-    setSpent(0)
-    setPaused(false)
-    setPending(null)
+    if (S.current.busy) return
+    S.current.bal = START
+    S.current.spent = 0
     roll(START)
+    setPaused(false)
+    setThread([{ id: nextId.current++, kind: 'say', who: 'ai', text: HELLO }])
     setLines(null)
   }
-  const resuming = pending?.mode === 'resume'
 
   return (
     <section className={`band try${paused ? ' paused' : ''}`} id="try" aria-labelledby="t-h">
@@ -707,8 +918,8 @@ function Penny() {
           Press it. You’ll get it in <span className="pill">ten seconds.</span>
         </h2>
         <p className="lede">
-          Meet Penny, a bookkeeping agent. Move her rules, send her some payments, then hit the big button. Everything here
-          works the way the app does.
+          Meet Penny, a bookkeeping agent. Move her rules, send her a bill, then hit the big button. She answers in the
+          chat, the way the app does.
         </p>
         <div className="board">
           <div className="panel">
@@ -735,22 +946,7 @@ function Penny() {
               <span>Nights off, 8pm to 8am</span>
               <span className="sw" aria-hidden="true" />
             </button>
-          </div>
-          <div className="panel">
-            <h3>Penny’s account</h3>
-            <div className="agent">
-              <span className="av" style={{ background: 'var(--mint)' }}>
-                P
-              </span>
-              <span>
-                <b>Penny</b>
-                <small id="pstate">{paused ? 'Bookkeeping · Paused' : 'Bookkeeping · Running'}</small>
-              </span>
-            </div>
-            <div className="money" id="bal">
-              {fmt(shown)}
-            </div>
-            <div className="card">
+            <div className="card" aria-label="Penny’s virtual card">
               <span className="nm">Penny</span>
               <span className="row">
                 <span>Virtual card</span>
@@ -758,10 +954,69 @@ function Penny() {
               </span>
               <span className="ice">Frozen</span>
             </div>
-            <p style={{ margin: 0, fontWeight: 750 }}>Penny wants to pay</p>
-            <div className="req" id="reqs">
+          </div>
+          <div className="panel chatp">
+            <div className="ch-head">
+              <span className="av" style={{ background: 'var(--mint)' }}>
+                P
+              </span>
+              <span className="who">
+                <b>Penny</b>
+                <span className="ailab">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="5" y="9" width="14" height="10" rx="3" />
+                    <path d="M12 9V5M9 14h.01M15 14h.01" />
+                  </svg>
+                  AI agent
+                </span>
+                <small>
+                  <span id="pstate">{paused ? 'Paused' : 'Bookkeeping'}</span> · <span id="bal">{fmt(shown)}</span>
+                </small>
+              </span>
+              <span className="sandbox">Sandbox</span>
+            </div>
+            <div className="thr" id="thr" role="log" aria-live="polite" aria-label="Chat with Penny" tabIndex={0} ref={thr}>
+              {thread.map((p) =>
+                p.kind === 'say' ? (
+                  <p key={p.id} className={p.who === 'sys' ? 'sys' : `bub ${p.who}`}>
+                    {p.text}
+                  </p>
+                ) : p.kind === 'card' ? (
+                  <TCard key={p.id} c={p} />
+                ) : (
+                  <div key={p.id} className="tcard">
+                    <div className="yes">
+                      <i />
+                      <span>Needs your yes</span>
+                    </div>
+                    <div className="in">
+                      <div className="t">Penny wants to pay</div>
+                      <div className="amt">{fmt(p.a)}</div>
+                      <div className="to">
+                        to <b>{p.name}</b>
+                      </div>
+                      <div className="why">
+                        <span>Why it’s asking</span>
+                        <span>{p.why.join('. ')}</span>
+                      </div>
+                      <div className="btns">
+                        <button className="no" type="button" onClick={() => decline(p.id, p.name, p.a)}>
+                          Decline
+                        </button>
+                        <button className="go" type="button" onClick={() => approve(p.id, p.name, p.a)}>
+                          <FaceIdMark />
+                          Approve
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ),
+              )}
+            </div>
+            <div className="bills" id="reqs">
+              <p>Send Penny a bill</p>
               {REQUESTS.map((r) => (
-                <button key={r.p} type="button" data-p={r.p} data-a={r.a} data-k={r.k} onClick={() => request(r.p, r.a, r.k === 'new')}>
+                <button key={r.p} type="button" data-p={r.p} data-a={r.a} data-k={r.k} onClick={() => send(r.p, r.a, r.k === 'new')}>
                   <span className="ic">{r.ic}</span>
                   <span>
                     <b>{r.p}</b>
@@ -770,6 +1025,12 @@ function Penny() {
                   <span className="amt">{fmt(r.a)}</span>
                 </button>
               ))}
+            </div>
+            <div className={`fid${fid ? ' on' : ''}${fid?.ok ? ' ok' : ''}`} id="fid" aria-live="assertive">
+              <div className="tile">
+                <FaceIdMark />
+                <span id="fidt">{fid?.word ?? 'Face ID'}</span>
+              </div>
             </div>
           </div>
           <div className="panel p3">
@@ -788,7 +1049,7 @@ function Penny() {
             </h3>
             <div className="stmt" id="stmt" aria-live="polite">
               {lines === null ? (
-                <div className="empty">Nothing yet. Send Penny a payment.</div>
+                <div className="empty">Nothing yet. Send Penny a bill.</div>
               ) : (
                 lines.map((l) => (
                   <div key={l.id} className="line">
@@ -804,40 +1065,49 @@ function Penny() {
           </div>
         </div>
       </div>
-      <div
-        className={`sheet${pending ? ' on' : ''}`}
-        id="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sh-h"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) dismiss('Still waiting for you')
-        }}
-      >
-        <div className="box">
-          <h4 id="sh-h">{resuming ? 'Resume every agent?' : 'Penny wants to pay'}</h4>
-          <div className="facts" id="facts">
-            {pending?.facts.map(([k, v]) => (
-              <div key={k} className="fact">
-                <span>{k}</span>
-                <span>{v}</span>
-              </div>
+    </section>
+  )
+}
+
+// ── Services and Plans ───────────────────────────────────────────────────────────────────────────
+
+const PLAN_SHOTS: Array<{ src: string; alt: string; title: string; body: string }> = [
+  { src: 'plan.07636dda.webp', alt: 'A plan for Paris for two in a chat with Juno. One total of 568 euros 40, with Decline and Approve.', title: 'One plan, one total.', body: 'Your agent books all of it or none of it.' },
+  { src: 'group-plan.dce9b6d3.webp', alt: 'A group chat called Paris weekend. Six people have paid their share into the plan’s pot and the owner is asked to approve.', title: 'Plan it as a group.', body: 'Everyone pays their share into the plan’s pot. Nothing is booked until the pot is full and the owner says yes.' },
+  { src: 'tickets.ce5abf2b.webp', alt: 'The Tickets screen. A boarding pass with a code, then the stay, the concert and the table by day.', title: 'Tickets in one place.', body: 'Flights, stays, seats and tables, kept on your phone.' },
+  { src: 'price-drop.f0ad1892.webp', alt: 'Juno tells the owner the price of the stay dropped and asks to rebook it and save 24 euros.', title: 'It keeps watching.', body: 'If the price drops, your agent shows what you’d save and waits for your yes to rebook.' },
+]
+
+function Services() {
+  return (
+    <section className="band plans" id="services" aria-labelledby="pl-h">
+      <div className="wrap">
+        <p className="eyebrow">
+          Services and Plans <span className="st bd">Building</span>
+        </p>
+        <h2 className="h2" id="pl-h">
+          Ask for a weekend. Get <span className="pill">a plan.</span>
+        </h2>
+        <p className="lede">
+          Connect the services you already use to your agent. It finds the stay, the flights and the table, then puts one
+          plan in the chat with one total. You say yes once and the tickets land in Talyvor.
+        </p>
+        <div className="scroller" tabIndex={0} role="group" aria-label="Four screens from Services and Plans">
+          <div className="rail">
+            {PLAN_SHOTS.map((f) => (
+              <figure key={f.src}>
+                <div className="device">
+                  <img src={`${MEDIA}/${f.src}`} width={660} height={1384} alt={f.alt} loading="lazy" decoding="async" />
+                </div>
+                <figcaption>
+                  <b>{f.title}</b>
+                  <p>{f.body}</p>
+                </figcaption>
+              </figure>
             ))}
           </div>
-          <div className={`faceid${faceid === 'ok' ? ' ok' : ''}`} id="faceid" style={{ display: faceid === 'off' ? 'none' : 'grid' }}>
-            <svg viewBox={FACE_ID_BOX} aria-hidden="true">
-              <path d="M8 20V12a4 4 0 0 1 4-4h8M44 8h8a4 4 0 0 1 4 4v8M56 44v8a4 4 0 0 1-4 4h-8M20 56h-8a4 4 0 0 1-4-4v-8" />
-              <path className="f" d="M24 26v4M40 26v4M32 26v10h-3M25 44c4 3 10 3 14 0" />
-            </svg>
-            <span id="fidt">{faceid === 'ok' ? 'Done' : 'Face ID'}</span>
-          </div>
-          <button className="go" id="approve" type="button" ref={approveBtn} hidden={faceid !== 'off'} onClick={approve}>
-            {resuming ? 'Resume with Face ID' : 'Approve with Face ID'}
-          </button>
-          <button className="no" id="decline" type="button" hidden={faceid !== 'off' || resuming} onClick={() => dismiss('You declined')}>
-            Decline
-          </button>
         </div>
+        <p className="note">Passport and card details never pass through the chat. Your agent only sees that they’re on file.</p>
       </div>
     </section>
   )
@@ -865,12 +1135,12 @@ type Agent = [name: string, job: string, limit: string, pct: number, colour: str
 const WHO: Record<'p' | 'b', { h: string; t: string; a: Agent[] }> = {
   p: {
     h: 'Agents that work for you.',
-    t: 'Your shopping agent, your travel agent, your research agent. Each gets its own account and card, and spends only inside the rules you set.',
+    t: 'Your shopping agent, your travel agent, your research agent. Each gets its own account and card, sits in your chats, and spends only inside the rules you set.',
     a: [['Juno', 'Travel', '€186 of €800 this month', 23, 'var(--sky)'], ['Scout', 'Research', '$214 of $1,000 this month', 21, 'var(--cobalt)'], ['Remy', 'Shopping', '$62 of $300 this month', 21, 'var(--orchid)'], ['Nova', 'Subscriptions', '$38 of $120 this month', 32, 'var(--rose)']],
   },
   b: {
     h: 'Agents that work for your company.',
-    t: 'Sales, ads, bookkeeping, support. One account per agent, one statement per agent, one place to approve. Your team sees exactly who spent what.',
+    t: 'Sales, ads, bookkeeping, support. One account per agent, one statement per agent, one chat to approve in. Your team sees exactly who spent what.',
     a: [['Sunny', 'Sales', '$1,240 of $5,000 this month', 25, 'var(--lemon)'], ['Pixel', 'Ads', '£86 of £400 this month', 22, 'var(--lime)'], ['Penny', 'Bookkeeping', '$2,980 of $6,000 this month', 50, 'var(--mint)'], ['Max', 'Support', '$410 of $1,500 this month', 27, 'var(--tang)']],
   },
 }
@@ -960,12 +1230,70 @@ function InsideClaude() {
   )
 }
 
+// ── Who can read what ────────────────────────────────────────────────────────────────────────────
+
+const READS: Array<{ h: string; label: 'Sandbox' | 'Building'; rows: Array<[string, string]> }> = [
+  {
+    h: 'Talyvor can’t read',
+    label: 'Building',
+    rows: [
+      ['A chat between people', 'Only you and the people in it.'],
+      ['A voice or video call', 'Only you and the people on it.'],
+      ['Photos, files and voice notes', 'Only you and who you send them to.'],
+    ],
+  },
+  {
+    h: 'Talyvor can read',
+    label: 'Sandbox',
+    rows: [
+      ['A chat with an agent in it', 'The people in it, Talyvor’s agent service, and the company that runs the agent’s AI.'],
+      ['A payment', 'You, who you pay, and Talyvor.'],
+      ['A report you send', 'Only the messages you choose to send.'],
+    ],
+  },
+]
+
+function Privacy() {
+  return (
+    <section className="band priv" id="privacy" aria-labelledby="pr-h">
+      <div className="wrap">
+        <p className="eyebrow">Who can read what</p>
+        <h2 className="h2" id="pr-h">
+          Your chats are yours. <span className="pill">Money is never hidden.</span>
+        </h2>
+        <p className="lede">
+          Every agent carries an AI agent label that nobody can turn off, and its chat tells you who reads it before you
+          type a word.
+        </p>
+        <div className="cols">
+          {READS.map((c) => (
+            <div key={c.h} className="col">
+              <h3>
+                {c.h} <span className={c.label === 'Sandbox' ? 'st sb' : 'st bd'}>{c.label}</span>
+              </h3>
+              <ul>
+                {c.rows.map(([b, who]) => (
+                  <li key={b}>
+                    <b>{b}</b>
+                    <span>{who}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 const VS: Array<[string, string, string]> = [
   ['Who it’s for', 'Developers', 'Anyone with a phone'],
   ['Getting started', 'Read the docs, install an SDK, wire up keys', 'Sign up with your phone number'],
+  ['Talking to your agent', 'A dashboard and a log file', 'A chat, like any contact'],
   ['Giving an agent money', 'Integrate wallets through an API', 'Tap New agent'],
-  ['A big payment', 'Build approvals into your own app', 'Face ID'],
-  ['Something goes wrong', 'Revoke keys one by one', 'One tap pauses every agent'],
+  ['A big payment', 'Build approvals into your own app', 'Face ID, right in the chat'],
+  ['Something goes wrong', 'Revoke keys one by one', 'Two taps pause every agent'],
   ['Who spent what', 'Dig through logs', 'A statement for every agent'],
 ]
 
@@ -1119,11 +1447,15 @@ function WhereWeAre() {
         <div className="facts">
           <div className="f">
             <b>Built</b>
-            <p>The phone app, the web app and the Claude connector. Accounts, cards, rules, approvals and statements.</p>
+            <p>The phone app, the web app and the Claude connector. Accounts, cards, rules, approvals, statements and chats with your agents.</p>
           </div>
           <div className="f">
             <b>Sandbox today</b>
-            <p>Try every part of it now, before any real money moves.</p>
+            <p>Try all of that now, before any real money moves.</p>
+          </div>
+          <div className="f">
+            <b>Building</b>
+            <p>Chats and payments between people, group pots, calls, and agents that book trips and tables.</p>
           </div>
           <div className="f">
             <b>Real money next</b>
@@ -1142,7 +1474,7 @@ function YourMove() {
         <h2 className="huge" id="f-h">
           Your <span>move.</span>
         </h2>
-        <p>Sign up, open an account, give your agent a card. We’re onboarding our first design partners now.</p>
+        <p>Sign up, open an account, give your agent a card and say hello. We’re onboarding our first design partners now.</p>
         <div className="ctas">
           <a className="btn hot" href={SIGNUP}>
             Open your account
@@ -1163,8 +1495,10 @@ function Footer() {
       <div className="wrap">
         <img {...smallLogoSrc('dark')} alt="Talyvor" width={240} height={76} data-brand="logo" />
         <nav aria-label="Footer">
+          <a href="#chat">Chat</a>
           <a href="#how">How it works</a>
           <a href="#try">Try it</a>
+          <a href="#services">Plans</a>
           <a href="/pricing">Pricing</a>
           <a href="/your-money">Your money</a>
           <a href="/documentation">Documentation</a>
@@ -1202,7 +1536,7 @@ export function Landing() {
   const timer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <div ref={root} className="tv4" data-site="v4">
+    <div ref={root} className="tv4" data-site="v5">
       <style>{SITE_CSS}</style>
       <Nav />
       <main>
@@ -1212,12 +1546,15 @@ export function Landing() {
           }}
         />
         <Marquee />
+        <ChatTour />
         <Idea />
         <Jargon />
         <HowTo playRef={play} />
         <Penny />
+        <Services />
         <Everyone />
         <InsideClaude />
+        <Privacy />
         <TheUsualWay />
         <PricingBand />
         <WhereWeAre />
