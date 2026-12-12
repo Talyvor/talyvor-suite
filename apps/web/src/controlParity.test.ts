@@ -254,6 +254,8 @@ const NOT_A_TEXT_FIELD: Record<string, string> = {
     'B57.182 — an sr-only <input type="radio"> inside each "From" card of the pay panel, as Instant transfer\'s; the card draws the choice and its focus ring, and nothing is typed into it (its amount field carries the contract)',
   'apps/web/src/areas/marketing/Landing.tsx':
     'B64.1 — two <input type="range"> rule sliders in the website\'s Penny demo, drawn by the site\'s own stylesheet; nothing is typed into them',
+  'apps/web/src/areas/lens/ThreadServices.tsx':
+    'B69.27 — two sr-only <input type="file"> the + sheet\'s "A photo or a screenshot" and "A file" open; never seen or typed into, so no text-field affordance applies (its link field is Pocket\'s Input)',
   'apps/web/src/areas/chat/ExportImport.tsx':
     'B28.128 — an sr-only <input type="file"> the rail\'s Import button opens; it is never seen or typed into, so no text-field affordance applies',
 }

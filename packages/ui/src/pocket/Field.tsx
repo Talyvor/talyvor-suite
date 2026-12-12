@@ -34,12 +34,15 @@ const boxRing = 'focus-within:outline focus-within:outline-3 focus-within:outlin
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /** The value's unit, faint beside it: USD, LXC, %. */
   unit?: React.ReactNode
+  /** B69.27 — a control inside the box before the value: the + in an agent's message box. */
+  lead?: React.ReactNode
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ unit, className, type = 'text', id, ...props }, ref) {
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ unit, lead, className, type = 'text', id, ...props }, ref) {
   const fieldId = useContext(FieldId)
   return (
     <span className={cn(box, boxRing, 'has-[:disabled]:opacity-50', className)}>
+      {lead}
       <input
         ref={ref}
         id={id ?? fieldId}

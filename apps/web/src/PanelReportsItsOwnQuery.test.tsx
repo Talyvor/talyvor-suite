@@ -184,7 +184,7 @@ function mockBff(refusals: Array<[string, number]> = []) {
 const ADDRESS_ROUTES: Record<string, string[]> = {
   // B68.7 — Chats is the first screen now: what waits for your yes (Approvals' screen, its alerts, passkeys and devices)
   // over the agents and each one's card. `/` only sends a person on to it.
-  '/chats': ['/api/accounts', '/api/agents', '/api/agents/agt_1/card', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/agt_1/wallet', '/api/agents/approvals', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/agents/passkeys', '/api/chats', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/alerts/channels', '/api/money/alerts/deliveries', '/api/money/budgets/alerts', '/api/money/devices', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
+  '/chats': ['/api/accounts', '/api/agents', '/api/agents/agt_1/card', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/agt_1/wallet', '/api/agents/approvals', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/agents/passkeys', '/api/chats', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/alerts/channels', '/api/money/alerts/deliveries', '/api/money/budgets/alerts', '/api/money/devices', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/plans', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B28.6 — `/` is the wallet home; Overview moved to /overview with the same reads. B28.22 — and the LXC peg, for dollars.
   // B68.7 — the wallet home is Money, one address over, with the same reads.
   '/money': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/agt_1/rules', '/api/agents/agt_1/wallet', '/api/agents/approvals', '/api/agents/briefing', '/api/agents/forecast', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/lxc/topup-options', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/plan', '/api/verification', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
@@ -314,8 +314,8 @@ describe('the swept set', () => {
     // 145 → 156 at B61.151: the shell reads the person's accounts on every address, so the tile names the one in use.
     // 156 → 167 at B28.44: the sidebar's Approvals badge counts the agents' limit requests too, on each of the 11 addresses.
     // 167 → 189 at B68.7: `/` is Money with the same 19 reads, and Chats is swept with its own 22.
-    // 189 → 191 at B68.8: Chats reads its list, and its money strip each agent's wallet, as Money's total does.
-    expect(pairs).toBe(191) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
+    // 189 → 191 at B68.8: Chats reads its list, and its money strip each agent's wallet, as Money's total does. 191 → 192 at B69.27: Chats reads every agent's plans for "Plan ready".
+    expect(pairs).toBe(192) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
   })
 
   for (const [addr, routes] of Object.entries(ADDRESS_ROUTES)) {
