@@ -198,6 +198,14 @@ describe('Landing', () => {
     })
     expect(wrong).toEqual([])
     const { container } = render(<Landing />)
+    // B70.8: every film, poster and picture the page names is one of those files, on this origin, by its hashed name.
+    // The one exception is the header and footer logo, the app's own small-logo PNG (B64.11).
+    const media = [...container.querySelectorAll('video, img')]
+      .flatMap((el) => ['src', 'poster', 'data-src', 'data-small'].map((a) => el.getAttribute(a)))
+      .filter((u): u is string => !!u && !u.startsWith('/brand/logo/'))
+    expect(media.length).toBeGreaterThanOrEqual(19)
+    expect(media.filter((u) => !/^\/site\/[a-z0-9-]+\.[0-9a-f]{8}\.[a-z0-9]+$/.test(u) || !existsSync(resolve(dir, u.slice(6))))).toEqual([])
+    expect(readdirSync(dir).filter((f) => f.startsWith('approve-loop'))).toEqual([])
     const poster = container.querySelector('.hero video.film')!.getAttribute('poster')!
     expect(readFileSync(resolve(__dirname, '../../../index.html'), 'utf8')).toContain(`l.href = '${poster}'`)
   })
@@ -242,6 +250,91 @@ describe('the loops', () => {
     const [hero] = loops(container)
     await vi.waitFor(() => expect(hero.getAttribute('src')).toBe(hero.dataset.src))
     expect(hero.dataset.src).toMatch(/-1080\.[0-9a-f]{8}\.mp4$/)
+  })
+
+  // B70.8 — the three loops are version 5's: hero-loop, chat-loop in its one size, give-it-loop, in page order. Each plays
+  // only once it is loaded, only on screen, and never in a background tab.
+  const playback = () => {
+    const playing = new Set<HTMLMediaElement>()
+    vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      playing.add(this)
+      return Promise.resolve()
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+      playing.delete(this)
+    })
+    return playing
+  }
+
+  it('are hero-loop, chat-loop in one size and give-it-loop, in page order', () => {
+    const { container } = render(<Landing />)
+    expect(loops(container).map((v) => [v.dataset.src, v.dataset.small])).toEqual([
+      ['/site/hero-loop-1080.17564a42.mp4', '/site/hero-loop-720.be13b400.mp4'],
+      ['/site/chat-loop.8a86fe00.mp4', undefined],
+      ['/site/give-it-loop-1080.ae1d7901.mp4', '/site/give-it-loop-720.0f1cf383.mp4'],
+    ])
+  })
+
+  it('play only while on screen, once loaded in full', async () => {
+    const observers: Array<{ cb: IntersectionObserverCallback; els: Element[] }> = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        els: Element[] = []
+        constructor(cb: IntersectionObserverCallback) {
+          observers.push({ cb, els: this.els })
+        }
+        observe(el: Element) {
+          this.els.push(el)
+        }
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return []
+        }
+      },
+    )
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('film')))
+    withBlobs()
+    const playing = playback()
+    const { container } = render(<Landing />)
+    const all = loops(container)
+    const seen = (v: HTMLVideoElement, on: boolean) => {
+      for (const o of observers)
+        if (o.els.includes(v)) act(() => o.cb([{ target: v, isIntersecting: on } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    }
+    const [hero, phone, robot] = all
+    seen(hero, true)
+    seen(phone, true)
+    seen(robot, false)
+    await vi.waitFor(() => expect(all.every((v) => v.dataset.ready)).toBe(true))
+    expect(all.map((v) => playing.has(v))).toEqual([true, true, false])
+    seen(hero, false)
+    seen(phone, false)
+    seen(robot, true)
+    expect(all.map((v) => playing.has(v))).toEqual([false, false, true])
+  })
+
+  it('stop in a background tab and play again when the tab comes back', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('film')))
+    withBlobs()
+    const playing = playback()
+    let hidden = false
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    try {
+      const { container } = render(<Landing />)
+      const all = loops(container)
+      await vi.waitFor(() => expect(all.filter((v) => playing.has(v))).toHaveLength(3))
+      hidden = true
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      expect(all.filter((v) => playing.has(v))).toEqual([])
+      hidden = false
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      expect(all.filter((v) => playing.has(v))).toHaveLength(3)
+    } finally {
+      delete (document as { hidden?: boolean }).hidden
+    }
   })
 })
 
