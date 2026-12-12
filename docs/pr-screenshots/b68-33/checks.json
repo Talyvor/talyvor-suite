@@ -1,0 +1,6 @@
+[
+ { "route": "/settings" },
+ { "route": "/settings", "dark": true },
+ { "route": "/settings/privacy" },
+ { "route": "/settings/privacy", "dark": true }
+]

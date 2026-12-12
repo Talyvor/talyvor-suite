@@ -119,6 +119,7 @@ const PINNED: Readonly<Record<string, string>> = {
   '/settings/devices': 'Settings',
   '/settings/security': 'Settings',
   '/settings/profile': 'Settings',
+  '/settings/privacy': 'Settings',
   '/settings/verification': 'Settings',
   '/settings/payout-details': 'Payout details',
   '/settings/terms': 'Settings',

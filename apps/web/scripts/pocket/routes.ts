@@ -57,6 +57,7 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/join': '/join',
   '/settings': '/settings',
   '/settings/profile': '/settings/profile',
+  '/settings/privacy': '/settings/privacy',
   '/settings/devices': '/settings/devices',
   '/settings/security': '/settings/security',
   '/settings/verification': '/settings/verification',
