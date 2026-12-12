@@ -9,6 +9,7 @@ import { isSessionExpired } from '../../lib/productState'
 import { BOOK_KEY, rulesKey } from './AgentBank'
 import { ResumeAgent } from './AgentCard'
 import { AgentFace } from './AgentFace'
+import { ItsServices, serviceCurrency } from './AgentServices'
 import { summaryKey } from './AgentPage'
 import { useVerification } from './IdentityChecks'
 import { heldMinor } from './RulesPage'
@@ -21,6 +22,7 @@ import { CURRENCY_WORDS, type MinorLimit, agentCurrency, heldIn } from './rulesC
 // its job and state; who owns it, its own account and its own card, all from Lens's records: Lens keeps no "Built by" or
 // "Runs on" for an agent, so those are left out, never made up. Its four limits with Change for its owner (today's rules
 // page), the three rules it works under, "Money, rules and payments" (its page) and Pause, today's pause call unchanged.
+// B69.28: "Its services" before "What it can and can't do" (AgentServices.tsx, Lens B69.1).
 
 /** The agent card's address: a panel over Chats. */
 export const agentCardTo = (id: string) => `/chats/agent/${encodeURIComponent(id)}`
@@ -176,6 +178,8 @@ function AgentCardView({ s, resuming, onResuming }: { s: AgentSummary; resuming:
       ) : (
         <Limits rules={rules.data} peg={peg.data?.usd_per_lxc ?? 0} />
       )}
+
+      <ItsServices agentId={agent.id} agentName={agent.name} currency={serviceCurrency(agent)} mine={mine} />
 
       <SectionHead title="What it can and can’t do" />
       <Card tone="white" tight className="py-1" data-testid="acard-rules">

@@ -644,6 +644,26 @@ const BY_PATH: Record<string, unknown> = {
   },
   // B69.27 — no agent has made a plan yet (Lens B69.3).
   '/api/plans': { plans: [] },
+  // B69.28 — Lens's list of services as B69.1 seeds it, and the one this agent holds (search only, stage 1).
+  '/api/services': {
+    services: [
+      { id: 'sandbox', name: 'Sandbox test service', kind: 'other', door: 'talyvor', abilities: ['search', 'book', 'change', 'cancel'], mode: 'test', status: 'live', tell_me_when: false },
+      { id: 'duffel', name: 'Duffel', kind: 'flights', door: 'talyvor', abilities: ['search', 'book', 'change', 'cancel'], mode: 'live', status: 'not_yet', tell_me_when: false },
+      { id: 'ticketmaster', name: 'Ticketmaster', kind: 'events', door: 'talyvor', abilities: ['search'], mode: 'live', status: 'not_yet', tell_me_when: true },
+    ],
+  },
+  '/api/agents/agt_research/services': {
+    agent_id: 'agt_research',
+    services: [
+      {
+        service: { id: 'sandbox', name: 'Sandbox test service', kind: 'other', door: 'talyvor', abilities: ['search', 'book', 'change', 'cancel'], mode: 'test', status: 'live', tell_me_when: false },
+        abilities: ['search'],
+        limit_minor: 30000,
+        currency: 'GBP',
+        connected_at: '2026-10-23T09:00:00Z',
+      },
+    ],
+  },
   // B19.10 — no passkey yet, so approvals are sent unsigned, as B19.4 sends them.
   '/api/agents/passkeys': { passkeys: [] },
   // B61.106 — the person's sign-in keys, for Settings, Security.

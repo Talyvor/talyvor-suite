@@ -1111,6 +1111,42 @@ export interface PlanComparison {
   difference_minor: number | null
 }
 
+/** B69.28 — Lens economy.ServiceProvider (B69.1): one service on Lens's list, and whether this workspace asked to be told when it opens. */
+export interface ServiceProvider {
+  id: string
+  name: string
+  kind: 'stays' | 'flights' | 'events' | 'tables' | 'other' | string
+  door: 'talyvor' | 'own_account' | 'business' | string
+  /** What it offers, of search, book, change and cancel. */
+  abilities: string[]
+  mode: 'test' | 'live' | string
+  /** live, or not_yet: no door for agents yet. */
+  status: 'live' | 'not_yet' | string
+  tell_me_when: boolean
+}
+
+/** B69.28 — Lens economy.ServiceGrant: the abilities an agent is given at a service, and the most for one booking. */
+export interface ServiceGrant {
+  abilities: string[]
+  limit_minor: number
+  currency: string
+}
+
+/** B69.28 — Lens economy.AgentService: a connection in force. */
+export interface AgentService extends ServiceGrant {
+  service: ServiceProvider
+  connected_at: string
+}
+
+/** B69.28 — Lens economy.ServiceSuggestion: a service the agent showed its owner to connect, drawn from Lens's list. */
+export interface ServiceSuggestion {
+  id: string
+  service: ServiceProvider
+  /** In force when it is read; null: not connected. */
+  connection: AgentService | null
+  created_at: string
+}
+
 /** B68.9 — Lens economy.ThreadRequest: an approval the agent asked for, while it waits and once it is decided. */
 export interface ThreadRequest {
   approval_id: string
@@ -1141,7 +1177,7 @@ export interface ThreadReceipt {
 
 /** B68.9 — Lens economy.ThreadItem: one of a message, a request (or decision) or a receipt. */
 export interface ThreadItem {
-  /** B69.27: plan and option (Lens B69.3), drawn from Lens's records; service (B69.1) is drawn with screen 14. */
+  /** B69.27: plan and option (Lens B69.3), drawn from Lens's records; service (B69.1) with screen 14 (B69.28). */
   kind: 'message' | 'request' | 'decision' | 'receipt' | 'service' | 'plan' | 'option'
   at: string
   /** On the agent's own words about a card: the card they come before. */
@@ -1152,6 +1188,8 @@ export interface ThreadItem {
   /** B69.27 — the plan as it is now. */
   plan?: Plan
   option?: ThreadPlanOption
+  /** B69.28 — a service the agent showed its owner to connect, with its connection as it is now. */
+  service?: ServiceSuggestion
 }
 
 /** B68.9 — Lens economy.ThreadTimelinePage: one page, oldest first; next_cursor reads the page before. */
@@ -1749,6 +1787,20 @@ export const agentBankApi = {
   setPlanItem: (plan: string, item: string, state: PlanItem['state']) => send<Plan>('PATCH', `/api/plans/${e(plan)}/items/${e(item)}`, { state }),
   /** B69.27 — two items of a plan side by side. */
   comparePlanItems: (plan: string, a: string, b: string) => getJSON<PlanComparison>(`/api/plans/${e(plan)}/compare?${new URLSearchParams({ a, b })}`),
+  /** B69.28 — Lens's list of services (B69.1). */
+  services: () => getJSON<{ services: ServiceProvider[] | null }>('/api/services'),
+  /** B69.28 — an agent's connections in force. */
+  agentServices: (id: string) => getJSON<{ agent_id: string; services: AgentService[] | null }>(`/api/agents/${e(id)}/services`),
+  /** B69.28 — whether giving the agent exactly this widens what it holds there, and the challenge that is signed over. */
+  serviceChallenge: (id: string, service: string, grant: ServiceGrant) =>
+    send<{ widens: boolean; challenge: string; allow_credentials: string[] | null }>('POST', `/api/agents/${e(id)}/services/${e(service)}/challenge`, grant),
+  /** B69.28 — connect, widen or narrow; a widening carries the passkey's assertion once the workspace has a key. */
+  connectService: (id: string, service: string, grant: ServiceGrant, assertion?: PasskeyAssertion) =>
+    send<AgentService>('PUT', `/api/agents/${e(id)}/services/${e(service)}/connection`, assertion ? { ...grant, assertion } : grant),
+  /** B69.28 — disconnect, at once. */
+  disconnectService: (id: string, service: string) => send<void>('DELETE', `/api/agents/${e(id)}/services/${e(service)}/connection`),
+  /** B69.28 — "Tell me when" a service with no door yet opens. */
+  tellMeWhen: (service: string) => send<ServiceProvider>('POST', `/api/services/${e(service)}/tell-me-when`),
   /** B68.9 — the agent's thread read up to now, for the person signed in (Lens B68.2). */
   readThread: (id: string) => send<{ agent_id: string; read_at: string }>('POST', `/api/agents/${e(id)}/read`),
   /** B28.360 — every purchase on the agent's card refused until it is unfrozen; Lens answers the card. */

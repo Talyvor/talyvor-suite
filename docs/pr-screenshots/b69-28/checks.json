@@ -1,0 +1,1822 @@
+[
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "See what it asks"
+  ]
+ },
+ {
+  "route": "/chats?chat=agt_research&connected=tramline",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": {
+        "service": {
+         "id": "tramline",
+         "name": "Tramline Rail",
+         "kind": "other",
+         "door": "talyvor",
+         "abilities": [
+          "search",
+          "book",
+          "change",
+          "cancel"
+         ],
+         "mode": "test",
+         "status": "live",
+         "tell_me_when": false
+        },
+        "abilities": [
+         "search"
+        ],
+        "limit_minor": 30000,
+        "currency": "GBP",
+        "connected_at": "2026-12-10T09:44:00Z"
+       },
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Sandbox test service"
+  ]
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Duffel"
+  ]
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "See what it asks"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research&connected=tramline",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": {
+        "service": {
+         "id": "tramline",
+         "name": "Tramline Rail",
+         "kind": "other",
+         "door": "talyvor",
+         "abilities": [
+          "search",
+          "book",
+          "change",
+          "cancel"
+         ],
+         "mode": "test",
+         "status": "live",
+         "tell_me_when": false
+        },
+        "abilities": [
+         "search"
+        ],
+        "limit_minor": 30000,
+        "currency": "GBP",
+        "connected_at": "2026-12-10T09:44:00Z"
+       },
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Sandbox test service"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/chats/agent/agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Can you book trains too?",
+       "created_at": "2026-12-10T09:43:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:43:30Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Not yet. For trains I can reach Tramline Rail. Connect it and I can search there, inside a limit you set.",
+       "created_at": "2026-12-10T09:43:30Z"
+      }
+     },
+     {
+      "kind": "service",
+      "at": "2026-12-10T09:43:40Z",
+      "service": {
+       "id": "7",
+       "service": {
+        "id": "tramline",
+        "name": "Tramline Rail",
+        "kind": "other",
+        "door": "talyvor",
+        "abilities": [
+         "search",
+         "book",
+         "change",
+         "cancel"
+        ],
+        "mode": "test",
+        "status": "live",
+        "tell_me_when": false
+       },
+       "connection": null,
+       "created_at": "2026-12-10T09:43:40Z"
+      }
+     }
+    ]
+   },
+   "/api/services": {
+    "services": [
+     {
+      "id": "sandbox",
+      "name": "Sandbox test service",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "tramline",
+      "name": "Tramline Rail",
+      "kind": "other",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "test",
+      "status": "live",
+      "tell_me_when": false
+     },
+     {
+      "id": "duffel",
+      "name": "Duffel",
+      "kind": "flights",
+      "door": "talyvor",
+      "abilities": [
+       "search",
+       "book",
+       "change",
+       "cancel"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     },
+     {
+      "id": "ticketmaster",
+      "name": "Ticketmaster",
+      "kind": "events",
+      "door": "talyvor",
+      "abilities": [
+       "search"
+      ],
+      "mode": "live",
+      "status": "not_yet",
+      "tell_me_when": false
+     }
+    ]
+   },
+   "/api/agents/agt_research/services": {
+    "agent_id": "agt_research",
+    "services": [
+     {
+      "service": {
+       "id": "sandbox",
+       "name": "Sandbox test service",
+       "kind": "other",
+       "door": "talyvor",
+       "abilities": [
+        "search",
+        "book",
+        "change",
+        "cancel"
+       ],
+       "mode": "test",
+       "status": "live",
+       "tell_me_when": false
+      },
+      "abilities": [
+       "search"
+      ],
+      "limit_minor": 30000,
+      "currency": "GBP",
+      "connected_at": "2026-12-10T09:00:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Duffel"
+  ],
+  "dark": true
+ }
+]
