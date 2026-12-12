@@ -4,7 +4,7 @@ import { useSignupProbe } from '../../lib/signupOpen'
 import { COMPANY_CONTACT, COMPANY_LINE } from '../../company'
 import SITE_CSS from './site.css?raw'
 import { formatMinor, usePricing, type LadderPlan } from './pricingApi'
-import { smallLogoSrc } from '@talyvor/ui'
+import { isCalm, smallLogoSrc } from '@talyvor/ui'
 import { StatusLabel } from '../../labels/StatusLabel'
 
 // The marketing landing (/marketing, OUTSIDE the AuthGate — see App.tsx). talyvor.com redirects here. It must render
@@ -303,6 +303,8 @@ function Marquee() {
 // B70.1: index.html's chat tour, five real screens one at a time. It moves on every 5.2 s while it is on screen, holds
 // while a pointer or the keyboard is on it, and a press on a step, a number or the picture picks one. Reduced motion
 // never moves it by itself. Pictures after the first load lazily, and each is asked for at once when its step opens.
+// B70.2: reduced motion is the page's calm (B61.158): Settings' Calm switch as well as the computer's own setting. At
+// 900 px and below (site.css) the five numbers sit above the picture and only the open step shows under it.
 const TOUR_MS = 5200
 const TOUR: Array<{ src: string; alt: string; title: string; label: 'Sandbox' | 'Building'; body: string }> = [
   { src: 'chats.124e3d89.webp', alt: 'The Talyvor chat list. Two agents wait for a yes, with people and a group below them.', title: 'Chats are home.', label: 'Sandbox', body: 'One list, and what needs your yes sits on top. Your agents are there today. People and groups are joining them.' },
@@ -333,7 +335,7 @@ function ChatTour() {
     }
     const tick = (now: number) => {
       raf = 0
-      if (!seen || hold || document.hidden || reduceMotion()) return
+      if (!seen || hold || document.hidden || isCalm()) return
       const k = Math.min(1, (now - t0) / TOUR_MS)
       const bar = bars.current[i]
       if (bar) bar.style.width = k * 100 + '%'
@@ -341,7 +343,7 @@ function ChatTour() {
       raf = requestAnimationFrame(tick)
     }
     const run = () => {
-      if (raf || !seen || hold || reduceMotion() || document.hidden) return
+      if (raf || !seen || hold || isCalm() || document.hidden) return
       t0 = performance.now() - ((parseFloat(bars.current[i]?.style.width ?? '') || 0) / 100) * TOUR_MS
       raf = requestAnimationFrame(tick)
     }
