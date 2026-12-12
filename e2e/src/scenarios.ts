@@ -1692,6 +1692,79 @@ export function chatTour(): Scenario {
   }
 }
 
+/** What services-plans reads of /marketing's Services and Plans at one width. */
+export interface ServicesPlansRead {
+  width: number
+  /** How many of the four pictures sit side by side on the first picture's line. */
+  inRow: number
+  /** The row scrolls inside itself, and a scroll left between two pictures came to rest with a picture centred. */
+  scrolls: boolean
+  snaps: boolean
+  /** The page itself scrolled sideways, or something made it wider than the screen. */
+  pageSideways: boolean
+}
+
+/** B70.6 — Services and Plans as index.html draws it (design/website-2026-12-11-v5): four columns from 1001 px, two from
+ *  621 px, and at 620 px and below one sideways row that scrolls inside itself and snaps to a picture. The page never
+ *  scrolls sideways. */
+export function servicesPlansFaults(r: ServicesPlansRead): string[] {
+  const at = `${r.width}px`
+  const row = r.width <= 620
+  const inRow = r.width > 1000 || row ? 4 : 2
+  return [
+    r.inRow === inRow ? '' : `${at}: ${r.inRow} pictures side by side, not ${inRow}`,
+    r.scrolls === row ? '' : row ? `${at}: the row does not scroll inside itself` : `${at}: the pictures scroll sideways instead of sitting in columns`,
+    !row || r.snaps ? '' : `${at}: the row does not snap to a picture`,
+    r.pageSideways ? `${at}: the page scrolls sideways` : '',
+  ].filter((m) => m !== '')
+}
+
+/** B70.6 — /marketing's Services and Plans in four columns at 1440, two at 800, and one snapping row at 375, with the
+ *  page never scrolling sideways. */
+export function servicesPlans(): Scenario {
+  return {
+    id: 'services-plans',
+    owner: 'talyvor-suite',
+    items: ['B70.6'],
+    title: "/marketing's Services and Plans sits in four columns at 1440, two at 800, and one snapping row at 375",
+    run: async (ctx) => {
+      const page = await ctx.app.tab('/marketing')
+      const wrong: string[] = []
+      try {
+        for (const [width, height] of [[1440, 900], [800, 900], [375, 812]] as const) {
+          await page.setViewportSize({ width, height })
+          await page.reload()
+          await page.locator('#services .rail').scrollIntoViewIfNeeded()
+          const read: ServicesPlansRead = await page.evaluate(async (width) => {
+            const scroller = document.querySelector<HTMLElement>('#services .scroller')!
+            const figs = Array.from(scroller.querySelectorAll('figure'))
+            const top = Math.round(figs[0].getBoundingClientRect().top)
+            const inRow = figs.filter((f) => Math.round(f.getBoundingClientRect().top) === top).length
+            const scrolls = getComputedStyle(scroller).overflowX === 'auto' && scroller.scrollWidth > scroller.clientWidth
+            // Left between the first and second pictures, a snapping row comes to rest with one of them centred.
+            scroller.scrollLeft = 200
+            await new Promise((r) => setTimeout(r, 900))
+            const mid = scroller.getBoundingClientRect().left + scroller.clientWidth / 2
+            const snaps = scroller.scrollLeft !== 200 && figs.some((f) => { const b = f.getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - mid) <= 2 })
+            scroller.scrollLeft = 0
+            scrollTo(200, scrollY)
+            const pageSideways = scrollX > 0 || document.documentElement.scrollWidth > innerWidth
+            scrollTo(0, scrollY)
+            return { width, inRow, scrolls, snaps, pageSideways }
+          }, width)
+          ctx.evidence.push({ note: `services and plans ${JSON.stringify(read)}` })
+          wrong.push(...servicesPlansFaults(read))
+        }
+      } finally {
+        await page.close()
+      }
+      return wrong.length === 0
+        ? { pass: true, detail: 'four columns at 1440, two at 800, one row that scrolls and snaps at 375; the page never scrolls sideways' }
+        : { pass: false, detail: `/marketing #services: ${wrong.join('; ')}` }
+    },
+  }
+}
+
 /** What how-to-film reads of /marketing's how-to film at one width: for each of the five steps, pressed in turn, the
  *  step's data-t, where the film is 900 ms after the press, whether it plays, and whether that step is the open one;
  *  and the status a Range request for the film answers from the page's own origin. */
@@ -5396,7 +5469,7 @@ export function journeyFor(i: number, users: number, streamable: readonly string
     // B29.4 — then /marketing in the board's design, at 1440 and at 390; B29.5 — /pricing in the brand.
     // B28.274 — and /terms and /privacy dated and read to their last line.
     // B36.1 — and the hero photograph fading into the page, in both themes.
-    case 9: list.push(walletHero(), chatTour(), pennyChat(), howToFilm(), whoCanRead(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
+    case 9: list.push(walletHero(), chatTour(), servicesPlans(), pennyChat(), howToFilm(), whoCanRead(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
   }
   // Catalog v2, one in ten again. A scenario that changes the workspace's settings stays off users
   // 9, 19, …: they are the partners another user's question is asked in.
