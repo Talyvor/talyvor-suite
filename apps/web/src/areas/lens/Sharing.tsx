@@ -9,6 +9,7 @@ import { IfArea } from '../../lib/workspaceAreas'
 import { ProviderKeysCard } from './ProviderKeys'
 import { CompanyLine } from '../../components/CompanyLine'
 import { SettingsCards, SignedIn, useSettingsLinks } from '../../components/PageLinks'
+import { ChatSettingsCard } from './WhoCanRead'
 import { STORED_KEY, readStored } from './StoredAnswers'
 import { setFiat, type Fiat } from './money'
 import { useShownIn } from './shownIn'
@@ -332,7 +333,9 @@ export function Settings() {
       {/* B57.8 — Sign out moved here from the top bar. */}
       <SignedIn />
       <div className="grid items-start gap-4.5 wide:grid-cols-12">
-        <div className="wide:col-span-7">
+        <div className="grid gap-3 wide:col-span-7">
+          {/* B68.33 — Talyvor Chat's card, first, as wb settings draws it. */}
+          <ChatSettingsCard />
           <SettingsCards links={links}>
             <LookAndSound />
           </SettingsCards>

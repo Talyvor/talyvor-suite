@@ -168,6 +168,27 @@ describe('sharing consent', () => {
     expect(screen.queryByText('Documents you attach')).not.toBeInTheDocument()
   })
 
+  // B68.33 — Talyvor Chat's card in Settings opens screen 11 in a panel over Settings.
+  it('Who can read what opens from Settings in a panel, with what Talyvor can and can’t read', async () => {
+    mockBff(true)
+    window.history.pushState({}, '', '/settings')
+    render(<App />)
+    const card = await screen.findByRole('navigation', { name: 'Chats' })
+    fireEvent.click(within(card).getByRole('link', { name: /^Who can read what/ }))
+    const panel = await screen.findByRole('dialog', { name: 'Who can read what' })
+    expect(window.location.pathname).toBe('/settings/privacy')
+    expect(within(panel).getByText('Talyvor can’t read your chats with people.')).toBeInTheDocument()
+    const cant = within(panel).getByRole('heading', { name: 'Talyvor can’t read' }).closest('section')!
+    expect(cant).toHaveTextContent('A chat between people')
+    expect(cant).toHaveTextContent('Your backup')
+    const can = within(panel).getByRole('heading', { name: 'Talyvor can read' }).closest('section')!
+    expect(can).toHaveTextContent('A chat with an agent in it')
+    expect(can).not.toHaveTextContent('A chat between people')
+    expect(within(panel).getByText(/^Juno is an AI agent\. Talyvor’s agent service/)).toBeInTheDocument()
+    // The page behind is still Settings.
+    expect(screen.getByRole('navigation', { name: 'Settings pages' })).toBeInTheDocument()
+  })
+
   // B61.146 — walk-through D: Settings read "Signed in as ." for a person with no email.
   it('a person with only a phone number is signed in as that number, never as nothing', async () => {
     mockBff(true, false, [], '')
