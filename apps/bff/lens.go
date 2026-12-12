@@ -569,6 +569,12 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/plans/{id}/compare", a.requireTenant(a.handlePlanCompare))
 	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
 	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
+	// B69.28 — connect a service to an agent, and its services on the agent card (Lens B69.1).
+	a.mux.HandleFunc("/api/services", a.requireTenant(a.handleServices))
+	a.mux.HandleFunc("/api/services/{sid}/tell-me-when", a.requireTenant(a.handleServiceTellMeWhen))
+	a.mux.HandleFunc("/api/agents/{id}/services", a.requireTenant(a.handleAgentServices))
+	a.mux.HandleFunc("/api/agents/{id}/services/{sid}/challenge", a.requireTenant(a.handleAgentServiceChallenge))
+	a.mux.HandleFunc("/api/agents/{id}/services/{sid}/connection", a.requireTenant(a.handleAgentServiceConnection))
 	a.mux.HandleFunc("/api/agents/{id}/rules", a.requireTenant(a.handleAgentRules))
 	// B28.44 — an agent's own request for a higher daily limit (Lens B28.319), approved or declined by a person.
 	a.mux.HandleFunc("/api/agents/limit-requests", a.requireTenant(a.handleLimitRequests))

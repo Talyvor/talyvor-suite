@@ -219,6 +219,10 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/agents/x1/read", body: `{}`},                                                                                                              // B68.6
 		{method: http.MethodPost, path: "/api/agents/x1/attachments", body: `{}`},                                                                                                       // B69.27
 		{method: http.MethodPatch, path: "/api/plans/x1/items/x1", body: `{"state":"chosen"}`},                                                                                          // B69.27
+		{method: http.MethodPost, path: "/api/services/x1/tell-me-when", body: `{}`},                                                                                                    // B69.28
+		{method: http.MethodPost, path: "/api/agents/x1/services/x1/challenge", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28
+		{method: http.MethodPut, path: "/api/agents/x1/services/x1/connection", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28
+		{method: http.MethodDelete, path: "/api/agents/x1/services/x1/connection", body: ``},                                                                                            // B69.28
 		{method: http.MethodPost, path: "/api/agents/x1/card/freeze", body: `{}`},                                                                                                       // B28.360
 		{method: http.MethodPost, path: "/api/agents/x1/card/unfreeze", body: `{}`},                                                                                                     // B28.360
 		{method: http.MethodPost, path: "/api/agents/x1/card/replace", body: `{}`},                                                                                                      // B28.47

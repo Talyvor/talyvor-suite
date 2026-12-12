@@ -340,6 +340,28 @@ export const LENS_BODIES: LensBody[] = [
       'r.Patch("/v1/workspaces/{wsID}/plans/{planID}/items/{itemID}", planOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensPlanItemStateBody",
   },
+  // B69.28 — whether giving an agent exactly this at a service widens what it holds, and the challenge (Lens B69.1).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/services/{serviceID}/challenge",
+    file: "apps/bff/agent_services.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleAgentServiceChallenge(",
+    anchor: "var in struct {",
+    upstreamFile: "internal/economy/agent_services.go",
+    upstreamAnchor: "type ServiceGrant struct",
+    subject: "lensAgentServiceChallengeBody",
+  },
+  // B69.28 — connect, widen or narrow an agent's service; a widening carries the passkey's assertion (Lens B69.1).
+  {
+    route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/services/{serviceID}",
+    file: "apps/bff/agent_services.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleAgentServiceConnection(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/agent_services_handler.go",
+    upstreamAnchor: "readGrant := func(w http.ResponseWriter, req *http.Request) (economy.ServiceGrant, *passkey.Assertion, bool) {",
+    subject: "lensAgentServiceGrantBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",
