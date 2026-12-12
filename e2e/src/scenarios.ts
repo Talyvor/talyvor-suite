@@ -1692,6 +1692,64 @@ export function chatTour(): Scenario {
   }
 }
 
+/** What who-can-read reads of /marketing's two privacy lists at one width: each column's box, and whether the page
+ *  scrolls sideways. */
+export interface WhoCanReadRead {
+  width: number
+  cols: Array<{ left: number; top: number; right: number; bottom: number }>
+  sideways: boolean
+}
+
+/** B70.7 — "Who can read what" as index.html draws it (design/website-2026-12-11-v5): two columns side by side above
+ *  760 px, one under the other at 760 px and below, and the page never scrolls sideways. */
+export function whoCanReadFaults(r: WhoCanReadRead): string[] {
+  const at = `${r.width}px`
+  if (r.cols.length !== 2) return [`${at}: ${r.cols.length} columns, not 2`]
+  const [a, b] = r.cols
+  const stacked = r.width <= 760
+  return [
+    stacked || (Math.abs(a.top - b.top) < 1 && b.left >= a.right) ? '' : `${at}: the two columns are not side by side`,
+    !stacked || (b.top >= a.bottom && Math.abs(a.left - b.left) < 1) ? '' : `${at}: the two columns are not one under the other`,
+    r.sideways ? `${at}: the page scrolls sideways` : '',
+  ].filter((m) => m !== '')
+}
+
+/** B70.7 — /marketing's "Who can read what" sets its two lists side by side at 1440 and one under the other at 375. */
+export function whoCanRead(): Scenario {
+  return {
+    id: 'who-can-read',
+    owner: 'talyvor-suite',
+    items: ['B70.7'],
+    title: "/marketing's Who can read what sets two columns side by side at 1440 and one under the other at 375",
+    run: async (ctx) => {
+      const page = await ctx.app.tab('/marketing')
+      const wrong: string[] = []
+      try {
+        for (const [width, height] of [[1440, 900], [375, 812]] as const) {
+          await page.setViewportSize({ width, height })
+          await page.reload()
+          await page.locator('#privacy .cols').scrollIntoViewIfNeeded()
+          const cols = await page.locator('#privacy .cols > .col').evaluateAll((cs) =>
+            cs.map((c) => {
+              const r = c.getBoundingClientRect()
+              return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+            }),
+          )
+          const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+          const read = { width, cols, sideways }
+          ctx.evidence.push({ note: `who can read ${JSON.stringify(read)}` })
+          wrong.push(...whoCanReadFaults(read))
+        }
+      } finally {
+        await page.close()
+      }
+      return wrong.length === 0
+        ? { pass: true, detail: 'two columns side by side at 1440, one under the other at 375, no sideways scroll' }
+        : { pass: false, detail: `/marketing #privacy: ${wrong.join('; ')}` }
+    },
+  }
+}
+
 /** B17.342 — the header's drawn lockup as marketingBoard reads it: a visible mark and wordmark, no tagline. */
 export function headerLockupFaults(l: { logo: boolean; tagline: boolean }): string[] {
   const faults: string[] = []
@@ -5174,7 +5232,7 @@ export function journeyFor(i: number, users: number, streamable: readonly string
     // B29.4 — then /marketing in the board's design, at 1440 and at 390; B29.5 — /pricing in the brand.
     // B28.274 — and /terms and /privacy dated and read to their last line.
     // B36.1 — and the hero photograph fading into the page, in both themes.
-    case 9: list.push(walletHero(), chatTour(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
+    case 9: list.push(walletHero(), chatTour(), whoCanRead(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
   }
   // Catalog v2, one in ten again. A scenario that changes the workspace's settings stays off users
   // 9, 19, …: they are the partners another user's question is asked in.
