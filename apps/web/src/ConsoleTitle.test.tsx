@@ -145,6 +145,7 @@ const PINNED: Readonly<Record<string, string>> = {
   '/settings/devices': 'Approvals and devices',
   '/settings/security': 'Security',
   '/settings/profile': 'Profile',
+  '/settings/privacy': 'Who can read what',
   '/settings/verification': 'Verification',
   '/settings/payout-details': 'Payout details',
   '/settings/terms': 'Capability terms',

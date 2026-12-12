@@ -70,6 +70,7 @@ import { ApprovalSheetHost } from './areas/lens/ApprovalSheet'
 import { MarketplaceArea } from './areas/marketplace/Marketplace'
 import { TryConversion, TryTare } from './areas/lens/TryIt'
 import { PlanSettings } from './areas/lens/PlanSettings'
+import { WhoCanReadScreen } from './areas/lens/WhoCanRead'
 import { BillingCancel, BillingSuccess } from './areas/lens/BillingReturn'
 import { Chat } from './areas/chat/Chat'
 import { ChatHelp } from './areas/chat/ChatHelp'
@@ -284,6 +285,8 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   { path: '/settings', title: 'Settings', element: <Settings /> },
   // B57.196 — your Talyvor name and who can find you, to pay you (B61.93's Privacy, moved here).
   { path: '/settings/profile', title: 'Profile', element: <ProfileScreen />, panel: '/settings' },
+  // B68.33 — Talyvor Chat's screen 11: what Talyvor can and can't read, a panel over Settings.
+  { path: '/settings/privacy', title: 'Who can read what', element: <WhoCanReadScreen />, panel: '/settings' },
   // B57.43 — every passkey and the phone's key by name, added and removed, the waiting phone and Stop everything.
   { path: '/settings/devices', title: 'Approvals and devices', element: <DevicesScreen />, panel: '/settings' },
   // B61.106 — how a person signs in: their passkeys, their passcode and their phone number, each changed here.
