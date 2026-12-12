@@ -392,6 +392,51 @@ describe('The chat tour', () => {
   })
 })
 
+describe('The how-to film (B70.4)', () => {
+  // index.html's "how-to video with synced steps": a press on a step seeks the film to that step's data-t and plays it.
+  // Before the film has its metadata it cannot seek, so the press loads it and seeks once the metadata is in.
+  const film = () => document.querySelector<HTMLVideoElement>('#howvid')!
+  const steps = () => [...document.querySelectorAll<HTMLLIElement>('#steps li')]
+  function watchPlays() {
+    const plays: number[] = []
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      if (this.id === 'howvid') plays.push(this.currentTime)
+      return Promise.resolve()
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    return plays
+  }
+
+  it('plays version 5’s film, and each of its five steps seeks to its time and plays', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(1)
+    const plays = watchPlays()
+    render(<Landing />)
+    expect(film().getAttribute('src')).toMatch(/^\/site\/how-it-works\.[0-9a-f]{8}\.mp4$/)
+    expect(steps().map((li) => li.dataset.t)).toEqual(['0', '12.5', '25.8', '37.9', '45.7'])
+    // Last to first, so every press moves the film.
+    for (const li of steps().reverse()) {
+      fireEvent.click(within(li).getByRole('button'))
+      expect(film().currentTime).toBe(Number(li.dataset.t))
+    }
+    expect(plays).toEqual([45.7, 37.9, 25.8, 12.5, 0])
+  })
+
+  it('loads a film that has no metadata yet, then seeks to the pressed step and plays', () => {
+    let ready = 0
+    vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockImplementation(() => ready)
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    const plays = watchPlays()
+    render(<Landing />)
+    fireEvent.click(within(steps()[3]).getByRole('button'))
+    expect(load).toHaveBeenCalled()
+    expect(film().preload).toBe('auto')
+    expect(plays).toEqual([])
+    ready = 1
+    fireEvent(film(), new Event('loadedmetadata'))
+    expect(plays).toEqual([37.9])
+  })
+})
+
 describe('Try Penny, in a chat', () => {
   const thread = (c: HTMLElement) => c.querySelector<HTMLElement>('#thr')!
   it('pays inside the rules with a receipt, asks in the chat above the line, and Face ID turns the card into your answer', () => {
