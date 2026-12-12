@@ -392,6 +392,39 @@ describe('The chat tour', () => {
   })
 })
 
+describe('The two status labels (B70.3)', () => {
+  it('puts Sandbox and Building exactly where index.html does, each in its own look', () => {
+    const { container } = render(<Landing />)
+    const labels = [...container.querySelectorAll<HTMLElement>('.st, .sandbox')].map((el) => {
+      const by = el.parentElement!
+      const where = by.querySelector('b')?.textContent ?? by.textContent!.replace(el.textContent!, '').trim()
+      return [el.closest('section')!.id, where, el.textContent, el.className]
+    })
+    expect(labels).toEqual([
+      ['chat', 'Chats are home.', 'Sandbox', 'st sb'],
+      ['chat', 'It asks. You say yes.', 'Sandbox', 'st sb'],
+      ['chat', 'Pay people where you talk.', 'Building', 'st bd'],
+      ['chat', 'Groups with a pot.', 'Building', 'st bd'],
+      ['chat', 'Calls too.', 'Building', 'st bd'],
+      ['try', 'Penny’s rules', 'Sandbox', 'sandbox'],
+      ['try', 'Penny', 'Sandbox', 'sandbox'],
+      ['services', 'Services and Plans', 'Building', 'st bd'],
+      ['privacy', 'Talyvor can’t read', 'Building', 'st bd'],
+      ['privacy', 'Talyvor can read', 'Sandbox', 'st sb'],
+    ])
+    const css = readFileSync(resolve(__dirname, 'site.css'), 'utf8')
+    expect(css).toMatch(/\.tv4 \.st\.sb \{[^}]*border: 1\.5px dashed currentColor;/)
+    expect(css).toMatch(/\.tv4 \.st\.bd \{[^}]*background: rgba\(255, 255, 255, \.08\);[^}]*box-shadow: inset 0 0 0 1px/)
+    expect(css).toMatch(/\.tv4 \.st\.bd::before \{[^}]*border-radius: 50%;[^}]*box-shadow: inset 0 0 0 2px currentColor;/)
+  })
+
+  it('explains them in the line right under the tour', () => {
+    const { container } = render(<Landing />)
+    const note = container.querySelector('#tour')!.nextElementSibling
+    expect(note).toHaveTextContent(/^Sandbox means you can try it now\. Building means we’re making it now\.$/)
+  })
+})
+
 describe('Try Penny, in a chat', () => {
   const thread = (c: HTMLElement) => c.querySelector<HTMLElement>('#thr')!
   it('pays inside the rules with a receipt, asks in the chat above the line, and Face ID turns the card into your answer', () => {

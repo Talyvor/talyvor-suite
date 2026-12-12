@@ -298,6 +298,17 @@ function Marquee() {
   )
 }
 
+// ── The two status labels ────────────────────────────────────────────────────────────────────────
+
+// B70.3: the page's two labels, as index.html draws them. Sandbox (a dashed outline) means you can try it now; Building
+// (a soft fill with a ring) means we're making it now, as the line under the chat tour says. A label changes only when
+// Nick says the feature moved.
+type Stage = 'Sandbox' | 'Building'
+
+function Status({ is }: { is: Stage }) {
+  return <span className={is === 'Sandbox' ? 'st sb' : 'st bd'}>{is}</span>
+}
+
 // ── The chat tour ────────────────────────────────────────────────────────────────────────────────
 
 // B70.1: index.html's chat tour, five real screens one at a time. It moves on every 5.2 s while it is on screen, holds
@@ -306,7 +317,7 @@ function Marquee() {
 // B70.2: reduced motion is the page's calm (B61.158): Settings' Calm switch as well as the computer's own setting. At
 // 900 px and below (site.css) the five numbers sit above the picture and only the open step shows under it.
 const TOUR_MS = 5200
-const TOUR: Array<{ src: string; alt: string; title: string; label: 'Sandbox' | 'Building'; body: string }> = [
+const TOUR: Array<{ src: string; alt: string; title: string; label: Stage; body: string }> = [
   { src: 'chats.124e3d89.webp', alt: 'The Talyvor chat list. Two agents wait for a yes, with people and a group below them.', title: 'Chats are home.', label: 'Sandbox', body: 'One list, and what needs your yes sits on top. Your agents are there today. People and groups are joining them.' },
   { src: 'agent-asks.a9099fec.webp', alt: 'A chat with Juno, a travel agent. A card asks to pay 412 euros, with Decline and Approve.', title: 'It asks. You say yes.', label: 'Sandbox', body: 'Inside its rules an agent pays on its own and leaves a receipt. Outside them, a card lands in the chat and waits for Face ID.' },
   { src: 'pay-a-person.1550273e.webp', alt: 'A chat with Dana. A card shows 120 dollars sent for half of dinner.', title: 'Pay people where you talk.', label: 'Building', body: 'Send, request or split from the money button. The payment sits in the chat as a card.' },
@@ -430,7 +441,7 @@ function ChatTour() {
                     <span>
                       <span className="tt">
                         <b>{s.title}</b>
-                        <span className={s.label === 'Sandbox' ? 'st sb' : 'st bd'}>{s.label}</span>
+                        <Status is={s.label} />
                       </span>
                       <p>{s.body}</p>
                     </span>
@@ -1085,7 +1096,7 @@ function Services() {
     <section className="band plans" id="services" aria-labelledby="pl-h">
       <div className="wrap">
         <p className="eyebrow">
-          Services and Plans <span className="st bd">Building</span>
+          Services and Plans <Status is="Building" />
         </p>
         <h2 className="h2" id="pl-h">
           Ask for a weekend. Get <span className="pill">a plan.</span>
@@ -1234,7 +1245,7 @@ function InsideClaude() {
 
 // ── Who can read what ────────────────────────────────────────────────────────────────────────────
 
-const READS: Array<{ h: string; label: 'Sandbox' | 'Building'; rows: Array<[string, string]> }> = [
+const READS: Array<{ h: string; label: Stage; rows: Array<[string, string]> }> = [
   {
     h: 'Talyvor can’t read',
     label: 'Building',
@@ -1271,7 +1282,7 @@ function Privacy() {
           {READS.map((c) => (
             <div key={c.h} className="col">
               <h3>
-                {c.h} <span className={c.label === 'Sandbox' ? 'st sb' : 'st bd'}>{c.label}</span>
+                {c.h} <Status is={c.label} />
               </h3>
               <ul>
                 {c.rows.map(([b, who]) => (
