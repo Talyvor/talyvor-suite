@@ -10,7 +10,8 @@ import { helpHref } from '../../components/HelpChat'
 import { BOOK_KEY } from './AgentBank'
 import { AgentThread } from './AgentThread'
 import { Agents, NewAgent } from './Agents'
-import { agentBankApi, useAccount, type Shows } from './agentBankApi'
+import { type Plan, agentBankApi, useAccount, type Shows } from './agentBankApi'
+import { PLANS_KEY } from './ThreadServices'
 import { useYourTotal } from './Home'
 import { ApprovalsScreen } from './WalletScreens'
 
@@ -22,7 +23,8 @@ import { ApprovalsScreen } from './WalletScreens'
 // what waits for your yes (approved there with the passkey, B68.10 moves it into the thread) and the agents with their
 // alerts, or the agents alone under the Agents filter. A Room opens the Room as built, Talyvor Help opens today's Help chat. Tangerine counts only requests waiting for your yes; unread is counted in
 // ink. Every agent carries the "AI agent" label, which nothing turns off, and a Room carries "Room". Search filters by
-// name. This page reads; it moves no money.
+// name. This page reads; it moves no money. B69.27: an agent whose newest news is a plan it made says "Plan ready: [title]",
+// read from Lens's plans (B69.3); a request waiting for your yes still comes first.
 
 /** One row of the chat list, as Lens answers it (talyvor-lens internal/economy/chat_list.go, ChatRow). */
 export interface ChatRow {
@@ -85,6 +87,24 @@ export function chatTime(at: string | null, now: Date = new Date()): string {
   return t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
+/**
+ * B69.27 — an agent's row with the plan it made since its last line: "Plan ready: [title]" with the plan's mark. A row with
+ * a request waiting keeps "Needs your yes"; a plan with nothing in it, or booked or cancelled, changes nothing.
+ */
+export function withPlans(rows: ChatRow[], plans: Plan[]): ChatRow[] {
+  const newest = new Map<string, Plan>()
+  for (const p of plans) {
+    const had = newest.get(p.agent_id)
+    if (!had || p.updated_at > had.updated_at) newest.set(p.agent_id, p)
+  }
+  return rows.map((r) => {
+    const p = r.kind === 'agent' ? newest.get(r.id) : undefined
+    if (!p || r.line === 'request' || !(p.items ?? []).length || (p.status !== 'draft' && p.status !== 'shared')) return r
+    if (r.at && new Date(p.updated_at) < new Date(r.at)) return r
+    return { ...r, line: 'plan', preview: `Plan ready: ${p.title}`, at: p.updated_at }
+  })
+}
+
 /** The small icon before a row's second line. */
 function lineIcon(r: ChatRow): IconName | null {
   switch (r.line) {
@@ -99,6 +119,8 @@ function lineIcon(r: ChatRow): IconName | null {
       return 'plus'
     case 'room':
       return 'rooms'
+    case 'plan':
+      return 'doc'
     case 'message':
       return r.author === 'owner' ? 'send' : null
   }
@@ -257,6 +279,7 @@ export function ChatsPage() {
   const areas = useWorkspaceAreas()
   const rooms = areas.has('rooms')
   const chats = useQuery({ queryKey: CHATS_KEY, queryFn: readChats })
+  const plans = useQuery({ queryKey: PLANS_KEY, queryFn: agentBankApi.plans, retry: false })
   const [searching, setSearching] = useState(false)
   const [name, setName] = useState('')
   const [menu, setMenu] = useState(false)
@@ -265,7 +288,7 @@ export function ChatsPage() {
   const filters = rooms ? CHAT_FILTERS : CHAT_FILTERS.filter((f) => f !== 'Rooms')
   const asked = params.get('filter')
   const filter = filters.find((f) => FILTER_PARAM[f] === asked && f !== 'All') ?? 'All'
-  const all = (chats.data ?? []).filter((r) => r.kind !== 'room' || rooms)
+  const all = withPlans(chats.data ?? [], plans.data?.plans ?? []).filter((r) => r.kind !== 'room' || rooms)
   const rows = shownChats(all, filter, name)
   // The open chat, the one the address names; on a phone the list gives way to it.
   const agents = all.filter((r) => r.kind === 'agent')

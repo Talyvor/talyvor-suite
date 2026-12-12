@@ -15,7 +15,9 @@ import (
 //	                                   and receipts (Lens B68.4); ?cursor= and ?limit= only
 //	GET  /api/agents/{id}/messages     the owner's and the agent's messages, newest first (Lens B68.2); ?cursor= and
 //	                                   ?limit= only
-//	POST /api/agents/{id}/messages     {"body"} — the owner writes to the agent (Lens B68.2, and B68.3's reply turn)
+//	POST /api/agents/{id}/messages     {"body"} — the owner writes to the agent (Lens B68.2, and B68.3's reply turn);
+//	                                   B69.27: with "attachments" (ids from /api/agents/{id}/attachments) and "links",
+//	                                   at most 4 in all (Lens B69.5), when "body" may be empty
 //	POST /api/agents/{id}/read         marks the thread read for the session's person (Lens B68.2)
 //
 // Each passes to /v1/workspaces/{ws}/… with the session's workspace token. The workspace is the session's, in the
@@ -64,14 +66,27 @@ func (a *app) handleAgentMessages(w http.ResponseWriter, r *http.Request, t tena
 			return
 		}
 		var in struct {
-			Body *string `json:"body"`
+			Body        *string  `json:"body"`
+			Attachments []string `json:"attachments"` // B69.27: ids of the photos and PDFs uploaded for it (Lens B69.5)
+			Links       []string `json:"links"`
 		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, threadMessageMaxBytes)).Decode(&in); err != nil || in.Body == nil {
+		if err := json.NewDecoder(io.LimitReader(r.Body, threadMessageMaxBytes)).Decode(&in); err != nil || (in.Body == nil && len(in.Attachments)+len(in.Links) == 0) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "a message needs its words"})
 			return
 		}
+		words := ""
+		if in.Body != nil {
+			words = *in.Body
+		}
 		// UPSTREAM-BINDS-ONLY lensThreadMessageBody: none
-		body, _ := json.Marshal(map[string]string{"body": *in.Body})
+		send := map[string]any{"body": words, "attachments": in.Attachments, "links": in.Links}
+		if len(in.Attachments) == 0 {
+			delete(send, "attachments") // words alone go as {"body"}, as before B69.27
+		}
+		if len(in.Links) == 0 {
+			delete(send, "links")
+		}
+		body, _ := json.Marshal(send)
 		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
 	default:
 		methodNotAllowed(w, http.MethodGet+", "+http.MethodPost)
