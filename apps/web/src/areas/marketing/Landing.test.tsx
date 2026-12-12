@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useCalm } from '@talyvor/ui'
 import { CONTACT_EMAIL, Landing } from './Landing'
 import { COMPANY_CONTACT, COMPANY_LINE } from '../../company'
 
@@ -60,6 +61,15 @@ describe('Landing', () => {
     expect(text).not.toMatch(/LXC/)
     expect(text).not.toMatch(/not a bank/i)
     expect(text).not.toMatch(/\bbank\b|licensed partners|coming soon|ChatGPT|super app/i)
+  })
+
+  it('says two taps pause every agent, never one tap (Nick, 12 Dec 2026)', () => {
+    const { container } = render(<Landing />)
+    const page = container.cloneNode(true) as HTMLElement
+    page.querySelectorAll('style').forEach((s) => s.remove())
+    expect(page.innerHTML).not.toMatch(/one tap/i)
+    expect(pageText(container)).toMatch(/Two taps pause every agent/)
+    expect(pageText(container).match(/Two taps to stop/g)).toHaveLength(2)
   })
 
   it('sends every Open your account and Open an account to /signup', () => {
@@ -236,17 +246,149 @@ describe('the loops', () => {
 })
 
 describe('The chat tour', () => {
-  it('opens the step you press, and a press on the picture moves on', () => {
+  // B70.2: jsdom has no IntersectionObserver, so the tour is put on screen by hand, and the clock is a fake one that
+  // drives requestAnimationFrame and performance.now() together.
+  let seen: (on: boolean) => void = () => {}
+  function onScreen() {
+    const observers: Array<{ cb: IntersectionObserverCallback; els: Element[] }> = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        els: Element[] = []
+        constructor(cb: IntersectionObserverCallback) {
+          observers.push({ cb, els: this.els })
+        }
+        observe(el: Element) {
+          this.els.push(el)
+        }
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return []
+        }
+      },
+    )
+    seen = (on) => {
+      const grid = document.querySelector('#chat .grid')!
+      for (const o of observers)
+        if (o.els.includes(grid)) act(() => o.cb([{ target: grid, isIntersecting: on } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    }
+  }
+  const clock = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] })
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+  const shown = () => [...document.querySelectorAll('#tourdev img')].findIndex((i) => i.classList.contains('on'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useCalm.setState({ on: false })
+  })
+
+  it('moves on every 5.2 s while it is on screen, and not while it is off it', () => {
+    onScreen()
+    clock()
+    render(<Landing />)
+    wait(6000)
+    expect(shown()).toBe(0)
+    seen(true)
+    wait(5000)
+    expect(shown()).toBe(0)
+    wait(300)
+    expect(shown()).toBe(1)
+    expect(document.querySelectorAll('#tour li.on')).toHaveLength(1)
+    expect(document.querySelectorAll('#tour li')[1]).toHaveClass('on')
+    wait(5200 * 4)
+    expect(shown()).toBe(0)
+    seen(false)
+    wait(11000)
+    expect(shown()).toBe(0)
+  })
+
+  it('stops while a pointer is on it and while the keyboard is in it, and goes on when they leave', () => {
+    onScreen()
+    clock()
+    render(<Landing />)
+    seen(true)
+    const grid = document.querySelector('#chat .grid')!
+    fireEvent.pointerEnter(grid)
+    wait(11000)
+    expect(shown()).toBe(0)
+    fireEvent.pointerLeave(grid)
+    wait(5300)
+    expect(shown()).toBe(1)
+    act(() => (document.querySelector<HTMLButtonElement>('#tour li button')!).focus())
+    wait(11000)
+    expect(shown()).toBe(1)
+    act(() => (document.activeElement as HTMLElement).blur())
+    wait(5300)
+    expect(shown()).toBe(2)
+  })
+
+  it('opens the step you press, by its title or its number', () => {
     const { container } = render(<Landing />)
     const tour = container.querySelector<HTMLElement>('#chat')!
-    const shown = () => [...tour.querySelectorAll('#tourdev img')].findIndex((i) => i.classList.contains('on'))
     expect(shown()).toBe(0)
     fireEvent.click(within(tour).getByRole('button', { name: /Pay people where you talk/ }))
     expect(shown()).toBe(2)
     expect(within(tour).getByRole('button', { name: 'Step 3' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(tour.querySelector('#tourdev')!)
-    expect(shown()).toBe(3)
+    fireEvent.click(within(tour).getByRole('button', { name: 'Step 5' }))
+    expect(shown()).toBe(4)
+    expect(within(tour).getByRole('button', { name: /Calls too/ })).toHaveAttribute('aria-pressed', 'true')
     expect(tour.querySelectorAll('li.on')).toHaveLength(1)
+  })
+
+  it('moves on when the picture is pressed, from the last step back to the first', () => {
+    const { container } = render(<Landing />)
+    const tour = container.querySelector<HTMLElement>('#chat')!
+    fireEvent.click(tour.querySelector('#tourdev')!)
+    expect(shown()).toBe(1)
+    fireEvent.click(within(tour).getByRole('button', { name: 'Step 5' }))
+    fireEvent.click(tour.querySelector('#tourdev')!)
+    expect(shown()).toBe(0)
+    expect(within(tour).getByRole('button', { name: 'Step 1' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('at 900 px and below puts five numbers above the picture and shows only the open step under it', () => {
+    render(<Landing />)
+    const stage = document.querySelector('#chat .stagewrap')!
+    expect([...stage.children].map((c) => c.id)).toEqual(['tourtabs', 'tourdev'])
+    expect([...stage.querySelectorAll('#tourtabs button')].map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5'])
+    const css = readFileSync(resolve(__dirname, 'site.css'), 'utf8')
+    expect(css).toMatch(/\.tv4 \.one \.tabs \{ display: none; \}/)
+    const narrow = css.slice(css.indexOf('@media (max-width: 900px) {', css.indexOf('.tv4 .one .tabs { display: none; }')))
+    const block = narrow.slice(0, narrow.indexOf('\n}\n'))
+    expect(block).toMatch(/\.tv4 \.one \.grid \{ grid-template-columns: minmax\(0, 1fr\); \}/)
+    expect(block).toMatch(/\.tv4 \.one \.tabs \{ display: flex;/)
+    expect(block).toMatch(/\.tv4 \.one li:not\(\.on\) \{ display: none; \}/)
+  })
+
+  it('loads the first picture at once and the others lazily, each at once when its step opens', () => {
+    const { container } = render(<Landing />)
+    const imgs = [...container.querySelectorAll('#tourdev img')]
+    expect(imgs.map((i) => i.getAttribute('loading'))).toEqual([null, 'lazy', 'lazy', 'lazy', 'lazy'])
+    fireEvent.click(within(container.querySelector<HTMLElement>('#chat')!).getByRole('button', { name: 'Step 4' }))
+    expect(imgs.map((i) => i.getAttribute('loading'))).toEqual([null, 'lazy', 'lazy', null, 'lazy'])
+  })
+
+  it('never moves by itself when the computer asks for reduced motion, and a press still picks a step', () => {
+    onScreen()
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {} }))
+    clock()
+    render(<Landing />)
+    seen(true)
+    wait(16000)
+    expect(shown()).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Step 2' }))
+    wait(16000)
+    expect(shown()).toBe(1)
+  })
+
+  it('never moves by itself while Settings\u2019 Calm is on (B61.158)', () => {
+    onScreen()
+    useCalm.setState({ on: true })
+    clock()
+    render(<Landing />)
+    seen(true)
+    wait(16000)
+    expect(shown()).toBe(0)
   })
 })
 
