@@ -63,7 +63,7 @@ const PlayIcon = () => (
 // ── The loops ────────────────────────────────────────────────────────────────────────────────────
 
 /** Each film starts on its own first frame (the poster), loads one at a time in page order, and runs only while on
- *  screen and in a visible tab. Reduced motion keeps the posters, and switched on mid-visit stops every film.
+ *  screen and in a visible tab (B70.8: hero-loop, chat-loop in its one size, give-it-loop). Reduced motion keeps the posters, and switched on mid-visit stops every film.
  *  B64.4: a film is fetched in full and plays from a blob, so it never stalls mid-loop; a failed fetch, or a blob the
  *  browser will not play, falls back to its file URL. */
 function useLoops(root: React.RefObject<HTMLDivElement>) {
@@ -126,8 +126,9 @@ function useLoops(root: React.RefObject<HTMLDivElement>) {
         { rootMargin: '120px 0px' },
       )
       loops.forEach((v) => observer?.observe(v))
-      document.addEventListener('visibilitychange', onVisibility)
     } else loops.forEach((v) => seen.set(v, true))
+    // B70.8: a background tab stops every loop, with or without an IntersectionObserver.
+    document.addEventListener('visibilitychange', onVisibility)
     let loading = false
     const loadAll = () => {
       if (loading || REDUCE) return

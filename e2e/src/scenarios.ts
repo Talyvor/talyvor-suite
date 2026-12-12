@@ -1768,6 +1768,94 @@ export function howToFilm(): Scenario {
   }
 }
 
+/** What penny-chat reads of /marketing's Penny at one width, after sixteen bills and a wheel over the chat. */
+export interface PennyChatRead {
+  width: number
+  /** The page's scroll before the bills, after them, and after the wheel over the chat. */
+  pageBefore: number
+  pageAfter: number
+  pageWheeled: number
+  /** The pieces in the chat, whether it scrolled inside itself, and whether its last piece sits inside it at the bottom. */
+  pieces: number
+  scrolled: boolean
+  lastInside: boolean
+  /** Face ID showed over the chat for an approval, and the balance after it. */
+  faceId: boolean
+  balance: string
+}
+
+/** B70.5 — Penny in a chat as index.html draws it (design/website-2026-12-11-v5): the chat keeps its last 16 pieces and
+ *  scrolls inside itself, never the page, and an approval runs Face ID over the chat and rolls the balance. */
+export function pennyChatFaults(r: PennyChatRead): string[] {
+  const at = `${r.width}px`
+  return [
+    r.pageAfter === r.pageBefore ? '' : `${at}: the page scrolled from ${r.pageBefore} to ${r.pageAfter} while the chat did`,
+    r.pageWheeled === r.pageBefore ? '' : `${at}: a wheel over the chat scrolled the page to ${r.pageWheeled}`,
+    r.pieces === 16 ? '' : `${at}: the chat holds ${r.pieces} pieces, not its last 16`,
+    r.scrolled ? '' : `${at}: the chat did not scroll inside itself`,
+    r.lastInside ? '' : `${at}: the newest piece is not in view at the bottom of the chat`,
+    r.faceId ? '' : `${at}: Approve showed no Face ID over the chat`,
+    r.balance === '$186.00' ? '' : `${at}: the balance reads ${r.balance} after $34 paid and $180 approved, not $186.00`,
+  ].filter((m) => m !== '')
+}
+
+/** B70.5 — /marketing's Penny: sixteen bills scroll the chat inside itself and never the page, a wheel over the chat
+ *  stays in the chat, and an approval runs Face ID and rolls the balance, at 1440 and 390. */
+export function pennyChat(): Scenario {
+  return {
+    id: 'penny-chat',
+    owner: 'talyvor-suite',
+    items: ['B70.5'],
+    title: "/marketing's Penny scrolls her chat inside itself, never the page, and approves with Face ID",
+    run: async (ctx) => {
+      const page = await ctx.app.tab('/marketing')
+      const wrong: string[] = []
+      try {
+        for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+          await page.setViewportSize({ width, height })
+          await page.reload()
+          // Instant, and read once it holds still: the page's own smooth scrolling must not count as the chat's.
+          await page.locator('#thr').evaluate((t) => t.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          const pageAt = () => page.evaluate(() => Math.round(window.scrollY))
+          for (let last = -1, now = await pageAt(); now !== last; last = now, now = await pageAt()) await page.waitForTimeout(300)
+          // A press from the element itself, so the browser's own scrolling to a target never counts as the page's.
+          const press = async (sel: string, wait: number) => {
+            await page.locator(sel).first().evaluate((b) => (b as HTMLElement).click())
+            await page.waitForTimeout(wait)
+          }
+          const pageBefore = await pageAt()
+          await press('#reqs button[data-p="Acme Hosting"]', 900)
+          await press('#reqs button[data-p="Northwind Data"]', 900)
+          await press('#thr .tcard .go', 300)
+          const faceId = await page.locator('#fid.on').isVisible()
+          await page.waitForTimeout(2400)
+          const balance = (await page.locator('#bal').textContent()) ?? ''
+          for (let i = 0; i < 5; i++) await press('#reqs button[data-p="Northwind Data"]', 900)
+          await page.waitForTimeout(800)
+          const pageAfter = await pageAt()
+          const chat = await page.locator('#thr').evaluate((t) => {
+            const box = t.getBoundingClientRect(), last = t.lastElementChild!.getBoundingClientRect()
+            return { pieces: t.children.length, scrolled: t.scrollTop > 0, lastInside: last.bottom <= box.bottom + 1 && last.top >= box.top - 1 }
+          })
+          const thr = await page.locator('#thr').boundingBox()
+          await page.mouse.move(thr!.x + thr!.width / 2, thr!.y + thr!.height / 2)
+          for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -400)
+          await page.waitForTimeout(600)
+          const pageWheeled = await pageAt()
+          const read = { width, pageBefore, pageAfter, pageWheeled, faceId, balance, ...chat }
+          ctx.evidence.push({ note: `penny chat ${JSON.stringify(read)}` })
+          wrong.push(...pennyChatFaults(read))
+        }
+      } finally {
+        await page.close()
+      }
+      return wrong.length === 0
+        ? { pass: true, detail: 'sixteen pieces scrolled inside the chat and a wheel over it, the page still; Face ID on approve, $186.00 after, at 1440 and 390' }
+        : { pass: false, detail: `/marketing #try: ${wrong.join('; ')}` }
+    },
+  }
+}
+
 /** B17.342 — the header's drawn lockup as marketingBoard reads it: a visible mark and wordmark, no tagline. */
 export function headerLockupFaults(l: { logo: boolean; tagline: boolean }): string[] {
   const faults: string[] = []
@@ -5250,7 +5338,7 @@ export function journeyFor(i: number, users: number, streamable: readonly string
     // B29.4 — then /marketing in the board's design, at 1440 and at 390; B29.5 — /pricing in the brand.
     // B28.274 — and /terms and /privacy dated and read to their last line.
     // B36.1 — and the hero photograph fading into the page, in both themes.
-    case 9: list.push(walletHero(), chatTour(), howToFilm(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
+    case 9: list.push(walletHero(), chatTour(), pennyChat(), howToFilm(), marketingBoard(), heroFade(), honestPages(), legalPagesWhole(), pricingTruth(), pricingBoard(), plansIncludedUsage(), plansEarnSentence()); break
   }
   // Catalog v2, one in ten again. A scenario that changes the workspace's settings stays off users
   // 9, 19, …: they are the partners another user's question is asked in.
