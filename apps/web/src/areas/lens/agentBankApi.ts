@@ -1026,6 +1026,89 @@ export interface ThreadMessage {
   created_at: string
   /** On an owner's message, the plain line saying why the agent wrote no reply (Lens B68.3). */
   stopped?: string
+  /** B69.27 — the photos, PDFs and links sent with it (Lens B69.5). */
+  attachments?: ThreadAttachment[] | null
+}
+
+/** B69.27 — Lens economy.ThreadAttachment (B69.5): a photo or PDF kept without its metadata, or a link kept as text. */
+export interface ThreadAttachment {
+  id: string
+  kind: 'photo' | 'pdf' | 'link'
+  /** The type Lens read from its bytes: image/jpeg, image/png, image/heic, image/webp, application/pdf or text/uri-list. */
+  type: string
+  bytes: number
+  /** A link's text; never fetched. */
+  url?: string
+}
+
+/** B69.27 — Lens partners.Money: an amount as a service quoted it, in minor units. */
+export interface ServiceMoney {
+  amount_minor: number
+  currency: string
+}
+
+/** B69.27 — Lens economy.PlanItem (B69.3): an option of a plan, copied from Lens's record of the agent's search. */
+export interface PlanItem {
+  id: string
+  service: string
+  ref: string
+  kind: string
+  /** YYYY-MM-DD, the day it starts; absent when the service gave no date. */
+  day?: string
+  title: string
+  where: string
+  from?: string | null
+  to?: string | null
+  /** The full price, taxes and fees in; null when the service gave none ("Pay there"). */
+  price: ServiceMoney | null
+  /** Free to cancel until then; absent when it cannot be cancelled for a refund. */
+  cancellable_until?: string | null
+  /** The service holds this price until then. */
+  holds_until?: string | null
+  picture_url?: string
+  /** The service's own name. */
+  source: string
+  test: boolean
+  state: 'option' | 'shortlisted' | 'chosen'
+  added_at: string
+}
+
+/** B69.27 — Lens economy.PlanTotal: a plan's chosen items in one currency, and what each person would pay (rounded up). */
+export interface PlanTotal {
+  currency: string
+  total_minor: number
+  each_person_minor: number
+  items: number
+}
+
+/** B69.27 — Lens economy.Plan (B69.3). */
+export interface Plan {
+  id: string
+  agent_id: string
+  title: string
+  people: number
+  status: 'draft' | 'shared' | 'booked' | 'cancelled'
+  created_at: string
+  updated_at: string
+  days: string[] | null
+  items: PlanItem[] | null
+  totals: PlanTotal[] | null
+}
+
+/** B69.27 — Lens economy.ThreadPlanOption: an option the agent added to a plan. */
+export interface ThreadPlanOption {
+  plan_id: string
+  plan_title: string
+  item: PlanItem
+}
+
+/** B69.27 — Lens economy.PlanComparison: two items of a plan side by side; cheaper is "a", "b" or "". */
+export interface PlanComparison {
+  plan_id: string
+  a: PlanItem
+  b: PlanItem
+  cheaper: 'a' | 'b' | ''
+  difference_minor: number | null
 }
 
 /** B68.9 — Lens economy.ThreadRequest: an approval the agent asked for, while it waits and once it is decided. */
@@ -1058,13 +1141,17 @@ export interface ThreadReceipt {
 
 /** B68.9 — Lens economy.ThreadItem: one of a message, a request (or decision) or a receipt. */
 export interface ThreadItem {
-  kind: 'message' | 'request' | 'decision' | 'receipt'
+  /** B69.27: plan and option (Lens B69.3), drawn from Lens's records; service (B69.1) is drawn with screen 14. */
+  kind: 'message' | 'request' | 'decision' | 'receipt' | 'service' | 'plan' | 'option'
   at: string
   /** On the agent's own words about a card: the card they come before. */
   about?: string
   message?: ThreadMessage
   request?: ThreadRequest
   receipt?: ThreadReceipt
+  /** B69.27 — the plan as it is now. */
+  plan?: Plan
+  option?: ThreadPlanOption
 }
 
 /** B68.9 — Lens economy.ThreadTimelinePage: one page, oldest first; next_cursor reads the page before. */
@@ -1637,7 +1724,31 @@ export const agentBankApi = {
   thread: (id: string, cursor?: string) =>
     getJSON<ThreadPage>(`/api/agents/${e(id)}/thread${cursor ? `?${new URLSearchParams({ cursor })}` : ''}`, { items: 'list' }),
   /** B68.9 — the owner writes to the agent (Lens B68.2); its reply lands in the thread after (Lens B68.3). */
-  writeToAgent: (id: string, body: string) => send<ThreadMessage>('POST', `/api/agents/${e(id)}/messages`, { body }),
+  writeToAgent: (id: string, body: string, added?: { attachments: string[]; links: string[] }) =>
+    send<ThreadMessage>('POST', `/api/agents/${e(id)}/messages`, added ? { body, ...added } : { body }),
+  /** B69.27 — one photo or PDF for the agent's chat (Lens B69.5); its id goes with the message that sends it. */
+  attach: async (id: string, file: Blob): Promise<ThreadAttachment> => {
+    const path = `/api/agents/${e(id)}/attachments`
+    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' }, body: file })
+    if (!res.ok) {
+      let sentence = ''
+      try {
+        sentence = ((await res.json()) as { error?: string }).error ?? ''
+      } catch {
+        // a body that is not JSON carries no sentence
+      }
+      throw new AgentBankError(res.status, path, sentence)
+    }
+    return (await res.json()) as ThreadAttachment
+  },
+  /** B69.27 — where a sent photo or PDF is read from. */
+  attachmentFile: (id: string, attachment: string) => `/api/agents/${e(id)}/attachments/${e(attachment)}/file`,
+  /** B69.27 — every agent's plans, newest first (Lens B69.3). */
+  plans: () => getJSON<{ plans: Plan[] | null }>('/api/plans'),
+  /** B69.27 — choose, shortlist or un-choose an item of a plan; Lens answers the plan as it is now. */
+  setPlanItem: (plan: string, item: string, state: PlanItem['state']) => send<Plan>('PATCH', `/api/plans/${e(plan)}/items/${e(item)}`, { state }),
+  /** B69.27 — two items of a plan side by side. */
+  comparePlanItems: (plan: string, a: string, b: string) => getJSON<PlanComparison>(`/api/plans/${e(plan)}/compare?${new URLSearchParams({ a, b })}`),
   /** B68.9 — the agent's thread read up to now, for the person signed in (Lens B68.2). */
   readThread: (id: string) => send<{ agent_id: string; read_at: string }>('POST', `/api/agents/${e(id)}/read`),
   /** B28.360 — every purchase on the agent's card refused until it is unfrozen; Lens answers the card. */

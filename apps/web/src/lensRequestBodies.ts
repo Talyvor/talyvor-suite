@@ -323,11 +323,22 @@ export const LENS_BODIES: LensBody[] = [
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/messages",
     file: "apps/bff/agent_threads.go",
     kind: "map-literal",
-    anchor: 'json.Marshal(map[string]string{"body": *in.Body})',
+    anchor: 'map[string]any{"body": words, "attachments": in.Attachments, "links": in.Links}',
     upstreamFile: "cmd/lens/agent_thread_handler.go",
     upstreamAnchor:
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/messages", threadOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensThreadMessageBody",
+  },
+  // B69.27 — the owner chooses, shortlists or un-chooses an item of a plan (Lens B69.3).
+  {
+    route: "PATCH /v1/workspaces/{wsID}/plans/{planID}/items/{itemID}",
+    file: "apps/bff/agent_plans.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]string{"state": in.State})',
+    upstreamFile: "cmd/lens/agent_plans_handler.go",
+    upstreamAnchor:
+      'r.Patch("/v1/workspaces/{wsID}/plans/{planID}/items/{itemID}", planOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensPlanItemStateBody",
   },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",

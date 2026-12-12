@@ -562,6 +562,13 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/{id}/thread", a.requireTenant(a.handleAgentThread))
 	a.mux.HandleFunc("/api/agents/{id}/messages", a.requireTenant(a.handleAgentMessages))
 	a.mux.HandleFunc("/api/agents/{id}/read", a.requireTenant(a.handleAgentThreadRead))
+	// B69.27 — Services and Plans, stage 1: plans, and photos, files and links in an agent's chat (Lens B69.3, B69.5).
+	a.mux.HandleFunc("/api/plans", a.requireTenant(a.handlePlans))
+	a.mux.HandleFunc("/api/plans/{id}", a.requireTenant(a.handlePlan))
+	a.mux.HandleFunc("/api/plans/{id}/items/{itemID}", a.requireTenant(a.handlePlanItem))
+	a.mux.HandleFunc("/api/plans/{id}/compare", a.requireTenant(a.handlePlanCompare))
+	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
+	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
 	a.mux.HandleFunc("/api/agents/{id}/rules", a.requireTenant(a.handleAgentRules))
 	// B28.44 — an agent's own request for a higher daily limit (Lens B28.319), approved or declined by a person.
 	a.mux.HandleFunc("/api/agents/limit-requests", a.requireTenant(a.handleLimitRequests))

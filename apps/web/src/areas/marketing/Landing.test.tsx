@@ -563,6 +563,46 @@ describe('The two status labels (B70.3)', () => {
   })
 })
 
+describe('Who can read what (B70.7)', () => {
+  it('draws index.html’s two lists, each under its own heading and label', () => {
+    render(<Landing />)
+    const section = document.getElementById('privacy')!
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(/^Your chats are yours\. Money is never hidden\.$/)
+    expect(section.querySelector('.lede')).toHaveTextContent(
+      /^Every agent carries an AI agent label that nobody can turn off, and its chat tells you who reads it before you type a word\.$/,
+    )
+    const cols = [...section.querySelectorAll('.cols > .col')].map((col) => [
+      col.querySelector('h3')!.textContent,
+      [...col.querySelectorAll('li')].map((li) => [li.querySelector('b')!.textContent, li.querySelector('span')!.textContent]),
+    ])
+    expect(cols).toEqual([
+      [
+        'Talyvor can’t read Building',
+        [
+          ['A chat between people', 'Only you and the people in it.'],
+          ['A voice or video call', 'Only you and the people on it.'],
+          ['Photos, files and voice notes', 'Only you and who you send them to.'],
+        ],
+      ],
+      [
+        'Talyvor can read Sandbox',
+        [
+          ['A chat with an agent in it', 'The people in it, Talyvor’s agent service, and the company that runs the agent’s AI.'],
+          ['A payment', 'You, who you pay, and Talyvor.'],
+          ['A report you send', 'Only the messages you choose to send.'],
+        ],
+      ],
+    ])
+  })
+
+  it('sets them in two columns, one under the other at 760 px and below', () => {
+    const css = readFileSync(resolve(__dirname, 'site.css'), 'utf8')
+    expect(css).toMatch(/\.tv4 \.priv \.cols \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/)
+    const narrow = css.slice(css.indexOf('@media (max-width: 760px) {', css.indexOf('.tv4 .priv .cols {')))
+    expect(narrow.slice(0, narrow.indexOf('\n}\n'))).toMatch(/\.tv4 \.priv \.cols \{ grid-template-columns: minmax\(0, 1fr\); \}/)
+  })
+})
+
 describe('Try Penny, in a chat', () => {
   const thread = (c: HTMLElement) => c.querySelector<HTMLElement>('#thr')!
   it('pays inside the rules with a receipt, asks in the chat above the line, and Face ID turns the card into your answer', () => {
