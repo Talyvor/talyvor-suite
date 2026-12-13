@@ -166,7 +166,7 @@ describe('encrypted chats with people and groups on the web (B68.56)', () => {
     await waitFor(() => expect(within(chat).getAllByTestId('people-day').map((d) => d.textContent)).toEqual(['Yesterday', 'Today']))
     const mine = within(chat).getAllByTestId('people-bubble').filter((b) => b.getAttribute('data-from') === 'me')
     expect(mine.every((b) => b.querySelector('[aria-label="Sent"] svg')?.getAttribute('data-icon') === 'ticks')).toBe(true)
-    expect(within(chat).getByTestId('people-lines').className).toContain('content-end')
+    expect(within(chat).getByTestId('people-lines-end').className).toContain('mt-auto')
   })
 
   it('opens a received file as bytes to save, never as the page type its sender named', () => {

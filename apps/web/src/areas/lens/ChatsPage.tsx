@@ -31,7 +31,8 @@ import { GroupThread, LinkThisComputer, PersonThread, groupName, firstName, said
 // B68.56: People and Groups, the encrypted chats this browser holds as a device the person's phone linked
 // (people/PeopleChats.tsx): a person's row is one of their contacts, a group's is named by its people. Their previews,
 // times and unread counts come from this browser, never from Lens, which can't read them. Until the phone links this
-// browser, opening one shows the code to scan.
+// browser, opening one shows the code to scan. B57.262: in Pocket, a person's or a group's line carries its mark as
+// talyvor-chat draws it: a mic for a voice note, a file's page, two ticks for your own last message.
 
 /** One row of the chat list, as Lens answers it (talyvor-lens internal/economy/chat_list.go, ChatRow). */
 export interface ChatRow {
@@ -42,7 +43,8 @@ export interface ChatRow {
   face?: string
   /** An agent's: active, paused, or new (no money has moved yet). */
   state?: 'active' | 'paused' | 'new'
-  /** What the second line is about: request, receipt, decision, paused, new, message, room or help. */
+  /** What the second line is about: request, receipt, decision, paused, new, message, room or help; a person's or a
+   * group's voice or file. */
   line: string
   /** The second line's words, as Lens writes them ("Needs your yes · €412.00"). */
   preview: string
@@ -77,7 +79,7 @@ export function peopleRows(people: ChatPerson[], chats: ChatView[]): ChatRow[] {
       kind,
       id,
       name,
-      line: 'message',
+      line: last?.said.t === 'voice' ? 'voice' : last?.said.t === 'file' ? 'file' : 'message',
       preview: last ? who + saidPreview(last.said) : '',
       author: last?.from === 'me' ? 'owner' : undefined,
       at: last?.at ?? null,
@@ -162,7 +164,11 @@ function lineIcon(r: ChatRow): IconName | null {
     case 'plan':
       return 'doc'
     case 'message':
-      return r.author === 'owner' ? 'send' : null
+      return r.author !== 'owner' ? null : r.kind === 'person' || r.kind === 'group' ? 'ticks' : 'send'
+    case 'voice':
+      return 'mic'
+    case 'file':
+      return 'doc'
   }
   return null
 }
@@ -222,7 +228,7 @@ function Row({ r, to, open }: { r: ChatRow; to: string; open: boolean }) {
           <span className="flex min-w-0 items-center gap-2">
             <span className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-body', loud ? 'font-semibold text-ink' : 'text-ink-2')}>
               {icon ? (
-                <span className={cn('shrink-0', r.line === 'request' ? 'text-tangerine-ink' : 'text-ink-3')}>
+                <span data-testid="chat-line-mark" className={cn('shrink-0', r.line === 'request' ? 'text-tangerine-ink' : 'text-ink-3')}>
                   <Icon name={icon} size={16} />
                 </span>
               ) : null}
