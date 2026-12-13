@@ -68,7 +68,7 @@ const PLAN: Plan = {
 
 const ITEMS: ThreadItem[] = [{ kind: 'plan', at: at(9, 5), about: 'pl_1', plan: PLAN }, { kind: 'option', at: at(9, 7), about: 'pl_1', option: { plan_id: 'pl_1', plan_title: 'Paris for two', item: VERRE } }]
 
-const TOKEN = 'k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4'
+const TOKEN = 'sharedplantokensharedplantoken00'
 const SHARE: PlanShare = { id: 'ps_1', plan_id: 'pl_1', token: TOKEN, shows: { prices: true, who: false }, created_at: at(9, 40), updated_at: at(9, 40) }
 let share: PlanShare | null = null
 

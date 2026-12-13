@@ -867,7 +867,7 @@
     "share": {
      "id": "ps_1",
      "plan_id": "pl_1",
-     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "token": "sharedplantokensharedplantoken00",
      "shows": {
       "prices": true,
       "who": true
@@ -876,7 +876,7 @@
      "updated_at": "2026-12-10T09:40:00Z"
     }
    },
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",
@@ -1358,7 +1358,7 @@
     "share": {
      "id": "ps_1",
      "plan_id": "pl_1",
-     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "token": "sharedplantokensharedplantoken00",
      "shows": {
       "prices": true,
       "who": true
@@ -1367,7 +1367,7 @@
      "updated_at": "2026-12-10T09:40:00Z"
     }
    },
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",
@@ -1419,9 +1419,9 @@
   ]
  },
  {
-  "route": "/plan/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+  "route": "/plan/sharedplantokensharedplantoken00",
   "answers": {
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",
@@ -2337,7 +2337,7 @@
     "share": {
      "id": "ps_1",
      "plan_id": "pl_1",
-     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "token": "sharedplantokensharedplantoken00",
      "shows": {
       "prices": true,
       "who": true
@@ -2346,7 +2346,7 @@
      "updated_at": "2026-12-10T09:40:00Z"
     }
    },
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",
@@ -2829,7 +2829,7 @@
     "share": {
      "id": "ps_1",
      "plan_id": "pl_1",
-     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "token": "sharedplantokensharedplantoken00",
      "shows": {
       "prices": true,
       "who": true
@@ -2838,7 +2838,7 @@
      "updated_at": "2026-12-10T09:40:00Z"
     }
    },
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",
@@ -2891,9 +2891,9 @@
   "dark": true
  },
  {
-  "route": "/plan/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+  "route": "/plan/sharedplantokensharedplantoken00",
   "answers": {
-   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+   "/api/public/plans/sharedplantokensharedplantoken00": {
     "title": "Paris for two",
     "days": [
      "2026-12-11",

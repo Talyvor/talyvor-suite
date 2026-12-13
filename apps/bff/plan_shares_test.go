@@ -55,7 +55,7 @@ func TestPlanShareSwitchesReachLensWithOnlyTheirTwoKeys(t *testing.T) {
 }
 
 func TestThePageOutsideTalyvorShowsOnlyWhatTheOwnerChoseAndIsGoneOnceOff(t *testing.T) {
-	const token = "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4"
+	const token = "sharedplantokensharedplantoken00"
 	var mu sync.Mutex
 	live, auths := true, []string{}
 	// Lens's answer with Prices and Who is going on, and every field the page must never carry beside them.
