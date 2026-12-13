@@ -38,6 +38,7 @@ import { summaryKey } from "./AgentPage";
 import { decideApproval, expiresText, refusal } from "./ApprovalSheet";
 import { approvalSheetTo } from "./ApprovalSheet";
 import { CHATS_KEY } from "./ChatsPage";
+import { PlanShareSheet } from "./PlanShare";
 import {
   ADDED_MAX,
   AddSheet,
@@ -56,6 +57,7 @@ import {
   type ThreadMessage,
   type ThreadMoney,
   type ThreadPage,
+  type Plan,
   type ThreadPlanOption,
   type ThreadRequest,
   agentBankApi,
@@ -1002,6 +1004,8 @@ export function AgentThread({ id }: { id: string }) {
   const [money, setMoney] = useState(false);
   // B69.27 — an option in full (and two side by side in its panel), and words an option asked the agent for.
   const [full, setFull] = useState<ThreadPlanOption | null>(null);
+  // B69.29 — "Share this plan", from the plan card or Share on an option.
+  const [sharing, setSharing] = useState<Plan | null>(null);
   const [asked, setAsked] = useState("");
   const clearAsked = useCallback(() => setAsked(""), []);
   // B68.10 — after a decision in the thread, it is read again until the decision, the agent's answer and (once it pays)
@@ -1126,7 +1130,12 @@ export function AgentThread({ id }: { id: string }) {
                 />
               ) : null
             ) : r.item.kind === "plan" && r.item.plan ? (
-              <PlanCard key={r.key} plan={r.item.plan} onOpen={setFull} />
+              <PlanCard
+                key={r.key}
+                plan={r.item.plan}
+                onOpen={setFull}
+                onShare={setSharing}
+              />
             ) : r.item.kind === "message" && r.item.message ? (
               <Bubble key={r.key} m={r.item.message} agentId={id} />
             ) : r.item.kind === "receipt" ? (
@@ -1170,7 +1179,14 @@ export function AgentThread({ id }: { id: string }) {
             setFull(null);
             setAsked(words);
           }}
+          onShare={(p) => {
+            setFull(null);
+            setSharing(p);
+          }}
         />
+      ) : null}
+      {sharing ? (
+        <PlanShareSheet plan={sharing} onClose={() => setSharing(null)} />
       ) : null}
       {s ? (
         <MoneySheet

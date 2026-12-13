@@ -131,6 +131,11 @@ var publicReadRoutes = map[string]string{
 		"called with no credential — chat_shares_test.go owns both",
 	"/share/{token}": "B28.127 — the page a shared chat's link opens, signed out: the SPA shell, " +
 		"answered 404 once Lens no longer holds the link — chat_shares_test.go owns both",
+	"/api/public/plans/{token}": "B69.29 — a plan its owner shared as a link; a person outside Talyvor reads it " +
+		"signed out. The token is the credential, checked for shape before any dial, Lens is called with no " +
+		"credential, and only the fields the page draws are passed on — plan_shares_test.go owns all three",
+	"/plan/{token}": "B69.29 — the page a shared plan's link opens, signed out: the SPA shell, answered 404 once " +
+		"the owner switches the link off — plan_shares_test.go owns both",
 	"/api/public/docs/{token}": "B28.447 — a Docs page its admin shared as a link; a stranger reads it " +
 		"signed out. The token is the credential, checked for shape before any dial, and Docs is " +
 		"called with no gateway secret and no identity — docs_share_test.go owns both",

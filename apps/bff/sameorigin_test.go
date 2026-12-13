@@ -219,6 +219,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/agents/x1/read", body: `{}`},                                                                                                              // B68.6
 		{method: http.MethodPost, path: "/api/agents/x1/attachments", body: `{}`},                                                                                                       // B69.27
 		{method: http.MethodPatch, path: "/api/plans/x1/items/x1", body: `{"state":"chosen"}`},                                                                                          // B69.27
+		{method: http.MethodPost, path: "/api/plans/x1/shares", body: `{"prices":true,"who":false}`},                                                                                    // B69.29
+		{method: http.MethodDelete, path: "/api/plans/x1/shares"},                                                                                                                       // B69.29
 		{method: http.MethodPost, path: "/api/services/x1/tell-me-when", body: `{}`},                                                                                                    // B69.28
 		{method: http.MethodPost, path: "/api/agents/x1/services/x1/challenge", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28
 		{method: http.MethodPut, path: "/api/agents/x1/services/x1/connection", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28
@@ -391,6 +393,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/devices", body: `{"name":"n","signature_key":"c2s","credential":"Y3I","challenge":"c"}`},          // B68.71
 		{method: http.MethodPost, path: "/api/chat/devices/x1/revoke"},                                                                               // B68.71
 		{method: http.MethodPost, path: "/api/chat/devices/x1/key-packages", body: `{"key_packages":["a3A"]}`},                                       // B68.71
+		{method: http.MethodPost, path: "/api/chat/devices/x1/session/challenge"},                                                                    // B50.75
+		{method: http.MethodPost, path: "/api/chat/devices/x1/session", body: `{"challenge":"c","signature":"c2ln"}`},                                // B50.75
 		{method: http.MethodPost, path: "/api/chat/people/x1/key-packages/claim"},                                                                    // B68.71
 		{method: http.MethodPost, path: "/api/chat/groups", body: `{"device_id":"d1","group_id":"Z3I"}`},                                             // B68.71
 		{method: http.MethodPost, path: "/api/chat/groups/x1/messages", body: `{"device_id":"d1","message":"bQ"}`},                                   // B68.71

@@ -25,6 +25,11 @@ import (
 //	POST /api/chat/groups/{groupID}/messages               an MLS message (a Commit with its Welcome), up to 512 KB
 //	GET  /api/chat/groups/{groupID}/messages?device_id=&after=&limit=
 //	GET  /api/chat/devices/{id}/welcomes?after=
+//	POST /api/chat/devices/{id}/session/challenge          B50.75: the challenge that device signs to open a session
+//	POST /api/chat/devices/{id}/session                    {"challenge","signature"} → {"token","expires_at"}
+//
+// Since Lens B50.73 a call naming a device carries that device's session token in Chat-Device-Token: it goes up as the
+// device sent it, on these routes, the backup and the media store (chatDeviceToken), and is never kept or logged here.
 //
 // For the person signed in with their own session only, as Lens's chatPerson admits: an API key, an OAuth token, a role
 // session or a sign-up session not yet an account answers 403 here and never reaches Lens. The body goes up byte for
@@ -43,6 +48,16 @@ const (
 // chatAnswerMax bounds what is copied back: a page is at most 200 messages of 64 KiB or 200 Welcomes of 256 KiB,
 // base64url, in JSON.
 const chatAnswerMax = 96 << 20
+
+// chatDeviceTokenHeader carries a chat device's session token (Lens B50.73, economy.ChatDeviceTokenHeader).
+const chatDeviceTokenHeader = "Chat-Device-Token" //nolint:gosec // G101: a header's name, not a credential
+
+// chatDeviceToken passes the device's session token the caller sent, if any, on to Lens's request up.
+func chatDeviceToken(up, from *http.Request) {
+	if token := from.Header.Get(chatDeviceTokenHeader); token != "" {
+		up.Header.Set(chatDeviceTokenHeader, token)
+	}
+}
 
 // chatNotOwnSession is Lens's own sentence for the same refusal.
 const chatNotOwnSession = "chat devices are the person's own: sign in to add, list or revoke them"
@@ -181,6 +196,7 @@ func (a *app) chatRelayWith(w http.ResponseWriter, r *http.Request, t tenant, me
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	chatDeviceToken(req, r)
 	resp, err := a.client.Do(req)
 	if err != nil {
 		log.Printf("bff: chat %s %s: lens unreachable", method, shown)

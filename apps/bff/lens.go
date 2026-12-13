@@ -422,6 +422,9 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/devices", a.requireChatPerson(chatGetOrPost(a.chatGet("/v1/chat/devices"), a.chatPost("/v1/chat/devices", chatDeviceBodyMax)), http.MethodGet, http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/revoke", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/revoke", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/key-packages", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/key-packages", chatKeyPackagesBodyMax), http.MethodPost))
+	// B50.75 — a device's own session with Lens (B50.73), its token sent on every call naming the device.
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/session/challenge", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/session/challenge", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/session", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/session", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/welcomes", a.requireChatPerson(a.chatGet("/v1/chat/devices/{deviceID}/welcomes", "after"), http.MethodGet))
 	a.mux.HandleFunc("/api/chat/people/{userID}/devices", a.requireChatPerson(a.chatGet("/v1/chat/people/{userID}/devices"), http.MethodGet))
 	a.mux.HandleFunc("/api/chat/people/{userID}/key-packages/claim", a.requireChatPerson(a.chatPost("/v1/chat/people/{userID}/key-packages/claim", chatSmallBodyMax), http.MethodPost))
@@ -585,6 +588,10 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/plans/{id}", a.requireTenant(a.handlePlan))
 	a.mux.HandleFunc("/api/plans/{id}/items/{itemID}", a.requireTenant(a.handlePlanItem))
 	a.mux.HandleFunc("/api/plans/{id}/compare", a.requireTenant(a.handlePlanCompare))
+	// B69.29 — a plan shared by link, and the page outside Talyvor a person opens signed out (Lens B69.4). See plan_shares.go.
+	a.mux.HandleFunc("/api/plans/{id}/shares", a.requireTenant(a.handlePlanShares))
+	a.mux.HandleFunc("/api/public/plans/{token}", a.publicPlanShare())
+	a.mux.Handle("/plan/{token}", a.planPage())
 	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
 	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
 	// B69.28 — connect a service to an agent, and its services on the agent card (Lens B69.1).

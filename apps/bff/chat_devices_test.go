@@ -14,7 +14,7 @@ import (
 )
 
 // chatLensSeen is one request the fake Lens took.
-type chatLensSeen struct{ method, uri, auth, body, mediaToken string }
+type chatLensSeen struct{ method, uri, auth, body, mediaToken, deviceToken string }
 
 // chatLens is a fake Lens answering every /v1/chat route with a body naming the request, or what answer says for it.
 type chatLens struct {
@@ -32,7 +32,7 @@ func newChatLens(t *testing.T) *chatLens {
 	l.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		l.mu.Lock()
-		l.seen = append(l.seen, chatLensSeen{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(raw), r.Header.Get("Chat-Media-Token")})
+		l.seen = append(l.seen, chatLensSeen{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(raw), r.Header.Get("Chat-Media-Token"), r.Header.Get("Chat-Device-Token")})
 		l.headers = append(l.headers, r.Header.Clone())
 		answer := l.answer[r.Method+" "+r.URL.Path]
 		l.mu.Unlock()
@@ -187,5 +187,57 @@ func TestChatDevicesLogNoBody(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), marker) || strings.Contains(logs.String(), "Z3I") || strings.Contains(logs.String(), "dev_1") {
 		t.Errorf("a body or an id reached the log: %q", logs.String())
+	}
+}
+
+// B50.75 — a device opens its session through the BFF (Lens B50.73), and every call naming a device carries that
+// device's session token up to Lens as it was sent; a call that sends none sends none.
+func TestChatDeviceSessionRoutesAndTheTokenReachLens(t *testing.T) {
+	l := newChatLens(t)
+	a := chatApp(t, l)
+	for _, c := range []struct{ method, path, body, lens string }{
+		{"POST", "/api/chat/devices/dev_1/session/challenge", ``, "/v1/chat/devices/dev_1/session/challenge"},
+		{"POST", "/api/chat/devices/dev_1/session", `{"challenge":"ch","signature":"c2ln"}`, "/v1/chat/devices/dev_1/session"},
+	} {
+		rec := chatCall(a, "person-sid", c.method, c.path, c.body)
+		got := l.requests()
+		if rec.Code != http.StatusCreated || len(got) == 0 || got[len(got)-1].uri != c.lens || got[len(got)-1].body != c.body ||
+			got[len(got)-1].auth != "Bearer jwt-for-ws-person" {
+			t.Errorf("%s %s = %d %s, want Lens's %s on the person's token with the body as sent", c.method, c.path, rec.Code, rec.Body.String(), c.lens)
+		}
+	}
+	if rec := chatCall(a, "role-sid", "POST", "/api/chat/devices/dev_1/session/challenge", ``); rec.Code != http.StatusForbidden {
+		t.Errorf("a role session opening a device session = %d, want 403", rec.Code)
+	}
+
+	const token = "cdst_the-devices-own"
+	for _, c := range []struct{ method, path, body string }{
+		{"POST", "/api/chat/groups", `{"device_id":"dev_1","group_id":"Z3I"}`},
+		{"POST", "/api/chat/groups/Z3I/messages", `{"device_id":"dev_1","message":"bQ"}`},
+		{"GET", "/api/chat/groups/Z3I/messages?device_id=dev_1&after=0", ``},
+		{"GET", "/api/chat/devices/dev_1/welcomes?after=0", ``},
+		{"POST", "/api/chat/devices/dev_1/revoke", ``},
+		{"GET", "/api/chat/backup?device_id=dev_1", ``},
+		{"PUT", "/api/chat/backup?device_id=dev_1", `sealed`},
+		{"POST", "/api/chat/media?device_id=dev_1", `sealed`},
+		{"GET", "/api/chat/media/m_1?device_id=dev_1", ``},
+	} {
+		for _, sent := range []string{token, ""} {
+			req := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
+			req.Header.Set("Authorization", "Bearer person-sid")
+			if sent != "" {
+				req.Header.Set("Chat-Device-Token", sent)
+			}
+			before := len(l.requests())
+			a.ServeHTTP(httptest.NewRecorder(), req)
+			got := l.requests()
+			if len(got) != before+1 {
+				t.Errorf("%s %s reached Lens %d times, want once", c.method, c.path, len(got)-before)
+				continue
+			}
+			if got[before].deviceToken != sent {
+				t.Errorf("%s %s sent with Chat-Device-Token %q reached Lens with %q", c.method, c.path, sent, got[before].deviceToken)
+			}
+		}
 	}
 }

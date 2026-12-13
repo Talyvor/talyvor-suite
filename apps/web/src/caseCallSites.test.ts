@@ -466,16 +466,17 @@ const PINS: Record<string, Pin> = {
   // 111 → 112 at B61.134: the statement paper's closing figure's label, Pocket's eyebrow in the ink tile's colour.
   // 112 → 111 at B68.13: a Room draws no messages, so a spec message's "Spec" label goes with them.
   // 111 → 112 at B69.27: the plan card's day label in an agent's chat ("FRI 11 DEC"), in capitals as the design draws it.
+  // 112 → 113 at B69.29: the same day label on the page outside Talyvor, a shared plan's.
   'apps/web/src/caseAudit.ts|<N> uppercase class lists': {
     kind: 'LIVE',
     of: 'TOTAL',
-    states: 112,
+    states: 113,
     why: "the argument for why the rule cannot live in the token — #99 wrote TWENTY here, the 'twenty other' figure with `other` dropped",
   },
   'apps/web/src/caseAudit.ts|uppercase (<N> class lists': {
     kind: 'LIVE',
     of: 'TOTAL',
-    states: 112,
+    states: 113,
     why: '#99 wrote 25 here: every occurrence of the WORD in non-test source with comments kept, which counts the paragraphs about the class',
   },
   'packages/ui/src/components/CaseSafe.tsx|<N> other uppercase class lists': {
