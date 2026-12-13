@@ -14,6 +14,10 @@ const ID = 'agt_research'
 const now = new Date()
 const today = (h: number, m: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).toISOString()
 const earlier = (h: number, m: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 3, h, m).toISOString()
+// B68.79 — a waiting request ends two hours after the test's now, never at a fixed hour: at today(23, 0) it had already
+// ended from 09:00 to 10:00 UTC (vitest runs at UTC+14), and the card said Expired.
+const ends = new Date(now.getTime() + 2 * 3_600_000)
+const endsLine = `Expires ${ends.getDate() === now.getDate() ? 'today' : 'tomorrow'} at ${ends.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`
 
 const SUMMARY = {
   as_of: today(9, 0),
@@ -45,7 +49,7 @@ const ITEMS = [
   {
     kind: 'request',
     at: today(9, 17),
-    request: { approval_id: 'apr_wait', amount: { minor: 41200, currency: 'EUR' }, payee: lisbon, rule: 'approval_above', asks_above: null, left_this_month_after: null, expires_at: today(23, 0) },
+    request: { approval_id: 'apr_wait', amount: { minor: 41200, currency: 'EUR' }, payee: lisbon, rule: 'approval_above', asks_above: null, left_this_month_after: null, expires_at: ends.toISOString() },
   },
   {
     kind: 'decision',
@@ -226,7 +230,7 @@ describe('the request card (B68.10)', () => {
   const WAIT = ITEMS[4] as { request: Record<string, unknown> }
   const withRequest = (over: Record<string, unknown>) => ITEMS.map((it) => (it === WAIT ? { ...WAIT, request: { ...WAIT.request, ...over } } : it))
   const PENDING = {
-    id: 'apr_wait', agent_id: ID, amount_ulxc: 0, model: '', status: 'pending', created_at: today(9, 17), expires_at: today(23, 0),
+    id: 'apr_wait', agent_id: ID, amount_ulxc: 0, model: '', status: 'pending', created_at: today(9, 17), expires_at: ends.toISOString(),
     payee: lisbon, paid_from: { kind: 'account', account_id: 'macc_juno', name: 'Juno’s euro account', currency: 'EUR', amount_minor: 41200, balance_minor: 60000 },
   }
   /** A workspace whose passkey signs: the challenge names the approval, and the stubbed authenticator signs over it. */
@@ -256,7 +260,7 @@ describe('the request card (B68.10)', () => {
     const card = screen.getByTestId('thread-request')
     await waitFor(() => expect(card.textContent).toContain('Your passkey confirms it. This approves this payment only.'))
     expect(card.textContent).toContain('Needs your yes')
-    expect(card.textContent).toContain('Expires today at 23:00')
+    expect(card.textContent).toContain(endsLine)
     expect(card.textContent).toContain('Juno wants to pay')
     expect(card.textContent).toContain('€412.00')
     expect(card.textContent).toContain('to Lisbon Stay')
