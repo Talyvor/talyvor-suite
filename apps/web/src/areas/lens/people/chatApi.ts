@@ -58,6 +58,11 @@ export type ChatPeople = { user_id: string; version: number; devices: ChatPeerDe
 export type ChatPerson = { id: string; name: string; handle: string; identity_checked: boolean }
 export type ChatContacts = { contacts: ChatPerson[] | null; asked_me: ChatPerson[] | null; asked: ChatPerson[] | null; blocked: ChatPerson[] | null }
 export type ChatGroupMessage = { seq: number; epoch: number; kind: string; message: string; sent_at: string }
+/** B68.57 — a call in one of the person's chats (Lens B68.49): its id, when it started and ended, whether anyone
+ * answered. Lens keeps nothing more: not who called, not the chat's name. */
+export type ChatCall = { call_id: string; started_at: string; ended_at: string | null; answered: boolean }
+/** B68.57 — a call joined: the media server and this device's token for the call's one room, good for 60 seconds. */
+export type ChatCallJoin = { call: ChatCall; url: string; token: string; expires_at: string }
 export type ChatWebPairing = { pairing_id: string; signature_key: string; device: string; where: string; asked_at: string; expires_at: string; status: 'waiting' | 'linked' | 'expired'; device_id?: string }
 
 export const chatApi = {
@@ -91,6 +96,13 @@ export const chatApi = {
   welcomes: async (device: ChatDeviceSession, after: number) =>
     (await call<{ welcomes: { id: number; welcome: string; sent_at: string }[] | null }>('GET', `/api/chat/devices/${e(device.deviceId)}/welcomes?after=${after}`, undefined, device))
       .welcomes ?? [],
+  // B68.57 — calls (the BFF's B68.82 routes): with calls off, Lens's 503 "Calls aren't on yet." comes through as it is.
+  callsOn: () => call<{ on: boolean; url?: string; message?: string }>('GET', '/api/chat/calls'),
+  startCall: (device: ChatDeviceSession, group: string) => call<ChatCallJoin>('POST', '/api/chat/calls', { device_id: device.deviceId, group_id: group }, device),
+  joinCall: (device: ChatDeviceSession, callId: string) => call<ChatCallJoin>('POST', `/api/chat/calls/${e(callId)}/join`, { device_id: device.deviceId }, device),
+  endCall: (device: ChatDeviceSession, callId: string) => call<ChatCall>('POST', `/api/chat/calls/${e(callId)}/end`, { device_id: device.deviceId }, device),
+  groupCalls: async (device: ChatDeviceSession, group: string) =>
+    (await call<{ calls: ChatCall[] | null }>('GET', `/api/chat/groups/${e(group)}/calls?device_id=${e(device.deviceId)}`, undefined, device)).calls ?? [],
   pair: (signatureKey: string, credential: string, ciphersuite: number) =>
     call<ChatWebPairing>('POST', '/api/chat/web-pairings', { ciphersuite, signature_key: signatureKey, credential }),
   pairing: (id: string) => call<ChatWebPairing>('GET', `/api/chat/web-pairings/${e(id)}`),

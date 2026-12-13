@@ -340,6 +340,9 @@ const preset = {
         // B69.27 — Services and Plans (CHAT-DESIGN.md section 9): an option card 206 wide (51.5), the photo in your bubble 132
         // high (33), the picture of an option in full 190 high (47.5).
         51.5: '12.875rem', 33: '8.25rem', 47.5: '11.875rem',
+        // B68.57 — a call (CHAT-DESIGN.md screen 8): a control 76 wide over its word (19), the mark of Voice call and
+        // Video call 42 round (10.5), and the small "You" tile 118 high (29.5).
+        19: '4.75rem', 10.5: '2.625rem', 29.5: '7.375rem',
       },
       // B57.198 — Pocket's ticked choices (pocket.css .pickrow): two to a row where they fit, one where they do not, each
       // at least as wide as "Advertising" with its box; never more than two (half the row less half the 8px gap).

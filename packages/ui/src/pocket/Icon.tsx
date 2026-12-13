@@ -257,6 +257,18 @@ const ICONS = {
     </>
   ),
   ticks: <path d="m2.5 12.8 3.5 3.5 7-8.3M11 15.3l1 1 7-8.3" />,
+  // B68.57 — a call's Call button and its controls on Chats, drawn as the phone draws them (B68.52).
+  call: <path d="M6.5 4h3L11 8 9 9.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4z" />,
+  video: (
+    <>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path d="m15.5 10.5 5-3v9l-5-3z" />
+    </>
+  ),
+  speaker: <path d="M4 10v4h3.5l4.5 4V6l-4.5 4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
+  repeat: <path d="M4.5 11V9.5a3 3 0 0 1 3-3h10L15 4M19.5 13v1.5a3 3 0 0 1-3 3h-10L9 20" />,
+  // End in a call: the call mark turned 135° to hang up, as the phone turns it.
+  hangup: <path transform="rotate(135 12 12)" d="M6.5 4h3L11 8 9 9.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4z" />,
 } as const
 
 export type IconName = keyof typeof ICONS

@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { loadMlsFrom, Mls, Op } from './mls'
 import { eraseVault, vaultKey } from './keyVault'
-import { b64, checkLink, isLinked, openPersonChat, send, startLink, syncChats, unb64 } from './webChat'
+import { b64, callKey, chatEpoch, checkLink, isLinked, openPersonChat, send, startLink, syncChats, unb64 } from './webChat'
 
 // B68.56 — this browser as a linked chat device, end to end against a Lens that stores and forwards what it is given
 // (the delivery service's shape, B68.21 and B68.22): the phone links it, it chats with a person whose phone runs the same
@@ -332,5 +332,29 @@ describe('this browser as a linked chat device', () => {
     web.revoked_at = new Date().toISOString()
     expect(await isLinked()).toBe(false)
     await expect(syncChats([dana])).rejects.toThrow('not linked')
+  })
+
+  // B68.57 — a call's key in this browser is the phone's for the same call (talyvor-mobile src/call-keys.ts, B68.50: the
+  // exporter under "talyvor call", the call id, 32 bytes); a device outside the chat derives none, and it never travels.
+  it('derives the same call key as the phone for the same call, another for another call, and none outside the chat', async () => {
+    const theirs = phone(lens, 'dev_dana', 'cp_dana')
+    await linkThisBrowser()
+    for (const d of lens.devices.filter((d) => d.user === 'cp_me')) theirs.trust(d)
+    const opened = await openPersonChat(dana.id, [dana])
+    expect(theirs.join()).toEqual([opened.group])
+
+    const phoneKey = theirs.mls.call(Op.exportSecret, [unb64(opened.group), utf8('talyvor call'), utf8('call_1'), u32(32)])[0]
+    const key = await callKey(opened.group, 'call_1')
+    expect(key).toHaveLength(32)
+    expect(b64(key)).toBe(b64(phoneKey))
+    expect(b64(await callKey(opened.group, 'call_2'))).not.toBe(b64(phoneKey))
+    expect(await chatEpoch(opened.group)).toBe(1)
+
+    // A phone that isn't in the chat can't derive it.
+    const outsider = phone(lens, 'dev_luca', 'cp_luca')
+    expect(() => outsider.mls.call(Op.exportSecret, [unb64(opened.group), utf8('talyvor call'), utf8('call_1'), u32(32)])).toThrow()
+    // The key reaches no request and no log.
+    expect(lens.seen.some((r) => r.body.includes(b64(key)) || r.url.includes(b64(key)))).toBe(false)
+    expect(JSON.stringify(logged)).not.toContain(b64(key))
   })
 })

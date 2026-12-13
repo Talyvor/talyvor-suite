@@ -100,8 +100,9 @@ func TestPublicSitePolicyAddsOnlyMeta(t *testing.T) {
 		}
 		// B64.4 — and the marketing page's loops play from a blob of their own file, fetched from this origin.
 		stripped := strings.NewReplacer(" https://connect.facebook.net", "", " https://www.facebook.com", "").Replace(got)
-		if stripped != today+"; connect-src 'self'; media-src 'self' blob:" {
-			t.Errorf("GET %s: CSP without Meta's hosts is %q, want today's %q plus connect-src 'self' and media-src 'self' blob:", path, stripped, today)
+		// B68.57 — with the app's connect-src (the call server) in its place: the public pages make no call.
+		if want := strings.Replace(today, appConnectSrc, "connect-src 'self'", 1) + "; media-src 'self' blob:"; stripped != want {
+			t.Errorf("GET %s: CSP without Meta's hosts is %q, want today's %q with connect-src 'self' and media-src 'self' blob:", path, stripped, want)
 		}
 	}
 }
@@ -139,5 +140,19 @@ func TestRelayedBodyIsNeverAPageOnTheAppOrigin(t *testing.T) {
 		if got := rec.Header().Get("Content-Disposition"); got != c.wantCD {
 			t.Errorf("upstream %q %q: Content-Disposition = %q, want %q", c.ct, c.cd, got, c.wantCD)
 		}
+	}
+}
+
+// B68.57 — a call in Talyvor Chat on the web: the app's pages connect to their own origin and the call server's
+// signalling only (https: and wss: on calls.talyvor.com), once, and the camera is the app's own origin's only.
+func TestAppPagesReachTheCallServerAndTheCamera(t *testing.T) {
+	a := newFallbackApp(t, fallbackFixture{})
+	rec := getPath(t, a, "/chats")
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.HasSuffix(csp, "; connect-src 'self' https://calls.talyvor.com wss://calls.talyvor.com") || strings.Count(csp, "connect-src") != 1 {
+		t.Errorf("GET /chats: CSP %q, want one connect-src naming only 'self' and the call server", csp)
+	}
+	if pp := rec.Header().Get("Permissions-Policy"); !strings.Contains(pp, "camera=(self)") || !strings.Contains(pp, "display-capture=()") {
+		t.Errorf("GET /chats: Permissions-Policy %q, want camera=(self) and screen capture still off", pp)
 	}
 }

@@ -2,6 +2,7 @@ import { CIPHERSUITE, loadMls, Mls, Op } from './mls'
 import { eraseVault, keep, kept, seal, unseal } from './keyVault'
 import { chatApi, type ChatPeople, type ChatPerson } from './chatApi'
 import { ChatDeviceSession } from './deviceSession'
+import { callKeyBytes, callKeyLabel, chatEpochMoved } from './callKeys'
 
 // webChat.ts — B68.56: encrypted chats with people and groups in the browser, as the phone has them (talyvor-mobile
 // src/chat-device.ts and src/person-chat.ts, B68.28 and B68.30), on the same crate built to WebAssembly (mls.ts). This
@@ -82,9 +83,12 @@ async function loadStore(): Promise<Store> {
   return { v: 1, welcomes: 0, chats: {}, people: {} }
 }
 
+// B68.57 — the chats whose epoch a Commit read here moved, told to their calls once the new state is saved.
+const moved = new Set<string>()
+
 /** This browser's device, its keys opened from the vault for one change, and saved back sealed after it. */
 async function withDevice<T>(f: (mls: Mls, id: string, store: Store) => Promise<T>): Promise<T> {
-  return locked(async () => {
+  const out = await locked(async () => {
     const id = await kept(DEVICE)
     const state = id ? await unseal(STATE) : null
     if (!id || !state) throw notLinked()
@@ -101,6 +105,41 @@ async function withDevice<T>(f: (mls: Mls, id: string, store: Store) => Promise<
       mls.free()
     }
   })
+  for (const group of moved) chatEpochMoved(group)
+  moved.clear()
+  return out
+}
+
+/** This browser's device, its keys opened from the vault to read, never changed or saved. */
+function peekDevice<T>(f: (mls: Mls) => T): Promise<T> {
+  return locked(async () => {
+    const state = (await kept(DEVICE)) ? await unseal(STATE) : null
+    if (!state) throw notLinked()
+    await loadMls()
+    const mls = new Mls()
+    try {
+      mls.call(Op.load, [state])
+      return f(mls)
+    } finally {
+      mls.free()
+    }
+  })
+}
+
+/** B68.57 — the chat's epoch in this browser. */
+export const chatEpoch = (group: string): Promise<number> =>
+  peekDevice((mls) => Number(new DataView(mls.call(Op.epoch, [unb64(group)])[0].buffer).getBigUint64(0)))
+
+/** B68.57 — the media key of the call callId in the chat group, at the chat's current epoch, exactly as the phone derives
+ * it (talyvor-mobile src/call-keys.ts, B68.50): the chat's MLS exporter under "talyvor call", the call id as its context,
+ * 32 bytes. Refused when this browser isn't in the chat. It goes to the call's key provider and nowhere else. */
+export const callKey = (group: string, callId: string): Promise<Uint8Array> =>
+  peekDevice((mls) => mls.call(Op.exportSecret, [unb64(group), utf8(callKeyLabel), utf8(callId), u32(callKeyBytes)])[0])
+
+/** B68.57 — this browser's chat device and its session with Lens, for a call; null while it isn't linked. */
+export async function callDevice(): Promise<ChatDeviceSession | null> {
+  const id = await kept(DEVICE)
+  return id ? deviceSession(id) : null
 }
 
 /** Signs Lens's session challenge with this browser's device key, in the WebAssembly: the key never leaves it. */
@@ -299,6 +338,7 @@ async function readChat(mls: Mls, id: string, group: string, chat: Chat, whose: 
         const { said, at } = readSaid(text(out[2]))
         chat.lines.push({ key: `s${m.seq}`, at: when(at), from: who === 'me' ? 'me' : 'them', ...(who === 'me' ? {} : { who }), said })
       } else if (kind === 'commit') {
+        moved.add(group)
         if (out[2][0] === 1) chat.left = true
         else chat.members = mls.call(Op.members, [unb64(group)]).map(b64)
       }
@@ -371,6 +411,7 @@ async function commitAdd(mls: Mls, id: string, group: string, packages: Uint8Arr
     throw err
   }
   mls.call(Op.mergePendingCommit, [unb64(group)])
+  moved.add(group)
 }
 
 /** Opens the chat with a person: the one they or my phone made when there is one, else a new one with their devices
