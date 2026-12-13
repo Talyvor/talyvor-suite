@@ -526,6 +526,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/billing/subscribe", body: `{"plan":"plus"}`},
 		{method: http.MethodPut, path: "/api/provider-keys/openai", body: `{"key":"sk-test-abcdefgh"}`},
 		{method: http.MethodDelete, path: "/api/provider-keys/openai", body: ``},
+		{method: http.MethodPut, path: "/api/approval-chat", body: `{"kind":"slack","url":"https://hooks.slack.com/services/T0/B0/x","approvals":true,"receipts":false}`},
+		{method: http.MethodDelete, path: "/api/approval-chat", body: ``},
 		{method: http.MethodPost, path: "/api/lens/convert", body: `{"lxc_amount_ulxc":100000}`},
 		{method: http.MethodPost, path: "/api/track/issues", body: `{"title":"t"}`},
 		{method: http.MethodPost, path: "/api/track/projects", body: `{"team_id":"t","name":"n","identifier":"N"}`},
