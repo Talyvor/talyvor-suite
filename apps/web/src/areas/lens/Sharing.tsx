@@ -7,6 +7,7 @@ import { ApiError } from '../../lib/api'
 import { useAuthMeReader } from '../../lib/authMe'
 import { IfArea } from '../../lib/workspaceAreas'
 import { ProviderKeysCard } from './ProviderKeys'
+import { OtherChatsCard } from './OtherChats'
 import { CompanyLine } from '../../components/CompanyLine'
 import { SettingsCards, SignedIn, useSettingsLinks } from '../../components/PageLinks'
 import { ChatSettingsCard } from './WhoCanRead'
@@ -348,6 +349,8 @@ export function Settings() {
           <ShowAmountsCard />
           {/* B27.27 — BYOK's keys: added, replaced and removed here, only their last four ever shown. */}
           <ProviderKeysCard />
+          {/* B68.66 — Talyvor in other chats: Claude through the connector, then Slack, Teams and Discord, one way. */}
+          <OtherChatsCard />
           <AccountCards />
         </div>
       </div>

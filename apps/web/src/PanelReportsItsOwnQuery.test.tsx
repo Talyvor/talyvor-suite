@@ -200,7 +200,7 @@ const ADDRESS_ROUTES: Record<string, string[]> = {
   // B57.42 — Settings' cards read the plan and the members; Shared answers its counts; Documents you attach left for /features.
   // B57.171 — Settings' Plan row says what the page holds, so /settings no longer reads the plan itself.
   // B57.196 — Privacy moved to /settings/profile, so /settings no longer reads /api/people/finding.
-  '/settings': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/features/stored-answers', '/api/members', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/provider-keys', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
+  '/settings': ['/api/accounts', '/api/agents', '/api/agents/agt_1/crypto-sends', '/api/agents/approvals', '/api/agents/keys/recover', '/api/agents/limit-requests', '/api/approval-chat', '/api/connect/assistants', '/api/features/stored-answers', '/api/members', '/api/money/accounts', '/api/money/mandates', '/api/money/payment-requests', '/api/provider-keys', '/api/wallets/capabilities', '/api/workspace/account', '/api/workspace/name'],
   // B8.1 made every gated address ask for /api/docs/spaces, for the sidebar's list of spaces. B10.6
   // replaced that list with the pages this browser pinned or opened, which needs no read — so only
   // Overview (its product status) and /docs itself still ask for it. B18.27 moved the pins to Docs,
@@ -314,8 +314,8 @@ describe('the swept set', () => {
     // 145 → 156 at B61.151: the shell reads the person's accounts on every address, so the tile names the one in use.
     // 156 → 167 at B28.44: the sidebar's Approvals badge counts the agents' limit requests too, on each of the 11 addresses.
     // 167 → 189 at B68.7: `/` is Money with the same 19 reads, and Chats is swept with its own 22.
-    // 189 → 191 at B68.8: Chats reads its list, and its money strip each agent's wallet, as Money's total does. 191 → 192 at B69.27: Chats reads every agent's plans for "Plan ready".
-    expect(pairs).toBe(192) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
+    // 189 → 191 at B68.8: Chats reads its list, and its money strip each agent's wallet, as Money's total does. 191 → 192 at B69.27: Chats reads every agent's plans for "Plan ready". 192 → 194 at B68.66: /settings reads its other chats' webhook and the connected assistants.
+    expect(pairs).toBe(194) // 131 → 133 at B52.36: /members reads its invite links and who joined by one.
   })
 
   for (const [addr, routes] of Object.entries(ADDRESS_ROUTES)) {
