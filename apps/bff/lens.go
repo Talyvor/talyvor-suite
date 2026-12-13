@@ -606,6 +606,7 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/{id}/thread", a.requireTenant(a.handleAgentThread))
 	a.mux.HandleFunc("/api/agents/{id}/messages", a.requireTenant(a.handleAgentMessages))
 	a.mux.HandleFunc("/api/agents/{id}/read", a.requireTenant(a.handleAgentThreadRead))
+	a.mux.HandleFunc("/api/agents/{id}/questions/{qid}/answer", a.requireTenant(a.handleAgentQuestionAnswer)) // B69.45
 	// B69.27 — Services and Plans, stage 1: plans, and photos, files and links in an agent's chat (Lens B69.3, B69.5).
 	a.mux.HandleFunc("/api/plans", a.requireTenant(a.handlePlans))
 	a.mux.HandleFunc("/api/plans/{id}", a.requireTenant(a.handlePlan))

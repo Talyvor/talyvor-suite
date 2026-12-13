@@ -1191,10 +1191,29 @@ export interface ThreadReceipt {
   by?: ThreadBy | null
 }
 
+/** B69.45 — Lens economy.ThreadQuestion (B69.44): one question the agent asked; `chosen` is the answer's index, null until then. */
+export interface ThreadQuestion {
+  id: string
+  label: string
+  answers: string[]
+  chosen: number | null
+  answered_at?: string
+  /** The owner's message that handed the answer to the agent. */
+  message_id?: string
+}
+
+/** B69.45 — Lens economy.ThreadQuestions (B69.44): the questions an agent asked its owner at once. */
+export interface ThreadQuestions {
+  id: string
+  agent_id: string
+  questions: ThreadQuestion[]
+  created_at: string
+}
+
 /** B68.9 — Lens economy.ThreadItem: one of a message, a request (or decision) or a receipt. */
 export interface ThreadItem {
-  /** B69.27: plan and option (Lens B69.3), drawn from Lens's records; service (B69.1) with screen 14 (B69.28). */
-  kind: 'message' | 'request' | 'decision' | 'receipt' | 'service' | 'plan' | 'option'
+  /** B69.27: plan and option (Lens B69.3), drawn from Lens's records; service (B69.1) with screen 14 (B69.28); questions (B69.44) with B69.45. */
+  kind: 'message' | 'request' | 'decision' | 'receipt' | 'service' | 'plan' | 'option' | 'questions'
   at: string
   /** On the agent's own words about a card: the card they come before. */
   about?: string
@@ -1206,6 +1225,8 @@ export interface ThreadItem {
   option?: ThreadPlanOption
   /** B69.28 — a service the agent showed its owner to connect, with its connection as it is now. */
   service?: ServiceSuggestion
+  /** B69.45 — the agent's questions to its owner, with the answers chosen so far. */
+  questions?: ThreadQuestions
 }
 
 /** B68.9 — Lens economy.ThreadTimelinePage: one page, oldest first; next_cursor reads the page before. */
@@ -1823,6 +1844,9 @@ export const agentBankApi = {
   disconnectService: (id: string, service: string) => send<void>('DELETE', `/api/agents/${e(id)}/services/${e(service)}/connection`),
   /** B69.28 — "Tell me when" a service with no door yet opens. */
   tellMeWhen: (service: string) => send<ServiceProvider>('POST', `/api/services/${e(service)}/tell-me-when`),
+  /** B69.45 — the owner answers one of the agent's questions with answer `answer` (from 0), once (Lens B69.44). */
+  answerQuestion: (id: string, question: string, answer: number) =>
+    send<{ questions: ThreadQuestions; message: ThreadMessage }>('POST', `/api/agents/${e(id)}/questions/${e(question)}/answer`, { answer }),
   /** B68.9 — the agent's thread read up to now, for the person signed in (Lens B68.2). */
   readThread: (id: string) => send<{ agent_id: string; read_at: string }>('POST', `/api/agents/${e(id)}/read`),
   /** B28.360 — every purchase on the agent's card refused until it is unfrozen; Lens answers the card. */

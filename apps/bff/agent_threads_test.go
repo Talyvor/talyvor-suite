@@ -148,3 +148,33 @@ func TestAgentThreadReadSendsNothingAndRelaysLensRefusal(t *testing.T) {
 		t.Fatalf("a refused read = %d %s, want Lens's 403 and its sentence", rec.Code, rec.Body.String())
 	}
 }
+
+// B69.45 — an answer to the agent's question passes to Lens's B69.44 route on the session's workspace, as {"answer"}
+// alone; a body with no answer is refused before Lens is asked.
+func TestAnAnswerToTheAgentsQuestionPassesOnlyTheAnswer(t *testing.T) {
+	a, calls := threadStub(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"questions":{"id":"7"},"message":{"id":"m-1"}}`)
+	})
+	if rec := doJSON(a, http.MethodPost, "/api/agents/ag-1/questions/12/answer", `{"answer":1,"workspace_id":"ws-other","by":"someone"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST an answer = %d %s, want Lens's 200", rec.Code, rec.Body.String())
+	}
+	got := calls()
+	if len(got) != 1 {
+		t.Fatalf("Lens received %d calls, want 1", len(got))
+	}
+	ws := sessionWorkspace(t, got[0])
+	if got[0].method != http.MethodPost || got[0].path != "/v1/workspaces/"+ws+"/agents/ag-1/questions/12/answer" || got[0].body != `{"answer":1}` {
+		t.Fatalf("Lens call = %+v, want POST …/agents/ag-1/questions/12/answer with {\"answer\":1}", got[0])
+	}
+	for _, body := range []string{`{}`, `{"answer":-1}`, `{"answer":"Two of us"}`} {
+		if rec := doJSON(a, http.MethodPost, "/api/agents/ag-1/questions/12/answer", body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("POST %s = %d, want 400 before Lens is asked", body, rec.Code)
+		}
+	}
+	if rec := doJSON(a, http.MethodGet, "/api/agents/ag-1/questions/12/answer", ""); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET = %d, want 405", rec.Code)
+	}
+	if n := len(calls()); n != 1 {
+		t.Fatalf("Lens received %d calls, want still 1", n)
+	}
+}

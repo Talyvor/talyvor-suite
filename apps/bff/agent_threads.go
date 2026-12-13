@@ -19,6 +19,9 @@ import (
 //	                                   B69.27: with "attachments" (ids from /api/agents/{id}/attachments) and "links",
 //	                                   at most 4 in all (Lens B69.5), when "body" may be empty
 //	POST /api/agents/{id}/read         marks the thread read for the session's person (Lens B68.2)
+//	POST /api/agents/{id}/questions/{qid}/answer
+//	                                   {"answer": n} — B69.45: the owner answers one of the agent's questions, once
+//	                                   (Lens B69.44); the answer reaches the agent as the owner's message
 //
 // Each passes to /v1/workspaces/{ws}/… with the session's workspace token. The workspace is the session's, in the
 // path, never one the browser names (as chat_history_sync.go). Only the keys each Lens route takes reach it: the
@@ -104,6 +107,32 @@ func (a *app) handleAgentThreadRead(w http.ResponseWriter, r *http.Request, t te
 		return
 	}
 	a.agentBankRelay(w, r, t, http.MethodPost, suffix, nil)
+}
+
+// handleAgentQuestionAnswer — POST /api/agents/{id}/questions/{qid}/answer.
+func (a *app) handleAgentQuestionAnswer(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	question, ok := pathID(w, "question id", r.PathValue("qid"))
+	if !ok {
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "questions/"+url.PathEscape(question)+"/answer")
+	if !ok {
+		return
+	}
+	var in struct {
+		Answer *int `json:"answer"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&in); err != nil || in.Answer == nil || *in.Answer < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "an answer is the chosen answer's number, from 0"})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensThreadQuestionAnswerBody: none
+	body, _ := json.Marshal(map[string]int{"answer": *in.Answer})
+	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
 }
 
 // threadPageQuery is "?cursor=…&limit=…" from the browser's query, those two keys only, or "" with neither. A limit

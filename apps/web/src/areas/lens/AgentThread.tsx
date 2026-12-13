@@ -48,6 +48,7 @@ import {
   OptionPanel,
   OptionStrip,
   PlanCard,
+  QuestionsBlock,
   stripRows,
 } from "./ThreadServices";
 import {
@@ -155,7 +156,7 @@ export function threadRows(
     }
     rows.push({
       item,
-      key: `${item.kind}:${item.message?.id ?? item.request?.approval_id ?? item.receipt?.id ?? item.plan?.id ?? item.option?.item.id ?? item.service?.id ?? i}:${i}`,
+      key: `${item.kind}:${item.message?.id ?? item.request?.approval_id ?? item.receipt?.id ?? item.plan?.id ?? item.option?.item.id ?? item.service?.id ?? item.questions?.id ?? i}:${i}`,
     });
   });
   return rows;
@@ -1011,13 +1012,15 @@ export function AgentThread({ id }: { id: string }) {
   // B68.10 — after a decision in the thread, it is read again until the decision, the agent's answer and (once it pays)
   // the receipt have landed, for at most REPLY_WAIT_MS.
   const [decided, setDecided] = useState<string | null>(null);
+  // B69.45 — after an answer to the agent's questions, the thread is read again until the agent replies to it.
+  const [answerSent, setAnswerSent] = useState<string | null>(null);
   // Pages arrive newest first; each is oldest first within itself.
   const items = [...(thread.data?.pages ?? [])]
     .reverse()
     .flatMap((p) => p.items ?? []);
   const newest = items.at(-1);
   const newestKey = newest
-    ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id ?? newest.plan?.id ?? newest.option?.item.id ?? newest.service?.id}:${newest.request?.outcome ?? ""}:${newest.service?.connection ? "on" : ""}`
+    ? `${newest.kind}:${newest.message?.id ?? newest.request?.approval_id ?? newest.receipt?.id ?? newest.plan?.id ?? newest.option?.item.id ?? newest.service?.id ?? newest.questions?.id}:${newest.request?.outcome ?? ""}:${newest.service?.connection ? "on" : ""}`
     : "";
 
   const settled = decided !== null && afterDecision(items, decided);
@@ -1033,6 +1036,20 @@ export function AgentThread({ id }: { id: string }) {
       clearTimeout(stop);
     };
   }, [decided, settled, id, qc]);
+
+  const replied = answerSent !== null && answered(items, answerSent);
+  useEffect(() => {
+    if (answerSent === null || replied) return;
+    const tick = setInterval(
+      () => void qc.invalidateQueries({ queryKey: threadKey(id) }),
+      REPLY_POLL_MS,
+    );
+    const stop = setTimeout(() => setAnswerSent(null), REPLY_WAIT_MS);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(stop);
+    };
+  }, [answerSent, replied, id, qc]);
 
   // Opening the chat marks it read, and so does each item that lands while it is open; the list's counts follow.
   const read = useMutation({
@@ -1129,6 +1146,13 @@ export function AgentThread({ id }: { id: string }) {
                   currency={serviceCurrency(s.agent)}
                 />
               ) : null
+            ) : r.item.kind === "questions" && r.item.questions ? (
+              <QuestionsBlock
+                key={r.key}
+                asked={r.item.questions}
+                agentId={id}
+                onAnswered={setAnswerSent}
+              />
             ) : r.item.kind === "plan" && r.item.plan ? (
               <PlanCard
                 key={r.key}

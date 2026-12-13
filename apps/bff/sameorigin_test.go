@@ -217,6 +217,7 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/agents/x1/tasks", body: `{"task":"t","provider":"openai","model":"m"}`},                                                                   // B28.359
 		{method: http.MethodPost, path: "/api/agents/x1/messages", body: `{"body":"hi"}`},                                                                                               // B68.6
 		{method: http.MethodPost, path: "/api/agents/x1/read", body: `{}`},                                                                                                              // B68.6
+		{method: http.MethodPost, path: "/api/agents/x1/questions/x1/answer", body: `{"answer":0}`},                                                                                     // B69.45
 		{method: http.MethodPost, path: "/api/agents/x1/attachments", body: `{}`},                                                                                                       // B69.27
 		{method: http.MethodPatch, path: "/api/plans/x1/items/x1", body: `{"state":"chosen"}`},                                                                                          // B69.27
 		{method: http.MethodPost, path: "/api/plans/x1/shares", body: `{"prices":true,"who":false}`},                                                                                    // B69.29
