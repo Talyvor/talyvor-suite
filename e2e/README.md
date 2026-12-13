@@ -225,6 +225,22 @@ link shows its sender's name signed out and makes one contact, then answers 410 
 `cargo` the two chat scenarios SKIP. `test/chatPhase2.test.ts` plays all three on a Lens kept in memory and FAILs them on
 plaintext sent, a message lost, an altered photo, a payment missing on the payee's side and a link that joins twice.
 
+## Calls in an encrypted chat (B68.54)
+
+`src/chatCalls.ts` plays three call scenarios on testers it puts in an encrypted chat as `person-chat` does, calling through
+Lens's call routes as the phone does: `call-token` (the member who starts a call and the one who joins each get a token
+for the same one room, naming their device, good for 60 seconds, with audio, video and data and nothing else; a third
+tester's device outside the chat gets 403 starting or joining; the media server's `/rtc/validate` takes the token, then
+refuses it once it is past its 60 seconds and LiveKit's minute of leeway), `call-encrypted` (both members derive the
+call's key with the chat's MLS exporter, `talyvor call` and the call id, as the phone does; they join with it as LiveKit's
+shared end-to-end key through `@livekit/rtc-node` (`src/livekit.ts`) and read each other's data message, while a third
+participant with a token the server SDK signed and no key reads neither, and no body to or from Lens holds the key) and
+`call-missed` (a call no one answers rings out after 60 seconds: each member's record says ended and unanswered with
+only its id, start, end and answered, and joining it is 410). While Lens's `GET /v1/chat/calls` says calls are off, all
+three SKIP. `call-encrypted` also SKIPs without `E2E_LIVEKIT_API_KEY` and `E2E_LIVEKIT_API_SECRET`, the Sandbox media
+server's, which sign the keyless participant's token. `test/chatCalls.test.ts` plays all three on a Lens and a media server
+kept in memory and FAILs them on their planted defects.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its

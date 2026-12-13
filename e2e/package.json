@@ -16,11 +16,13 @@
     "seed:review": "node --experimental-strip-types --no-warnings src/reviewWorkspace.ts"
   },
   "devDependencies": {
+    "@livekit/rtc-node": "1.2.3",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@types/node": "^22.10.0",
     "axe-core": "^4.14.0",
+    "livekit-server-sdk": "2.20.1",
     "openai": "^4.104.0",
     "playwright": "^1.63.0",
     "typescript": "^5.7.2",

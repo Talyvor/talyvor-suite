@@ -100,6 +100,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'chats-home', 'agent-thread-approve', 'owner-agent-message', 'room-row', 'room-message-off',
     // B68.36 — a person's encrypted chat (B68.30), money in it (B68.31) and an invite link (B68.35).
     'person-chat', 'person-send', 'invite-link',
+    // B68.54 — calls in a person's chat (B68.48 to B68.50).
+    'call-token', 'call-encrypted', 'call-missed',
   ],
   website: [
     'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'penny-chat', 'pricing-approved',

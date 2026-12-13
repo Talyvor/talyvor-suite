@@ -25,6 +25,7 @@ export const Op = {
   join: 14,
   encrypt: 15,
   receive: 16,
+  exportSecret: 17,
   members: 18,
   signSession: 26,
 } as const
