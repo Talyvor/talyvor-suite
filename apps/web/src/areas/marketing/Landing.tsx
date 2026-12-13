@@ -244,8 +244,8 @@ function Hero({ onWatch }: { onWatch: () => void }) {
           <div className="phone">
             <video
               data-loop
-              data-src={`${MEDIA}/chat-loop.8a86fe00.mp4`}
-              poster={`${MEDIA}/chat-loop-poster.99de6e5e.jpg`}
+              data-src={`${MEDIA}/chat-loop.48d6503d.mp4`}
+              poster={`${MEDIA}/chat-loop-poster.8ef45fc0.jpg`}
               muted
               loop
               playsInline
@@ -319,7 +319,7 @@ function Status({ is }: { is: Stage }) {
 // 900 px and below (site.css) the five numbers sit above the picture and only the open step shows under it.
 const TOUR_MS = 5200
 const TOUR: Array<{ src: string; alt: string; title: string; label: Stage; body: string }> = [
-  { src: 'chats.124e3d89.webp', alt: 'The Talyvor chat list. Two agents wait for a yes, with people and a group below them.', title: 'Chats are home.', label: 'Sandbox', body: 'One list, and what needs your yes sits on top. Your agents are there today. People and groups are joining them.' },
+  { src: 'chats.70a57ee7.webp', alt: 'The Talyvor chat list. Two agents wait for a yes, with people and a group below them.', title: 'Chats are home.', label: 'Sandbox', body: 'One list, and what needs your yes sits on top. Your agents are there today. People and groups are joining them.' },
   { src: 'agent-asks.a9099fec.webp', alt: 'A chat with Juno, a travel agent. A card asks to pay 412 euros, with Decline and Approve.', title: 'It asks. You say yes.', label: 'Sandbox', body: 'Inside its rules an agent pays on its own and leaves a receipt. Outside them, a card lands in the chat and waits for Face ID.' },
   { src: 'pay-a-person.1550273e.webp', alt: 'A chat with Dana. A card shows 120 dollars sent for half of dinner.', title: 'Pay people where you talk.', label: 'Building', body: 'Send, request or split from the money button. The payment sits in the chat as a card.' },
   { src: 'group-pot.e3d3fe03.webp', alt: 'A group chat called Lisbon trip, with a shared pot of 1,240 euros and an agent in the group.', title: 'Groups with a pot.', label: 'Building', body: 'People and agents in one group, with shared money and the split agreed up front.' },
@@ -611,10 +611,10 @@ function Jargon() {
 
 const STEPS: Array<{ t: number; title: string; body: string }> = [
   { t: 0, title: 'Sign up with your phone.', body: 'Number, the code we text you, a passcode.' },
-  { t: 12.5, title: 'Open your account.', body: 'Personal or business. Fiat, crypto or both. Turn on Face ID.' },
-  { t: 25.8, title: 'Give your agent a card.', body: 'Pick a helper, name it, set what it can spend. It joins your chats.' },
-  { t: 37.9, title: 'Say yes in the chat.', body: 'It asks before anything outside the rules. One look approves it.' },
-  { t: 45.7, title: 'Stay in charge.', body: 'Pause an agent from its chat. It pays nothing until you resume it.' },
+  { t: 12.7, title: 'Open your account.', body: 'Personal or business. Fiat, crypto or both. Turn on Face ID.' },
+  { t: 26, title: 'Give your agent a card.', body: 'Pick a helper, name it, set what it can spend. It joins your chats.' },
+  { t: 38, title: 'Say yes in the chat.', body: 'It asks before anything outside the rules. One look approves it.' },
+  { t: 45.6, title: 'Stay in charge.', body: 'Pause an agent from its chat. It pays nothing until you resume it.' },
 ]
 
 function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null) => void> }) {
@@ -673,8 +673,8 @@ function HowTo({ playRef }: { playRef: React.MutableRefObject<(t: number | null)
             <video
               id="howvid"
               ref={vid}
-              src={`${MEDIA}/how-it-works.581ff004.mp4`}
-              poster={`${MEDIA}/how-it-works-poster.767052f2.jpg`}
+              src={`${MEDIA}/how-it-works.0aefa5db.mp4`}
+              poster={`${MEDIA}/how-it-works-poster.660c2984.jpg`}
               muted
               playsInline
               preload="metadata"
