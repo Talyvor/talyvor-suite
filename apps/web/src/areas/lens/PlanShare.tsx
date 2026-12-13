@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  Card,
   Chip,
   Dialog,
   Icon,
   type IconName,
+  Row,
   Switch,
   pocketFocusRing,
   showSnack,
@@ -15,10 +17,10 @@ import { isSessionExpired } from "../../lib/productState";
 import {
   publicPlanKey,
   PublicPlanPreview,
+  planDates,
   planLink,
 } from "../share/SharedPlan";
 import { type Plan, type PlanShareShows, agentBankApi } from "./agentBankApi";
-import { planSub } from "./ThreadServices";
 
 // PlanShare.tsx — B69.29: "Share this plan" (talyvor-chat CHAT-DESIGN.md section 10, screen 16, the web's panel). A
 // preview of the plan; "In Talyvor", where a person or a group gets the live card once chats with people and groups
@@ -27,6 +29,9 @@ import { planSub } from "./ThreadServices";
 // shows": Prices and Who is going, and once shared "The link is on" — switching it off makes the page 404. Lens keeps
 // the link and decides what its page carries (B69.4); booking codes, tickets, payments and traveller details are
 // never on it. Nothing here moves money.
+//
+// B57.260 — drawn in Pocket as the reference draws `share` (shots/talyvor-chat-screen-16-*.png): the preview leads with
+// the plan's picture and its dates ("Fri 11 to Sun 13 December · 4 items"), and each part is a white card of Pocket rows.
 
 /** The line under "What the page shows" (CHAT-DESIGN.md section 10, word for word). */
 export const NEVER_LINE =
@@ -112,21 +117,19 @@ function SwitchRow({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
-      <Tile name={icon} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-reading font-semibold text-ink">
-          {title}
-        </span>
-        <span className="block text-body text-ink-3">{line}</span>
-      </span>
-      <Switch
-        aria-label={title}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
-    </div>
+    <Row
+      leading={<Tile name={icon} />}
+      title={title}
+      line={line}
+      action={
+        <Switch
+          aria-label={title}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      }
+    />
   );
 }
 
@@ -140,7 +143,9 @@ function Section({
   return (
     <section className="grid gap-2" aria-label={title}>
       <h3 className="font-display text-head font-bold text-ink">{title}</h3>
-      <div className="rounded-solid bg-page px-3 shadow-pocket">{children}</div>
+      <Card tone="white" tight className="grid">
+        {children}
+      </Card>
     </section>
   );
 }
@@ -221,7 +226,8 @@ export function PlanShareSheet({
     else setDraft(next);
   };
   const error = save.error ?? off.error ?? link.error ?? share.error;
-  const items = (plan.items ?? []).filter((i) => i.state === "chosen").length;
+  const chosen = (plan.items ?? []).filter((i) => i.state === "chosen");
+  const picture = chosen.find((i) => i.picture_url)?.picture_url;
 
   return (
     <Dialog
@@ -238,34 +244,41 @@ export function PlanShareSheet({
             className="flex items-center gap-3 rounded-solid bg-cloud p-2"
             data-testid="plan-share-preview"
           >
-            <span className="grid h-13 w-16 shrink-0 place-items-center rounded-tile bg-cloud-2 text-ink-3">
-              <Icon name="doc" size={22} />
-            </span>
+            {picture ? (
+              <img
+                src={picture}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-13 w-16 shrink-0 rounded-tile object-cover"
+              />
+            ) : (
+              <span className="grid h-13 w-16 shrink-0 place-items-center rounded-tile bg-cloud-2 text-ink-3">
+                <Icon name="doc" size={22} />
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-reading font-semibold text-ink">
                 {plan.title}
               </span>
-              <span className="block truncate text-body text-ink-2">
-                {[planSub(plan), itemsLine(items)].filter(Boolean).join(" · ")}
+              <span
+                className="block truncate text-body text-ink-2"
+                data-testid="plan-share-preview-line"
+              >
+                {[planDates(plan.days ?? []), itemsLine(chosen.length)]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </span>
           </div>
 
           <Section title="In Talyvor">
-            <div
-              className="flex items-center gap-3 py-2.5"
-              data-testid="plan-share-in-talyvor"
-            >
-              <Tile name="chat" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-reading font-semibold text-ink">
-                  A person or a group
-                </span>
-                <span className="block text-body text-ink-3">
-                  They get a live card once chats with people and groups open.
-                </span>
-              </span>
-              <Chip tone="plain">Not yet</Chip>
+            <div data-testid="plan-share-in-talyvor">
+              <Row
+                leading={<Tile name="chat" />}
+                title="A person or a group"
+                line="They get a live card once chats with people and groups open."
+                action={<Chip tone="plain">Not yet</Chip>}
+              />
             </div>
           </Section>
 
