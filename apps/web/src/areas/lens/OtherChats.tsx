@@ -38,7 +38,7 @@ function refusal(err: unknown, nothing: string): string {
   return `${nothing}. You can try again.`
 }
 
-const tile = (name: string) => <KindTile className="h-8 w-8 font-bold" icon={name.charAt(0)} />
+const tile = (name: string) => <KindTile className="font-bold" icon={name.charAt(0)} />
 
 const connectedChip = (
   <Chip tone="good" dot>
@@ -116,12 +116,7 @@ function ChatRow({ kind, saved, canConnect }: { kind: ChatKind; saved: ChatHook 
         wrap
         leading={tile(name)}
         title={name}
-        line={
-          <>
-            <span className="block">{mine ? `${mine.host} · gets ${getsWords(mine)}` : 'Not connected · can get approvals, receipts or both'}</span>
-            <span className="block">{NEVER_GETS}</span>
-          </>
-        }
+        line={mine ? `${mine.host} · gets ${getsWords(mine)}` : 'Not connected · can get approvals, receipts or both'}
         className="py-0"
         action={
           mode === 'idle' ? (
@@ -157,6 +152,11 @@ function ChatRow({ kind, saved, canConnect }: { kind: ChatKind; saved: ChatHook 
           ) : undefined
         }
       />
+      {/* Under the title, past the letter tile. */}
+      <div className="flex gap-3">
+        <span aria-hidden="true" className="w-9.5 shrink-0" />
+        <p className="text-caption text-ink-3">{NEVER_GETS}</p>
+      </div>
       {mode === 'editing' ? (
         <form
           className="grid gap-2"
