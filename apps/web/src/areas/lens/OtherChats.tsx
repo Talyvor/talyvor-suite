@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Input, Row, Switch } from '@talyvor/ui/pocket'
+import { Button, Card, Chip, Input, KindTile, Row, Switch } from '@talyvor/ui/pocket'
 import { isSessionExpired } from '../../lib/productState'
 import { useConnectedAssistants } from './ConnectAI'
 import { APPROVAL_CHAT_KEY, ApprovalChatError, approvalChatApi, type ChatHook, type ChatKind } from './approvalChatApi'
@@ -12,6 +12,9 @@ import { APPROVAL_CHAT_KEY, ApprovalChatError, approvalChatApi, type ChatHook, t
 // with what it gets (approvals, receipts, or both) and what it never gets. One way: nothing comes back from a chat, and
 // every decision is made in Talyvor. One webhook per workspace, so saving one replaces whichever was saved; its address
 // is typed once into a password field and what is drawn afterwards is Lens's answer, the kind and the host.
+//
+// B57.258 — drawn in Pocket as Connect your AI draws an assistant (design/pocket w-connect): each row led by its
+// letter tile, and a Connected chip at its end once it is connected.
 
 export const CHAT_NAMES: Record<ChatKind, string> = { slack: 'Slack', teams: 'Teams', discord: 'Discord' }
 const KINDS: ChatKind[] = ['slack', 'teams', 'discord']
@@ -35,24 +38,35 @@ function refusal(err: unknown, nothing: string): string {
   return `${nothing}. You can try again.`
 }
 
+const tile = (name: string) => <KindTile className="font-bold" icon={name.charAt(0)} />
+
+const connectedChip = (
+  <Chip tone="good" dot>
+    Connected
+  </Chip>
+)
+
 function ClaudeRow() {
   const q = useConnectedAssistants()
   const connected = q.data?.some((a) => /claude/i.test(a.name)) ?? false
-  const status = q.isPending ? 'Reading…' : q.isError ? 'Couldn’t be read just now' : connected ? 'Connected' : 'Not connected'
+  const status = q.isPending ? ' · Reading…' : q.isError ? ' · Couldn’t be read just now' : connected ? '' : ' · Not connected'
   return (
-    <Row
-      title="Claude"
-      line={
-        <span data-testid="other-chats-claude">
-          Through our connector · {status}
-        </span>
-      }
-      action={
-        <Button asChild variant="secondary" size="sm">
-          <Link to="/settings/connect">{connected ? 'Manage' : 'How to connect'}</Link>
-        </Button>
-      }
-    />
+    <div data-testid="other-chats-claude-row">
+      <Row
+        wrap
+        leading={tile('Claude')}
+        title="Claude"
+        line={<span data-testid="other-chats-claude">Through our connector{status}</span>}
+        action={
+          <>
+            {connected ? connectedChip : null}
+            <Button asChild variant="secondary" size="sm">
+              <Link to="/settings/connect">{connected ? 'Manage' : 'How to connect'}</Link>
+            </Button>
+          </>
+        }
+      />
+    </div>
   )
 }
 
@@ -99,12 +113,15 @@ function ChatRow({ kind, saved, canConnect }: { kind: ChatKind; saved: ChatHook 
   return (
     <div className="grid gap-2 border-t border-line py-2.5" data-testid={`other-chats-${kind}`}>
       <Row
+        wrap
+        leading={tile(name)}
         title={name}
-        line={mine ? `Connected to ${mine.host} · gets ${getsWords(mine)}` : 'Not connected · can get approvals, receipts or both'}
+        line={mine ? `${mine.host} · gets ${getsWords(mine)}` : 'Not connected · can get approvals, receipts or both'}
         className="py-0"
         action={
           mode === 'idle' ? (
             <>
+              {mine ? connectedChip : null}
               {canConnect ? (
                 <Button
                   variant="secondary"
@@ -135,7 +152,11 @@ function ChatRow({ kind, saved, canConnect }: { kind: ChatKind; saved: ChatHook 
           ) : undefined
         }
       />
-      <p className="text-caption text-ink-3">{NEVER_GETS}</p>
+      {/* Under the title, past the letter tile. */}
+      <div className="flex gap-3">
+        <span aria-hidden="true" className="w-9.5 shrink-0" />
+        <p className="text-caption text-ink-3">{NEVER_GETS}</p>
+      </div>
       {mode === 'editing' ? (
         <form
           className="grid gap-2"
