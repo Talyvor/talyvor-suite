@@ -15,6 +15,10 @@ import { chatDevice, firstName, initials } from './PeopleChats'
 // camera as one large tile with a small "You" tile. Four round controls 64 wide with a word under each: Mute, Speaker or
 // Flip, Video or Camera, End (danger fill, the only one). A closed tab can't ring, so a call rings here only while
 // Talyvor is open in a tab; the phone rings as before. LiveKit loads only once a call is placed or answered.
+// B57.270 — in Pocket, as the reference's screen 8 (talyvor-chat chat2.css) and the phone's call screen (B57.267) draw it:
+// their initials 128 on glass, breathing while it is a voice call; their camera's tile is the account's two colours
+// over the dark tile at 150°, its caption and the small "You" tile dark in both themes; the words under the controls
+// and the Call sheet's last line in the reference's small type.
 
 /** The call on in this tab, kept as it changes. */
 export function useCurrentCall(): CallSession | null {
@@ -73,7 +77,9 @@ export function CallButton({ person, group }: { person: ChatPerson; group: strin
             </button>
           ))}
         </div>
-        <p>A call rings on the other phone’s own call screen.</p>
+        <p data-testid="people-call-note" className="m-0 text-body text-ink-3">
+          A call rings on the other phone’s own call screen.
+        </p>
       </Dialog>
     </>
   )
@@ -97,7 +103,7 @@ function Control({ icon, label, on, end, disabled, onPress }: { icon: IconName; 
       >
         <Icon name={icon} size={24} />
       </span>
-      <span className="text-caption font-medium text-ink">{label}</span>
+      <span className="text-micro font-semibold text-ink">{label}</span>
     </button>
   )
 }
@@ -114,13 +120,17 @@ function TrackVideo({ track, mirror, label }: { track: VideoTrack; mirror?: bool
   return <video ref={ref} autoPlay playsInline muted aria-label={label} className={cn('absolute inset-0 size-full object-cover', mirror && '-scale-x-100')} />
 }
 
+/** Their initials at 128, on glass with its hairline (the reference's .av.xl). */
 function Face({ name }: { name: string }) {
   return (
-    <span aria-hidden="true" className="grid size-32 place-items-center rounded-pill bg-page font-display text-title text-ink shadow-edge">
+    <span aria-hidden="true" data-testid="call-face" className="grid size-32 place-items-center rounded-pill bg-cloud font-display text-title text-ink">
       {initials(name)}
     </span>
   )
 }
+
+/** Their camera's tile before a picture arrives: the account's two colours over the dark tile, at 150° (the reference's .vid). */
+export const CAMERA_TILE = 'linear-gradient(150deg, color-mix(in srgb, var(--h1) 55%, var(--ink)), color-mix(in srgb, var(--h2) 50%, var(--ink)))'
 
 /** Screen 8 on the web: the call, in Chats' right-hand pane. */
 export function CallPane({ session, people }: { session: CallSession; people: ChatPerson[] }) {
@@ -152,10 +162,19 @@ export function CallPane({ session, people }: { session: CallSession; people: Ch
         </div>
       ) : video ? (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-          <div role="img" aria-label={`${firstName(who)}’s camera`} className="relative mb-2.5 grid min-h-90 flex-1 place-items-center overflow-hidden rounded-sheet bg-cloud-2">
-            {view.theirs ? <TrackVideo track={view.theirs} /> : <Face name={who} />}
-            <span className="absolute bottom-3 left-3.5 rounded-pill bg-page px-2.5 py-1 text-caption font-medium text-ink shadow-edge">{`${firstName(who)}’s camera`}</span>
-            <span data-testid="call-you" className="absolute right-3 top-3 grid h-29.5 w-21 place-items-center overflow-hidden rounded-card-tight bg-page text-body font-medium text-ink shadow-edge">
+          <div role="img" aria-label={`${firstName(who)}’s camera`} className="relative mb-2.5 grid min-h-90 flex-1 place-items-center overflow-hidden rounded-sheet">
+            {/* The dark under the account's colours, the caption and the "You" tile are ink as the light theme reads it, in both themes. */}
+            <span aria-hidden="true" data-theme="light" data-testid="call-camera-tile" className="absolute inset-0" style={{ background: CAMERA_TILE }} />
+            {view.theirs ? <TrackVideo track={view.theirs} /> : <span className="relative"><Face name={who} /></span>}
+            <span data-theme="light" className="absolute bottom-3 left-3.5 rounded-pill bg-primary px-2.5 py-1 text-micro font-semibold text-on-primary">
+              {`${firstName(who)}’s camera`}
+            </span>
+            <span
+              data-theme="light"
+              data-testid="call-you"
+              className="absolute right-3 top-3 grid h-29.5 w-21 place-items-center overflow-hidden rounded-inset bg-primary text-body font-semibold text-on-primary"
+              style={{ boxShadow: '0 0 0 2px color-mix(in srgb, var(--page) 50%, transparent)' }}
+            >
               {view.mine ? <TrackVideo track={view.mine} mirror label="You" /> : view.camera ? 'You' : <Icon name="video" />}
             </span>
           </div>
@@ -166,7 +185,8 @@ export function CallPane({ session, people }: { session: CallSession; people: Ch
         </div>
       ) : (
         <div className="grid flex-1 content-center justify-items-center gap-1.5">
-          <span className="p-2.5">
+          {/* Their initials breathe while the call is on: the soft tangerine halo, never under reduced motion. */}
+          <span data-testid="call-ring" className="pk-breathe rounded-pill p-2.5">
             <Face name={who} />
           </span>
           <p className="mt-2.5 text-center font-display text-title text-ink">{who}</p>

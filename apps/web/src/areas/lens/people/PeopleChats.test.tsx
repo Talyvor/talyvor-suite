@@ -281,6 +281,29 @@ describe('calls in the browser (B68.57)', () => {
     expect(screen.queryByTestId('call')).toBeNull()
   })
 
+  it('in Pocket (B57.270): the sheet’s note in small type, initials on glass breathing, the camera tile in the account’s two colours', async () => {
+    engine.linked = true
+    await open('/chats?person=cp_dana')
+    const chat = await screen.findByTestId('person-chat')
+    fireEvent.click(await within(chat).findByRole('button', { name: 'Call Dana Reyes' }))
+    const pick = await screen.findByRole('dialog', { name: 'Call Dana' })
+    expect(within(pick).getByTestId('people-call-note').className).toContain('text-ink-3')
+    fireEvent.click(within(pick).getByText('Voice call'))
+
+    const call = await screen.findByTestId('call')
+    act(() => calls.last!.set({ encrypted: true, since: Date.now() }))
+    expect(within(call).getByTestId('call-ring').className).toContain('pk-breathe')
+    expect(within(call).getByTestId('call-face').className).toContain('bg-cloud')
+
+    act(() => calls.last!.set({ camera: true }))
+    const tile = within(call).getByTestId('call-camera-tile')
+    expect(tile.getAttribute('data-theme')).toBe('light')
+    expect(tile.getAttribute('style')).toContain('linear-gradient(150deg, color-mix(in srgb, var(--h1) 55%, var(--ink)), color-mix(in srgb, var(--h2) 50%, var(--ink)))')
+    const you = within(call).getByTestId('call-you')
+    expect(you.getAttribute('data-theme')).toBe('light')
+    expect(you.className).toContain('bg-primary')
+  })
+
   it('rings in the open tab for a call ringing in Dana’s chat: Answer joins it here', async () => {
     engine.linked = true
     vi.spyOn(chatDevice, 'callDevice').mockResolvedValue({ deviceId: 'dev_web', fetch: (path: string, init?: RequestInit) => fetch(path, init) } as unknown as ChatDeviceSession)
