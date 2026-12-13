@@ -137,7 +137,7 @@ func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) f
 
 // chatLensPath fills the Lens route's one path value from the request's, or answers 400.
 func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, bool) {
-	for _, name := range []string{"deviceID", "userID", "groupID"} {
+	for _, name := range []string{"deviceID", "userID", "groupID", "pairingID"} {
 		pattern := "{" + name + "}"
 		if !strings.Contains(lens, pattern) {
 			continue
@@ -154,6 +154,11 @@ func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, 
 // chatRelay sends body to Lens on the session's own token and answers what Lens answered: a 2xx or 4xx with its status,
 // body and Retry-After as they are; a 502 for anything else. shown is the route's pattern, the only thing logged.
 func (a *app) chatRelay(w http.ResponseWriter, r *http.Request, t tenant, method, path, shown string, body []byte) {
+	a.chatRelayWith(w, r, t, method, path, shown, body, nil)
+}
+
+// chatRelayWith is chatRelay with headers of the caller's own that Lens reads (B68.56: the browser and its address).
+func (a *app) chatRelayWith(w http.ResponseWriter, r *http.Request, t tenant, method, path, shown string, body []byte, extra http.Header) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -162,6 +167,9 @@ func (a *app) chatRelay(w http.ResponseWriter, r *http.Request, t tenant, method
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "lens upstream request"})
 		return
+	}
+	for k, v := range extra {
+		req.Header[k] = v
 	}
 	req.Header.Set("Authorization", "Bearer "+t.token) // the session's own token, server-side only
 	req.Header.Set("Accept", "application/json")

@@ -1,0 +1,29 @@
+[package]
+name = "talyvor-mls-web"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+rust-version = "1.95"
+description = "B68.56 — the phone's native/mls crate (Talyvor Chat's OpenMLS core) built to WebAssembly for the browser."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The phone's crate itself, at a pinned commit of talyvor-mobile: OpenMLS =0.9.2 on RustCrypto, suite 1. Never a copy.
+talyvor-mls = { git = "https://github.com/Talyvor/talyvor-mobile", rev = "555193034b94ae9bd9fb27a46576996bd5d021a6" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+# OpenMLS's own switch for the browser: its clock from web-time, its randomness from the page.
+openmls = { version = "=0.9.2", features = ["js"] }
+# The browser's crypto.getRandomValues for OpenMLS's randomness (both getrandom lines in the phone's lock).
+getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
+getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+panic = "abort"

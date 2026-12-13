@@ -7,6 +7,8 @@ coverage/
 
 # Go build artifact (go build in apps/bff drops the binary in-place)
 apps/bff/bff
+# B68.56 — Cargo's build of apps/web/mls (its WebAssembly output is committed under apps/web/src, by build.sh)
+apps/web/mls/target/
 .vitest-report.json
 
 # Per-worker reach shards, written by test-setup.ts and read by check-audit-reach.mjs. Cleared at

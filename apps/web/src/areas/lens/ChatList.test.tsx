@@ -111,7 +111,7 @@ describe('the chat list (B68.8)', () => {
     areaSource.initial = ['chat']
     areaSource.read = () => Promise.resolve(['chat'])
     await at('/chats')
-    expect(within(screen.getByRole('tablist', { name: 'Show' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'Agents'])
+    expect(within(screen.getByRole('tablist', { name: 'Show' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'People', 'Agents', 'Groups'])
     expect(names()).not.toContain('room_1')
   })
 

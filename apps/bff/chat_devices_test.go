@@ -14,7 +14,7 @@ import (
 )
 
 // chatLensSeen is one request the fake Lens took.
-type chatLensSeen struct{ method, uri, auth, body string }
+type chatLensSeen struct{ method, uri, auth, body, userAgent, forwardedFor string }
 
 // chatLens is a fake Lens answering every /v1/chat route with a body naming the request, or what answer says for it.
 type chatLens struct {
@@ -30,7 +30,7 @@ func newChatLens(t *testing.T) *chatLens {
 	l.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		l.mu.Lock()
-		l.seen = append(l.seen, chatLensSeen{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(raw)})
+		l.seen = append(l.seen, chatLensSeen{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(raw), r.UserAgent(), r.Header.Get("X-Forwarded-For")})
 		answer := l.answer[r.Method+" "+r.URL.Path]
 		l.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")

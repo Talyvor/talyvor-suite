@@ -428,6 +428,10 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/groups", a.requireChatPerson(a.chatPost("/v1/chat/groups", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/messages", a.requireChatPerson(chatGetOrPost(
 		a.chatGet("/v1/chat/groups/{groupID}/messages", "device_id", "after", "limit"), a.chatPost("/v1/chat/groups/{groupID}/messages", chatMessageBodyMax)), http.MethodGet, http.MethodPost))
+	// B68.56 — a browser linked as a chat device by the person's phone (Lens B68.55). See chat_web_pairing.go.
+	a.mux.HandleFunc("/api/chat/web-pairings", a.requireChatPerson(a.chatWebPairing, http.MethodPost))
+	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}", a.requireChatPerson(a.chatGet("/v1/chat/web-pairings/{pairingID}"), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}/approve", a.requireChatPerson(a.chatPost("/v1/chat/web-pairings/{pairingID}/approve", chatSmallBodyMax), http.MethodPost))
 	// B68.73 — Talyvor Chat's sealed backup for the phone, the person's own session only. See chat_backup.go.
 	a.mux.HandleFunc("/api/chat/backup", a.requireChatPerson(a.handleChatBackup, http.MethodPut, http.MethodGet, http.MethodDelete))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
