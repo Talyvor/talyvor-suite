@@ -20,9 +20,19 @@ import (
 //
 // B68.56 — and 'wasm-unsafe-eval', so the app's own WebAssembly (Talyvor Chat's encryption, from the app's files only)
 // may be compiled. It lets no string become a script: 'unsafe-eval' stays off, so eval and new Function still refuse.
+//
+// B68.57 — and a call in Talyvor Chat connects to the call server's signalling (LiveKit behind Caddy on
+// calls.talyvor.com, talyvor-lens deploy/caddy), over https: and wss: there only. The call's audio and video go
+// peer to server over WebRTC, which the policy does not govern, encrypted in the page with the chat's keys.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob: https:; font-src 'self' data:; " +
-	"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+	"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; " + appConnectSrc
+
+// appConnectSrc — B68.57: where the app's pages may connect besides their own origin: the call server only.
+const appConnectSrc = "connect-src 'self' " + callServer + " wss://calls.talyvor.com"
+
+// callServer is the call server's signalling, as LENS_LIVEKIT_URL names it (wss://calls.talyvor.com).
+const callServer = "https://calls.talyvor.com"
 
 func setSecurityHeaders(h http.Header) {
 	h.Set("Content-Security-Policy", contentSecurityPolicy)
@@ -37,8 +47,9 @@ func setSecurityHeaders(h http.Header) {
 }
 
 // permissionsPolicy — B67.4: what the app never uses is off for it and anything it frames. The passkey prompt
-// (passkeys.ts) and Chat's microphone (VoiceButton.tsx) stay on, for the app's own origin only.
-const permissionsPolicy = "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), " +
+// (passkeys.ts) and Chat's microphone (VoiceButton.tsx) stay on, for the app's own origin only. B68.57 — and the camera,
+// for a video call in Talyvor Chat (people/webCall.ts), for the app's own origin only. Screen sharing stays off.
+const permissionsPolicy = "accelerometer=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), hid=(), " +
 	"magnetometer=(), microphone=(self), midi=(), payment=(), publickey-credentials-create=(self), " +
 	"publickey-credentials-get=(self), serial=(), usb=()"
 
@@ -91,6 +102,7 @@ func isPublicSitePath(p string) bool {
 }
 
 func publicSitePolicy(policy string) string {
-	return strings.Replace(policy, "script-src 'self'", "script-src 'self' https://connect.facebook.net", 1) +
-		"; connect-src 'self' https://www.facebook.com https://connect.facebook.net; media-src 'self' blob:"
+	// B68.57 — the public pages make no call: Meta's hosts in place of the call server, never beside it.
+	policy = strings.Replace(policy, appConnectSrc, "connect-src 'self' https://www.facebook.com https://connect.facebook.net", 1)
+	return strings.Replace(policy, "script-src 'self'", "script-src 'self' https://connect.facebook.net", 1) + "; media-src 'self' blob:"
 }

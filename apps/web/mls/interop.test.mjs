@@ -1,6 +1,7 @@
 // B68.56 — the browser's build of the phone's MLS crate (WebAssembly, as the web app loads it) and the phone's build of
 // it (native, src/bin/talyvor-mls-phone.rs) in one chat: each way a message goes, the other opens it; and once the phone
-// removes the browser, the browser can't read what comes next.
+// removes the browser, the browser can't read what comes next. B68.57 — and a call's key, derived in each from the chat
+// (the exporter under "talyvor call", the call id, 32 bytes), is the same key.
 //   node --test apps/web/mls/interop.test.mjs   with TALYVOR_MLS_PHONE set to the built talyvor-mls-phone
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -9,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { initSync, MlsSession } from '../src/areas/lens/people/mls/talyvor_mls_web.js'
 
-const Op = { create: 1, load: 2, save: 3, who: 4, keyPackages: 5, trust: 7, createGroup: 9, addMembers: 10, removeMembers: 11, merge: 12, join: 14, encrypt: 15, receive: 16 }
+const Op = { create: 1, load: 2, save: 3, who: 4, keyPackages: 5, trust: 7, createGroup: 9, addMembers: 10, removeMembers: 11, merge: 12, join: 14, encrypt: 15, receive: 16, exportSecret: 17 }
 
 const encode = (items) => {
   const out = Buffer.alloc(items.reduce((n, i) => n + 4 + i.length, 0))
@@ -151,4 +152,44 @@ test('a browser the phone removed cannot read the next message', async () => {
 
   const [secret] = await p.call(Op.encrypt, [group, said('after the browser left')])
   await assert.rejects(w.call(Op.receive, [secret]))
+})
+
+// B68.57 — the browser's call key (webChat.callKey) and the phone's (talyvor-mobile src/call-keys.ts, B68.50) for one
+// call are the same 32 bytes; another call has another; after the chat moves to a new epoch both switch to the same new
+// one, and a browser the phone removed is left with the old.
+test('the browser and the phone derive the same key for the same call, and follow the epoch together', async () => {
+  const { p, w, wId } = await pair()
+  const [group] = await p.call(Op.createGroup)
+  const [kp] = await w.call(Op.keyPackages, [u32(1)])
+  const [, welcome] = await p.call(Op.addMembers, [group, kp])
+  await p.call(Op.merge, [group])
+  await w.call(Op.join, [welcome])
+
+  const key = async (d, call) => Buffer.from((await d.call(Op.exportSecret, [group, said('talyvor call'), said(call), u32(32)]))[0])
+  const phoneKey = await key(p, 'call_1')
+  assert.equal(phoneKey.length, 32)
+  assert.deepEqual(await key(w, 'call_1'), phoneKey)
+  assert.notDeepEqual(await key(w, 'call_2'), phoneKey)
+
+  // Someone joins: a new epoch, a new key, the same on both.
+  const other = phone()
+  await other.call(Op.create, [crypto.getRandomValues(new Uint8Array(16))])
+  const [, oKey, oCred] = await other.call(Op.who)
+  await p.call(Op.trust, [oCred, oKey])
+  await w.call(Op.trust, [oCred, oKey])
+  const [okp] = await other.call(Op.keyPackages, [u32(1)])
+  const [add] = await p.call(Op.addMembers, [group, okp])
+  await p.call(Op.merge, [group])
+  await w.call(Op.receive, [add])
+  const next = await key(p, 'call_1')
+  assert.notDeepEqual(next, phoneKey)
+  assert.deepEqual(await key(w, 'call_1'), next)
+
+  // The phone removes the browser: the call's next key is one the browser can't derive.
+  const [removal] = await p.call(Op.removeMembers, [group, wId])
+  await p.call(Op.merge, [group])
+  await w.call(Op.receive, [removal])
+  const after = await key(p, 'call_1')
+  const left = await key(w, 'call_1').catch(() => null)
+  assert.ok(left === null || !left.equals(after))
 })

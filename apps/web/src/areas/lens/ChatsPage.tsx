@@ -17,6 +17,7 @@ import { ApprovalsScreen } from './WalletScreens'
 import { type ChatPerson } from './people/chatApi'
 import { type ChatView } from './people/webChat'
 import { GroupThread, LinkThisComputer, PersonThread, groupName, firstName, saidPreview, usePeopleChats } from './people/PeopleChats'
+import { CallPane, IncomingCall, useCurrentCall } from './people/ChatCall'
 
 // ChatsPage.tsx — B68.8: Chats, the first screen after the passcode (talyvor-chat CHAT-DESIGN.md section 2, in its Phase 1
 // form, section 6). On the left, 392 wide with a hairline: "Chats" and New, the money strip (Your total, opening Money,
@@ -327,6 +328,8 @@ export function ChatsPage() {
   const rooms = areas.has('rooms')
   const chats = useQuery({ queryKey: CHATS_KEY, queryFn: readChats })
   const encrypted = usePeopleChats()
+  // B68.57 — a call in this tab takes the right-hand pane until it ends (people/ChatCall.tsx).
+  const call = useCurrentCall()
   const plans = useQuery({ queryKey: PLANS_KEY, queryFn: agentBankApi.plans, retry: false })
   const [searching, setSearching] = useState(false)
   const [name, setName] = useState('')
@@ -440,7 +443,12 @@ export function ChatsPage() {
         )}
       </div>
       <div className="min-w-0 wide:pl-6">
-        {linkFirst ? (
+        {encrypted.linked && !call ? <IncomingCall chats={encrypted.chats} people={encrypted.people} linked={encrypted.linked} /> : null}
+        {call ? (
+          <div data-testid="chats-call" className="flex h-below-header flex-col wide:sticky wide:top-header">
+            <CallPane session={call} people={encrypted.people} />
+          </div>
+        ) : linkFirst ? (
           <LinkThisComputer />
         ) : openPerson || openGroup ? (
           <div data-testid="chats-open" data-chat={openId} className="flex h-below-header flex-col wide:sticky wide:top-header">

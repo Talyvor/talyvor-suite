@@ -7,7 +7,7 @@ import (
 
 // TestEveryResponsePinsHTTPSAndTurnsOffUnusedFeatures — B67.4: the BFF itself sets HSTS and a Permissions-Policy, so
 // they no longer depend on the front door's Caddy file (the live one, in talyvor-lens, sets neither). The passkey
-// prompt and Chat's microphone stay allowed on the app's own origin.
+// prompt and Chat's microphone stay allowed on the app's own origin, and since B68.57 the camera, for a video call.
 func TestEveryResponsePinsHTTPSAndTurnsOffUnusedFeatures(t *testing.T) {
 	a := newFallbackApp(t, fallbackFixture{})
 	for _, path := range []string{"/marketing", "/ledger", "/api/nope", "/robots.txt"} {
@@ -16,7 +16,7 @@ func TestEveryResponsePinsHTTPSAndTurnsOffUnusedFeatures(t *testing.T) {
 			t.Errorf("GET %s: Strict-Transport-Security %q, want max-age=31536000", path, got)
 		}
 		pp := rec.Header().Get("Permissions-Policy")
-		for _, want := range []string{"camera=()", "geolocation=()", "payment=()", "microphone=(self)",
+		for _, want := range []string{"camera=(self)", "geolocation=()", "payment=()", "microphone=(self)",
 			"publickey-credentials-get=(self)", "publickey-credentials-create=(self)"} {
 			if !strings.Contains(pp, want) {
 				t.Errorf("GET %s: Permissions-Policy %q, want it to carry %q", path, pp, want)

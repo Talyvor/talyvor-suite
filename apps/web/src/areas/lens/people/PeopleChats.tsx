@@ -10,6 +10,7 @@ import { currencySign, dayPill } from '../AgentThread'
 import { chatApi, type ChatPerson } from './chatApi'
 import * as webChat from './webChat'
 import type { ChatView, Line, MediaSaid, Said } from './webChat'
+import { CallButton } from './ChatCall'
 
 // PeopleChats.tsx — B68.56: encrypted chats with people (screen 4) and groups (screen 6) on the web, as the phone has
 // them, in Chats' right-hand pane (CHAT-DESIGN.md sections 2 and 8). This browser is a linked device: until the phone
@@ -17,6 +18,7 @@ import type { ChatView, Line, MediaSaid, Said } from './webChat'
 // home:lisbon"). Money in a person's chat is today's pay-a-person, unchanged, opened from Money.
 // B57.262 — in Pocket, as the agent's thread (B68.9) and talyvor-chat's person and group shots draw them: a day pill
 // before each day's first line, two ticks on what you sent, and a short chat sitting at the bottom, by the composer.
+// B68.57 — and one Call button in a person's chat, beside Money (ChatCall.tsx).
 
 export const CONTACTS_KEY = ['chat-contacts'] as const
 export const LINKED_KEY = ['chat-linked'] as const
@@ -34,6 +36,7 @@ export const chatDevice = {
   send: webChat.send,
   sendFile: webChat.sendFile,
   openMedia: webChat.openMedia,
+  callDevice: webChat.callDevice,
 }
 
 /** Whether this browser can keep a chat device: IndexedDB, WebCrypto and WebAssembly. */
@@ -399,6 +402,7 @@ export function PersonThread({ person, people }: { person: ChatPerson; people: C
                 </span>
               ) : null}
             </span>
+            <CallButton person={person} group={chat.data?.left ? undefined : chat.data?.group} />
             <Button variant="secondary" asChild>
               <Link to="/money/pay" className="hidden items-center gap-2 wide:inline-flex">
                 <span className="font-display font-bold">{currency ? currencySign(currency) : '$'}</span>
