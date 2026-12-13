@@ -142,7 +142,7 @@ func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) f
 
 // chatLensPath fills the Lens route's one path value from the request's, or answers 400.
 func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, bool) {
-	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID", "pairingID"} {
+	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID"} {
 		pattern := "{" + name + "}"
 		if !strings.Contains(lens, pattern) {
 			continue

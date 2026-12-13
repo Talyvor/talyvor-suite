@@ -32,8 +32,8 @@ func TestChatWebPairingForwardsThePersonsSessionTheBrowserAndItsAddress(t *testi
 	if s := got[len(got)-1]; s.uri != "/v1/chat/web-pairings" || s.auth != "Bearer jwt-for-ws-person" || s.body != body {
 		t.Fatalf("start reached Lens as %s %s on %q with %q, want the body on the person's token", s.method, s.uri, s.auth, s.body)
 	}
-	if s := got[len(got)-1]; !strings.Contains(s.userAgent, "Macintosh") || s.forwardedFor != "203.0.113.9" {
-		t.Fatalf("Lens saw User-Agent %q and X-Forwarded-For %q, want the browser's and Caddy's entry alone", s.userAgent, s.forwardedFor)
+	if h := l.headers[len(l.headers)-1]; !strings.Contains(h.Get("User-Agent"), "Macintosh") || h.Get("X-Forwarded-For") != "203.0.113.9" {
+		t.Fatalf("Lens saw User-Agent %q and X-Forwarded-For %q, want the browser's and Caddy's entry alone", h.Get("User-Agent"), h.Get("X-Forwarded-For"))
 	}
 
 	for _, c := range []struct{ method, path, body, lens string }{

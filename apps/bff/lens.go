@@ -430,8 +430,8 @@ func newApp(cfg config, auth *authenticator) *app {
 		a.chatGet("/v1/chat/groups/{groupID}/messages", "device_id", "after", "limit"), a.chatPost("/v1/chat/groups/{groupID}/messages", chatMessageBodyMax)), http.MethodGet, http.MethodPost))
 	// B68.56 — a browser linked as a chat device by the person's phone (Lens B68.55). See chat_web_pairing.go.
 	a.mux.HandleFunc("/api/chat/web-pairings", a.requireChatPerson(a.chatWebPairing, http.MethodPost))
-	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}", a.requireChatPerson(a.chatGet("/v1/chat/web-pairings/{pairingID}"), http.MethodGet))
-	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}/approve", a.requireChatPerson(a.chatPost("/v1/chat/web-pairings/{pairingID}/approve", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}", a.requireChatPerson(a.chatWebPairingRead, http.MethodGet))
+	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}/approve", a.requireChatPerson(a.chatWebPairingApprove, http.MethodPost))
 	// B68.73 — Talyvor Chat's sealed backup for the phone, the person's own session only. See chat_backup.go.
 	a.mux.HandleFunc("/api/chat/backup", a.requireChatPerson(a.handleChatBackup, http.MethodPut, http.MethodGet, http.MethodDelete))
 	// B68.75 — Talyvor Chat's media store (see chat_media.go) and people (Lens B68.23: my handle, finding someone,
