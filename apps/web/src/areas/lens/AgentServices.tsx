@@ -9,7 +9,10 @@ import {
   Icon,
   type IconName,
   Money,
+  Row,
   Shapes,
+  faceColours,
+  fnv1a,
   pocketFocusRing,
 } from "@talyvor/ui/pocket";
 import { cn, playSound } from "@talyvor/ui";
@@ -100,9 +103,17 @@ export function widens(c: AgentService | null | undefined, g: ServiceGrant): boo
   return g.abilities.some((a) => !c.abilities.includes(a));
 }
 
-/** A service's tile: its initials on a round tile. */
-export function ServiceTile({ name, size = 44 }: { name: string; size?: number }) {
-  const initials = name
+/** A service's colour: one of the seven agent colours, picked from its id as an agent's face is (Lens sends none). */
+export function serviceHue(id: string): (typeof faceColours)[number] {
+  return faceColours[fnv1a(id) % faceColours.length];
+}
+
+/**
+ * A service's tile: its initials on a round tile tinted with its colour and ringed in it (the design's .svct); grey
+ * while it has no door for agents.
+ */
+export function ServiceTile({ p, size = 44 }: { p: ServiceProvider; size?: number }) {
+  const initials = p.name
     .split(/\s+/)
     .filter(Boolean)
     .map((w) => w[0])
@@ -112,8 +123,17 @@ export function ServiceTile({ name, size = 44 }: { name: string; size?: number }
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-pill bg-cloud-2 font-display text-body font-bold text-ink shadow-edge"
+      data-testid="svc-tile"
+      style={
+        {
+          width: size,
+          height: size,
+          "--sv": p.status === "live" ? `var(--agent-${serviceHue(p.id)})` : "var(--ink-3)",
+          background: "color-mix(in srgb, var(--sv) 18%, var(--page))",
+          boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--sv) 55%, transparent)",
+        } as React.CSSProperties
+      }
+      className="grid shrink-0 place-items-center rounded-pill font-display text-body font-bold text-ink"
     >
       {initials}
     </span>
@@ -194,7 +214,7 @@ export function useServiceChange(agentId: string, service: ServiceProvider, curr
 function SheetHead({ p, line }: { p: ServiceProvider; line: string }) {
   return (
     <div className="flex items-center gap-3">
-      <ServiceTile name={p.name} size={48} />
+      <ServiceTile p={p} size={48} />
       <span className="grid min-w-0">
         <span className="font-display text-reading font-bold text-ink">{line}</span>
         <span className="text-body text-ink-2">{serviceSub(p)}</span>
@@ -259,7 +279,14 @@ function LimitPick({
   return (
     <>
       <SubHead>The most for one booking</SubHead>
-      <div role="radiogroup" aria-label="The most for one booking" className="grid auto-cols-fr grid-flow-col gap-2" data-testid="svc-limit">
+      {/* One track, the chosen amount in ink (the design’s .seg.lim); the others wear the control edge, 3:1 in dark too. */}
+      <div
+        role="radiogroup"
+        aria-label="The most for one booking"
+        data-track=""
+        className="grid auto-cols-fr grid-flow-col gap-1.5 rounded-pill bg-cloud p-1"
+        data-testid="svc-limit"
+      >
         {amounts.map((n) => (
           <button
             key={n}
@@ -269,8 +296,8 @@ function LimitPick({
             disabled={disabled}
             onClick={() => onPick(n)}
             className={cn(
-              "h-11 rounded-control bg-cloud px-2 font-mono text-body font-semibold text-ink disabled:opacity-50",
-              value === n && "bg-primary text-on-primary",
+              "h-11 min-w-0 whitespace-nowrap rounded-pill px-2.5 font-mono text-body font-semibold disabled:opacity-50",
+              value === n ? "bg-primary text-on-primary" : "text-ink shadow-edge",
               pocketFocusRing,
             )}
           >
@@ -497,28 +524,24 @@ export function ItsServices({ agentId, agentName, currency, mine }: { agentId: s
         <Shapes rows={2} />
       ) : (
         <>
-          <Card tone="white" tight className="py-1" data-testid="acard-services">
+          <Card tone="white" tight className="divide-y divide-line py-1" data-testid="acard-services">
             {services.map((p) => {
               const chip = serviceChip(p, connection(p.id));
               // The row is one press, named by its service: a button stretched over the row, so the row's own words
               // stay words (its name, its kind and door, its chip) and are not a three-line button label.
               return (
-                <div key={p.id} data-testid="svc-row" data-service={p.id} className="relative flex w-full items-center gap-3 rounded-inset py-2">
-                  <ServiceTile name={p.name} />
-                  <span className="grid min-w-0 flex-1">
-                    <span className="font-semibold text-ink">{p.name}</span>
-                    <span className="text-body text-ink-3">{serviceSub(p)}</span>
-                  </span>
-                  <span
-                    id={`svc-chip-${p.id}`}
-                    data-testid="svc-chip"
-                    className={cn(
-                      "inline-flex h-6.5 shrink-0 items-center whitespace-nowrap rounded-pill px-2.5 text-caption font-semibold",
-                      chip === "Search and book" ? "bg-primary text-on-primary" : chip === "Not yet" ? "bg-cloud-2 text-ink-3" : "bg-cloud-2 text-ink",
-                    )}
-                  >
-                    {chip}
-                  </span>
+                <div key={p.id} data-testid="svc-row" data-service={p.id} className="relative">
+                  <Row
+                    leading={<ServiceTile p={p} />}
+                    title={p.name}
+                    line={serviceSub(p)}
+                    action={
+                      // "Search and book" in ink; the rest plain (the design's .chip.ink).
+                      <Chip id={`svc-chip-${p.id}`} data-testid="svc-chip" className={chip === "Search and book" ? "bg-primary text-on-primary" : undefined}>
+                        {chip}
+                      </Chip>
+                    }
+                  />
                   {mine ? (
                     <button
                       type="button"
@@ -570,7 +593,7 @@ export function ServiceCard({
         className="mx-auto flex max-w-80 items-center gap-2 rounded-pill bg-cloud px-3.5 py-1.5 text-center text-caption text-ink-2 shadow-edge"
       >
         <span className="shrink-0 text-ink-3">
-          <Icon name="check" size={14} />
+          <Icon name="link" size={14} />
         </span>
         <span>{`You connected ${p.name} · ${serviceChip(p, s.connection)} · ${clock(s.connection.connected_at)}`}</span>
       </p>
@@ -587,13 +610,13 @@ export function ServiceCard({
     >
       <span className="flex items-center gap-2">
         <span className="text-ink-3">
-          <Icon name="globe" size={16} />
+          <Icon name="link" size={16} />
         </span>
         <Eyebrow className="flex-1">Service</Eyebrow>
         <Chip dot>{p.status === "live" ? "Not connected" : "Not yet"}</Chip>
       </span>
       <span className="flex items-center gap-3">
-        <ServiceTile name={p.name} />
+        <ServiceTile p={p} />
         <span className="grid min-w-0">
           <span className="font-display text-reading font-bold text-ink">{p.name}</span>
           <span className="text-body text-ink-2">{serviceSub(p)}</span>
