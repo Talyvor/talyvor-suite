@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../App'
 import { populatedBff, settleQueries } from '../../populatedBff'
-import { serviceChip, widens } from './AgentServices'
+import { serviceChip, serviceHue, widens } from './AgentServices'
 import type { AgentService, ServiceProvider, ThreadItem } from './agentBankApi'
 import { b64u } from './passkeys'
 
@@ -307,5 +307,42 @@ describe('"Its services" on the agent card (B69.28)', () => {
     fireEvent.click(within(sheet).getByTestId('svc-tell'))
     await waitFor(() => expect(within(sheet).getByTestId('svc-tell').textContent).toBe('We tell you when it opens'))
     expect(sent('POST', '/api/services/duffel/tell-me-when')).toHaveLength(1)
+  })
+})
+
+// B57.257 — screen 14 in Pocket (CHAT-DESIGN.md section 10; the design's chat4.css .svct, .chip.ink, .seg.lim): each
+// service's tile takes a colour of its own (grey while it has no door), the rows are Pocket's rows with the chip in ink
+// only for "Search and book", the limit is one segmented track, and the card and the line carry the link.
+describe('screen 14 in Pocket (B57.257)', () => {
+  const tileOf = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="svc-tile"]')!
+
+  it('gives each service its own colour, grey while it has no door, on rows split by hairlines', async () => {
+    const card = await openCard()
+    for (const id of ['lune', 'sandbox', 'tram']) expect(tileOf(rowOf(card, id)).style.getPropertyValue('--sv')).toBe(`var(--agent-${serviceHue(id)})`)
+    expect(tileOf(rowOf(card, 'duffel')).style.getPropertyValue('--sv')).toBe('var(--ink-3)')
+    expect(rowOf(card, 'sandbox').querySelector('.border-line')).toBeTruthy()
+    const chip = (id: string) => within(rowOf(card, id)).getByTestId('svc-chip')
+    expect(chip('lune').className).toContain('bg-primary')
+    for (const id of ['sandbox', 'tram', 'duffel']) expect(chip(id).className).toContain('text-ink-2')
+  })
+
+  it('draws "The most for one booking" as one track with the chosen amount in ink', async () => {
+    await openThread([suggestion(null)])
+    fireEvent.click(screen.getByTestId('thread-service-open'))
+    const track = within(await screen.findByTestId('svc-connect')).getByTestId('svc-limit')
+    expect(track.dataset.track).toBe('')
+    expect(within(track).getByRole('radio', { name: '€300.00' }).className).toContain('bg-primary')
+    expect(within(track).getByRole('radio', { name: '€100.00' }).className).not.toContain('bg-cloud')
+  })
+
+  it('marks the card in the chat and the line after connecting with the link', async () => {
+    await openThread([suggestion(null)])
+    expect(screen.getByTestId('thread-service').querySelector('[data-icon="link"]')).toBeTruthy()
+    expect(tileOf(screen.getByTestId('thread-service')).style.getPropertyValue('--sv')).toBe(`var(--agent-${serviceHue('tram')})`)
+    cleanup()
+    queryClient.clear()
+    vi.restoreAllMocks()
+    await openThread([suggestion(held(TRAM, ['search'], 30000))])
+    expect(screen.getByTestId('thread-service-connected').querySelector('[data-icon="link"]')).toBeTruthy()
   })
 })
