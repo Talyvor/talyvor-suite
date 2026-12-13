@@ -448,6 +448,15 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/contacts/{personID}/decline", a.requireChatPerson(a.chatPost("/v1/chat/contacts/{personID}/decline", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/blocks", a.requireChatPerson(a.chatPost("/v1/chat/blocks", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/blocks/{personID}", a.requireChatPerson(a.chatSend(http.MethodDelete, "/v1/chat/blocks/{personID}", chatSmallBodyMax), http.MethodDelete))
+	// B68.82 — Talyvor Chat's calls, and a chat device's call and push tokens, for the phone. See chat_calls.go.
+	a.mux.HandleFunc("/api/chat/calls", a.requireChatPerson(chatCallsOff(chatGetOrPost(
+		a.chatGet("/v1/chat/calls"), a.chatPost("/v1/chat/calls", chatSmallBodyMax))), http.MethodGet, http.MethodPost))
+	a.mux.HandleFunc("/api/chat/calls/{callID}/join", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/calls/{callID}/join", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/calls/{callID}/end", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/calls/{callID}/end", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/calls", a.requireChatPerson(chatCallsOff(a.chatGet("/v1/chat/groups/{groupID}/calls", "device_id")), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/voip", a.requireChatPerson(chatCallsOff(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/voip", chatSmallBodyMax)), http.MethodPut))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/push", a.requireChatPerson(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/push", chatPushBodyMax), http.MethodPut))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/muted", a.requireChatPerson(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/muted", chatMutedBodyMax), http.MethodPut))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
 	a.mux.HandleFunc("/api/voice/key", a.requireTenant(a.handleVoiceKey))
 	a.mux.HandleFunc("/api/public/chats/{token}", a.publicChatShare())
