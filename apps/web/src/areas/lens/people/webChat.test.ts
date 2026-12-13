@@ -20,21 +20,53 @@ const u32 = (n: number) => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8)
 
 type Device = { id: string; user: string; kind: 'app' | 'web'; signature_key: string; credential: string; revoked_at: string | null; packages: string[] }
 
-/** A Lens holding public keys and ciphertext, answering the BFF paths the browser calls. */
+/** Lens's 403 for a device call without that device's live session (economy.ErrChatDeviceUnproven, B50.73). */
+const UNPROVEN = { error: "economy: this device's session is missing or has ended: open one with the device's key (POST /v1/chat/devices/{id}/session) and send its token in Chat-Device-Token" }
+
+/** A Lens holding public keys and ciphertext, answering the BFF paths the browser calls. Like Lens since B50.73, a call
+ *  naming a device needs that device's session, opened only by a real Ed25519 signature by the device's own key. */
 function fakeLens() {
   const devices: Device[] = []
   const groups = new Map<string, { seq: number; message: string; sent_at: string }[]>()
   const welcomes: { id: number; device: string; welcome: string; sent_at: string }[] = []
   const pairings = new Map<string, { signature_key: string; credential: string; device_id?: string }>()
-  const seen: { method: string; url: string; body: string }[] = []
+  const seen: { method: string; url: string; body: string; token: string | null }[] = []
+  const challenges = new Map<string, string>()
+  const sessions = new Map<string, string>()
+  const opened: string[] = []
+  const refused: string[] = []
   const at = () => new Date().toISOString()
   const peer = (d: Device, claim: boolean) => ({ device_id: d.id, ciphersuite: 1, signature_key: d.signature_key, credential: d.credential, ...(claim ? { key_package: d.packages.shift() } : {}) })
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-  async function answer(method: string, url: URL, body: string): Promise<Response> {
+  async function answer(method: string, url: URL, body: string, token: string | null): Promise<Response> {
     const p = url.pathname
     const b = body ? (JSON.parse(body) as Record<string, unknown>) : {}
     let m: RegExpMatchArray | null
+    if ((m = p.match(/^\/api\/chat\/devices\/([^/]+)\/session\/challenge$/))) {
+      const challenge = `ch_${challenges.size + 1}`
+      challenges.set(challenge, m[1])
+      return json({ challenge, expires_at: at() }, 201)
+    }
+    if ((m = p.match(/^\/api\/chat\/devices\/([^/]+)\/session$/))) {
+      const id = m[1]
+      const challenge = b.challenge as string
+      const device = devices.find((d) => d.id === id && !d.revoked_at)
+      if (!device || challenges.get(challenge) !== id) return json({ error: 'no such challenge' }, 403)
+      challenges.delete(challenge)
+      const key = await webcrypto.subtle.importKey('raw', unb64(device.signature_key), 'Ed25519', false, ['verify'])
+      if (!(await webcrypto.subtle.verify('Ed25519', key, unb64(b.signature as string), utf8(`talyvor-chat-device-session-v1:${challenge}:${id}`))))
+        return json({ error: 'not signed by that device' }, 403)
+      const t = `cdt_${opened.push(id)}`
+      sessions.set(t, id)
+      return json({ token: t, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() }, 201)
+    }
+    // The device a call names, as Lens reads it from the path, the query or the body.
+    const named = p.match(/^\/api\/chat\/devices\/([^/]+)\/welcomes$/)?.[1] ?? url.searchParams.get('device_id') ?? (p.startsWith('/api/chat/groups') ? (b.device_id as string) : null)
+    if (named && sessions.get(token ?? '') !== named) {
+      refused.push(`${method} ${p}`)
+      return json(UNPROVEN, 403)
+    }
     if (p === '/api/chat/me') return json({ id: 'cp_me', name: 'Maya Lind', handle: 'maya', identity_checked: true })
     if (p === '/api/chat/devices' && method === 'GET')
       return json({ version: 1, devices: devices.filter((d) => d.user === 'cp_me').map((d) => ({ ...d, key_packages_held: d.packages.length, has_last_resort: d.packages.length > 0 })) })
@@ -82,9 +114,20 @@ function fakeLens() {
     fetch: vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'https://app.talyvor.test')
       const body = typeof init?.body === 'string' ? init.body : ''
-      seen.push({ method: init?.method ?? 'GET', url: url.toString(), body })
-      return answer(init?.method ?? 'GET', url, body)
+      const token = new Headers(init?.headers).get('Chat-Device-Token')
+      seen.push({ method: init?.method ?? 'GET', url: url.toString(), body, token })
+      return answer(init?.method ?? 'GET', url, body, token)
     }),
+    opened,
+    refused,
+    /** Every session Lens holds ends, as at the end of its 15 minutes. */
+    endSessions: () => sessions.clear(),
+    /** A phone's message (with its Welcome) delivered as Lens delivers it; the phone opens its own session. */
+    deliver(device: string, group: string, message: string, welcome?: string) {
+      const g = groups.get(group)!
+      g.push({ seq: g.length + 1, message, sent_at: at() })
+      if (welcome) for (const d of devices) if (d.id !== device) welcomes.push({ id: welcomes.length + 1, device: d.id, welcome, sent_at: at() })
+    },
     /** The phone approving the scanned pairing: Lens adds the browser as one of the person's devices. */
     approve(pairing: string) {
       const pr = pairings.get(pairing)!
@@ -229,7 +272,7 @@ describe('this browser as a linked chat device', () => {
     const packages = ['dev_dana', 'dev_web'].map((id) => unb64(lens.devices.find((d) => d.id === id)!.packages.shift()!))
     const [commit, welcome] = lucas.mls.call(Op.addMembers, [g, ...packages])
     lucas.mls.call(Op.mergePendingCommit, [g])
-    await fetch(`/api/chat/groups/${group}/messages`, { method: 'POST', body: JSON.stringify({ device_id: 'dev_luca', message: b64(commit), welcome: b64(welcome) }) })
+    lens.deliver('dev_luca', group, b64(commit), b64(welcome))
     theirs.join()
     lucas.say(group, 'Found a flat in Alfama')
 
@@ -240,6 +283,28 @@ describe('this browser as a linked chat device', () => {
     expect(trip.lines.map((l) => [l.from, l.who, l.said])).toEqual([['them', 'cp_luca', { t: 'text', words: 'Found a flat in Alfama' }]])
     await send(group, { t: 'text', words: 'Book it' })
     expect(theirs.read(group).map((m) => m.words)).toEqual(['Found a flat in Alfama', 'Book it'])
+  })
+
+  it('sends its device session on every call naming it, opened with its own key, and opens a new one once when Lens ends it', async () => {
+    const theirs = phone(lens, 'dev_dana', 'cp_dana')
+    await linkThisBrowser()
+    for (const d of lens.devices.filter((d) => d.user === 'cp_me')) theirs.trust(d)
+    const opened = await openPersonChat(dana.id, [dana])
+    await send(opened.group, { t: 'text', words: 'Dinner came to $240.00' })
+    expect(lens.refused).toEqual([])
+    expect(lens.opened).toEqual(['dev_web'])
+    const deviceCalls = lens.seen.filter((s) => /device_id|\/welcomes|\/api\/chat\/groups/.test(s.url + s.body))
+    expect(deviceCalls.length).toBeGreaterThan(0)
+    expect(deviceCalls.every((s) => s.token === 'cdt_1')).toBe(true)
+
+    // Lens ends the session: the next call is refused once, a new session opens, and the call goes through.
+    lens.endSessions()
+    theirs.join()
+    theirs.say(opened.group, 'Sending my half now')
+    const [chat] = await syncChats([dana])
+    expect(lens.refused).toHaveLength(1)
+    expect(lens.opened).toEqual(['dev_web', 'dev_web'])
+    expect(chat.lines.map((l) => l.said)).toContainEqual({ t: 'text', words: 'Sending my half now' })
   })
 
   it('once the phone removes it, it reads nothing new and forgets its keys', async () => {
