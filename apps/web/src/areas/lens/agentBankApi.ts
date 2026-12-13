@@ -1102,6 +1102,22 @@ export interface ThreadPlanOption {
   item: PlanItem
 }
 
+/** B69.29 — Lens economy.PlanShare (B69.4): a plan's live link and what its page shows. The token is the whole link. */
+export interface PlanShare {
+  id: string
+  plan_id: string
+  token: string
+  shows: PlanShareShows
+  created_at: string
+  updated_at: string
+}
+
+/** B69.29 — what the page outside Talyvor shows: prices and totals, and the sharer's name. */
+export interface PlanShareShows {
+  prices: boolean
+  who: boolean
+}
+
 /** B69.27 — Lens economy.PlanComparison: two items of a plan side by side; cheaper is "a", "b" or "". */
 export interface PlanComparison {
   plan_id: string
@@ -1787,6 +1803,12 @@ export const agentBankApi = {
   setPlanItem: (plan: string, item: string, state: PlanItem['state']) => send<Plan>('PATCH', `/api/plans/${e(plan)}/items/${e(item)}`, { state }),
   /** B69.27 — two items of a plan side by side. */
   comparePlanItems: (plan: string, a: string, b: string) => getJSON<PlanComparison>(`/api/plans/${e(plan)}/compare?${new URLSearchParams({ a, b })}`),
+  /** B69.29 — a plan's live link, or null while it has none. */
+  planShare: (plan: string) => getJSON<{ share: PlanShare | null }>(`/api/plans/${e(plan)}/shares`),
+  /** B69.29 — switches the link on, or changes what its page shows; the token stays. */
+  sharePlan: (plan: string, shows: PlanShareShows) => send<PlanShare>('POST', `/api/plans/${e(plan)}/shares`, shows),
+  /** B69.29 — switches the link off: its page is gone. */
+  unsharePlan: (plan: string) => send<void>('DELETE', `/api/plans/${e(plan)}/shares`),
   /** B69.28 — Lens's list of services (B69.1). */
   services: () => getJSON<{ services: ServiceProvider[] | null }>('/api/services'),
   /** B69.28 — an agent's connections in force. */

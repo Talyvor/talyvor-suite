@@ -21,6 +21,7 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/share/:token': '/share/shr_sample',
   '/pay/:token': '/pay/inv_sample',
   '/docs/s/:token': '/docs/s/doc_sample',
+  '/plan/:token': '/plan/pln_sample_token_0000000000000',
   '/': '/',
   '/chats': '/chats',
   '/chats/agent/:id': '/chats/agent/agt_research',

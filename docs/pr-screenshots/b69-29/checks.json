@@ -1,0 +1,2944 @@
+[
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": null
+   }
+  },
+  "steps": [
+   "Share this plan"
+  ]
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": {
+     "id": "ps_1",
+     "plan_id": "pl_1",
+     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "shows": {
+      "prices": true,
+      "who": true
+     },
+     "created_at": "2026-12-10T09:40:00Z",
+     "updated_at": "2026-12-10T09:40:00Z"
+    }
+   },
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  },
+  "steps": [
+   "Share this plan"
+  ]
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": {
+     "id": "ps_1",
+     "plan_id": "pl_1",
+     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "shows": {
+      "prices": true,
+      "who": true
+     },
+     "created_at": "2026-12-10T09:40:00Z",
+     "updated_at": "2026-12-10T09:40:00Z"
+    }
+   },
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  },
+  "steps": [
+   "Share this plan",
+   "See the page"
+  ]
+ },
+ {
+  "route": "/plan/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+  "answers": {
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": null
+   }
+  },
+  "steps": [
+   "Share this plan"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": {
+     "id": "ps_1",
+     "plan_id": "pl_1",
+     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "shows": {
+      "prices": true,
+      "who": true
+     },
+     "created_at": "2026-12-10T09:40:00Z",
+     "updated_at": "2026-12-10T09:40:00Z"
+    }
+   },
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  },
+  "steps": [
+   "Share this plan"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend, near the Nova Quartet concert. Under €600.",
+       "created_at": "2026-12-10T09:01:00Z",
+       "attachments": [
+        {
+         "id": "att_link",
+         "kind": "link",
+         "type": "text/uri-list",
+         "bytes": 32,
+         "url": "https://example.com/nova-quartet"
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:04:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Here are three stays near the concert, and the flights.",
+       "created_at": "2026-12-10T09:04:00Z"
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:06:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:07:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "option",
+      "at": "2026-12-10T09:08:00Z",
+      "about": "pl_1",
+      "option": {
+       "plan_id": "pl_1",
+       "plan_title": "Paris for two",
+       "item": {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:09:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-11",
+        "2026-12-12"
+       ],
+       "items": [
+        {
+         "id": "it_verre",
+         "service": "sandbox",
+         "ref": "test_it_verre",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Maison Verre",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-09T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_canal",
+         "service": "sandbox",
+         "ref": "test_it_canal",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Hôtel du Canal",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 24400,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_nord",
+         "service": "sandbox",
+         "ref": "test_it_nord",
+         "kind": "stays",
+         "day": "2026-12-11",
+         "title": "Atelier Nord",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 41000,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-10T18:00:00Z",
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "option",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-11",
+         "title": "London to Paris and back",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-12",
+         "title": "Chez Lune, table for two",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-11T15:00:00Z",
+         "to": "2026-12-13T11:00:00Z",
+         "price": null,
+         "holds_until": "2026-12-12T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 48440,
+         "each_person_minor": 24220,
+         "items": 2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-11",
+       "2026-12-12"
+      ],
+      "items": [
+       {
+        "id": "it_verre",
+        "service": "sandbox",
+        "ref": "test_it_verre",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Maison Verre",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-09T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_canal",
+        "service": "sandbox",
+        "ref": "test_it_canal",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Hôtel du Canal",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 24400,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_nord",
+        "service": "sandbox",
+        "ref": "test_it_nord",
+        "kind": "stays",
+        "day": "2026-12-11",
+        "title": "Atelier Nord",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 41000,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-10T18:00:00Z",
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "option",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-11",
+        "title": "London to Paris and back",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-12",
+        "title": "Chez Lune, table for two",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-11T15:00:00Z",
+        "to": "2026-12-13T11:00:00Z",
+        "price": null,
+        "holds_until": "2026-12-12T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 48440,
+        "each_person_minor": 24220,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/compare": {
+    "plan_id": "pl_1",
+    "a": {
+     "id": "it_verre",
+     "service": "sandbox",
+     "ref": "test_it_verre",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Maison Verre",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 29800,
+      "currency": "EUR"
+     },
+     "cancellable_until": "2026-12-09T18:00:00Z",
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "chosen",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "b": {
+     "id": "it_canal",
+     "service": "sandbox",
+     "ref": "test_it_canal",
+     "kind": "stays",
+     "day": "2026-12-11",
+     "title": "Hôtel du Canal",
+     "where": "Le Marais, Paris",
+     "from": "2026-12-11T15:00:00Z",
+     "to": "2026-12-13T11:00:00Z",
+     "price": {
+      "amount_minor": 24400,
+      "currency": "EUR"
+     },
+     "holds_until": "2026-12-12T10:01:00Z",
+     "source": "Harbour Stays",
+     "test": true,
+     "state": "option",
+     "added_at": "2026-12-10T09:10:00Z"
+    },
+    "cheaper": "b",
+    "difference_minor": 5400
+   },
+   "/api/plans/pl_1/shares": {
+    "share": {
+     "id": "ps_1",
+     "plan_id": "pl_1",
+     "token": "k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+     "shows": {
+      "prices": true,
+      "who": true
+     },
+     "created_at": "2026-12-10T09:40:00Z",
+     "updated_at": "2026-12-10T09:40:00Z"
+    }
+   },
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  },
+  "steps": [
+   "Share this plan",
+   "See the page"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/plan/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4",
+  "answers": {
+   "/api/public/plans/k7m2Zm9vYmFyYmF6cXV4MTIzNDU2N2q4": {
+    "title": "Paris for two",
+    "days": [
+     "2026-12-11",
+     "2026-12-12"
+    ],
+    "items": [
+     {
+      "day": "2026-12-11",
+      "kind": "stays",
+      "title": "Maison Verre",
+      "chosen": true,
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-11",
+      "kind": "flights",
+      "title": "London to Paris and back",
+      "chosen": true,
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      }
+     },
+     {
+      "day": "2026-12-12",
+      "kind": "tables",
+      "title": "Chez Lune, table for two",
+      "chosen": true
+     }
+    ],
+    "totals": [
+     {
+      "currency": "EUR",
+      "total_minor": 48440,
+      "each_person_minor": 24220
+     }
+    ],
+    "shared_by": "Nick",
+    "shared_at": "2026-12-10T09:40:00Z",
+    "updated_at": "2026-12-10T09:40:00Z"
+   }
+  },
+  "dark": true
+ }
+]

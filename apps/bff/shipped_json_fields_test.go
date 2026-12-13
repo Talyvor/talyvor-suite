@@ -97,6 +97,7 @@ var builtByThisService = map[string]string{
 // reply. The BFF never fills these, so "no assignment" is correct rather than
 // suspicious and checking them would report the decoder as a defect.
 var decodedFromUpstream = map[string]string{
+	"publicPlan":             "Lens's public read of a shared plan, decoded in readPlanShare so only the fields the page draws are passed on (B69.29)",
 	"keyAnswer":              "a key's answer to a sign-in challenge, decoded from the request body and relayed to Lens (B61.25)",
 	"keySignedIn":            "Lens's answer to POST /v1/auth/passkey/finish, decoded in handleKeySignInFinish and handleUnlock (B61.25)",
 	"lensPerson":             "Lens's person in its phone and key sign-in answers, decoded with them (B61.25)",
