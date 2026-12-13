@@ -87,7 +87,7 @@ describe('B68.66 — Talyvor in other chats', () => {
     // Radix's switch measures itself; jsdom has no ResizeObserver.
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
     renderCard()
-    await waitFor(() => expect(screen.getByTestId('other-chats-claude').textContent).toBe('Through our connector · Connected'))
+    await waitFor(() => expect(screen.getByTestId('other-chats-claude').textContent).toBe('Through our connector'))
     const discord = await screen.findByTestId('other-chats-discord')
     fireEvent.click(within(discord).getByRole('button', { name: 'Connect Discord' }))
     fireEvent.change(within(discord).getByLabelText('Discord incoming webhook address'), { target: { value: HOOK } })
@@ -96,7 +96,7 @@ describe('B68.66 — Talyvor in other chats', () => {
 
     await waitFor(() => expect(lens.hook?.kind).toBe('discord'))
     expect(lens.sent).toEqual([{ kind: 'discord', url: HOOK, approvals: true, receipts: true }])
-    await waitFor(() => expect(within(screen.getByTestId('other-chats-discord')).getByText('Connected to discord.com · gets approvals and receipts')).toBeTruthy())
+    await waitFor(() => expect(within(screen.getByTestId('other-chats-discord')).getByText('discord.com · gets approvals and receipts')).toBeTruthy())
     expect(document.body.textContent).not.toContain(HOOK)
 
     fireEvent.click(within(screen.getByTestId('other-chats-discord')).getByRole('button', { name: 'Remove' }))
@@ -114,5 +114,27 @@ describe('B68.66 — Talyvor in other chats', () => {
     expect((await screen.findByTestId('other-chats-plan')).textContent).toBe('Slack, Teams and Discord approvals aren’t part of your plan.')
     expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('/plans')
     expect(screen.queryByRole('button', { name: /^Connect / })).toBeNull()
+  })
+
+  it('draws each row as Connect your AI draws an assistant: its letter tile first, and a Connected chip once connected (B57.258)', async () => {
+    const lens = fakeLens()
+    lens.hook = { kind: 'slack', host: 'hooks.slack.com', approvals: true, receipts: false, updated_at: '2026-12-13T10:00:00Z' }
+    renderCard()
+    await waitFor(() => expect(screen.getByTestId('other-chats-claude').textContent).toBe('Through our connector'))
+    const claude = screen.getByTestId('other-chats-claude-row')
+    expect(claude.querySelector('[aria-hidden="true"]')?.textContent).toBe('C')
+    expect(within(claude).getByText('Connected')).toBeTruthy()
+    for (const [kind, letter] of [
+      ['slack', 'S'],
+      ['teams', 'T'],
+      ['discord', 'D'],
+    ]) {
+      const row = await screen.findByTestId(`other-chats-${kind}`)
+      expect(row.querySelector('[aria-hidden="true"]')?.textContent).toBe(letter)
+    }
+    const slack = screen.getByTestId('other-chats-slack')
+    expect(within(slack).getByText('Connected')).toBeTruthy()
+    expect(within(slack).getByText('hooks.slack.com · gets approvals')).toBeTruthy()
+    expect(within(screen.getByTestId('other-chats-teams')).queryByText('Connected')).toBeNull()
   })
 })
