@@ -350,6 +350,17 @@ export const LENS_BODIES: LensBody[] = [
       'r.Patch("/v1/workspaces/{wsID}/plans/{planID}/items/{itemID}", planOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensPlanItemStateBody",
   },
+  // B69.45 — the owner answers one of the agent's questions in its thread (Lens B69.44).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/questions/{questionID}/answer",
+    file: "apps/bff/agent_threads.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]int{"answer": *in.Answer})',
+    upstreamFile: "cmd/lens/agent_thread_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/questions/{questionID}/answer", threadOwnerSide(bank, func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensThreadQuestionAnswerBody",
+  },
   // B69.28 — whether giving an agent exactly this at a service widens what it holds, and the challenge (Lens B69.1).
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/services/{serviceID}/challenge",

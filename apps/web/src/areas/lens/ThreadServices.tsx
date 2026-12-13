@@ -21,6 +21,8 @@ import {
   type ThreadAttachment,
   type ThreadItem,
   type ThreadPlanOption,
+  type ThreadQuestions,
+  AgentBankError,
   agentBankApi,
 } from "./agentBankApi";
 
@@ -328,6 +330,122 @@ export function OptionStrip({
       {choose.isError ? (
         <p role="alert" className="text-caption text-ink">
           {failed(choose.error)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** B69.45 — the answers chosen so far: Lens's record, or the answer this page just gave before the thread is read again. */
+export function chosenAnswers(
+  asked: ThreadQuestions,
+  kept: Record<string, number>,
+): (number | null)[] {
+  return asked.questions.map((q) => q.chosen ?? kept[q.id] ?? null);
+}
+
+const pill =
+  "inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-pill px-3.5 text-body font-semibold";
+
+/**
+ * B69.45 — the agent's questions to its owner (CHAT-DESIGN.md section 9, screen 12, "Three questions"; Lens B69.44): a
+ * glass block, the agent's, a label and its answers as pills for each. A tap answers that question once, through the
+ * app server, and the answer reaches the agent as its owner's message. Afterwards the block stays as a record: the
+ * chosen answer an ink pill with a tick, the others outlined. Nothing here moves money.
+ */
+export function QuestionsBlock({
+  asked,
+  agentId,
+  onAnswered,
+}: {
+  asked: ThreadQuestions;
+  agentId: string;
+  /** The owner's message that carried the answer, so the thread can wait for the agent's reply. */
+  onAnswered?: (message: string) => void;
+}) {
+  const qc = useQueryClient();
+  const [kept, setKept] = useState<Record<string, number>>({});
+  const answer = useMutation({
+    mutationFn: ({ question, n }: { question: string; n: number }) =>
+      agentBankApi.answerQuestion(agentId, question, n),
+    onSuccess: (out, { question, n }) => {
+      setKept((k) => ({ ...k, [question]: n }));
+      if (out.message?.id) onAnswered?.(out.message.id);
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["agent-thread", agentId] }),
+        qc.invalidateQueries({ queryKey: CHATS_KEY }),
+      ]),
+  });
+  const chosen = chosenAnswers(asked, kept);
+  return (
+    <div
+      data-testid="thread-questions"
+      className="mr-10 grid w-full max-w-95 gap-3 justify-self-start rounded-bubble bg-cloud px-4 py-3.5 shadow-edge"
+    >
+      {asked.questions.map((q, i) => {
+        const pick = chosen[i];
+        return (
+          <div
+            key={q.id}
+            role="group"
+            aria-labelledby={`question-${q.id}`}
+            data-testid="thread-question"
+            data-answered={pick !== null ? "true" : undefined}
+            className="grid gap-1.5"
+          >
+            <span
+              id={`question-${q.id}`}
+              className="text-micro font-semibold text-ink-2"
+            >
+              {q.label}
+            </span>
+            <span className="flex flex-wrap gap-2">
+              {q.answers.map((a, n) =>
+                pick === null ? (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={answer.isPending}
+                    onClick={() => answer.mutate({ question: q.id, n })}
+                    className={cn(
+                      pill,
+                      "border border-line bg-page text-ink transition-colors duration-fast hover:bg-cloud-2 disabled:text-ink-3",
+                      pocketFocusRing,
+                    )}
+                  >
+                    {a}
+                  </button>
+                ) : n === pick ? (
+                  <span
+                    key={n}
+                    data-testid="question-chosen"
+                    className={cn(pill, "bg-primary text-on-primary")}
+                  >
+                    <Icon name="check" size={15} />
+                    {a}
+                    <span className="sr-only"> (your answer)</span>
+                  </span>
+                ) : (
+                  <span
+                    key={n}
+                    data-testid="question-not-chosen"
+                    className={cn(pill, "border border-line text-ink-2")}
+                  >
+                    {a}
+                  </span>
+                ),
+              )}
+            </span>
+          </div>
+        );
+      })}
+      {answer.isError ? (
+        <p role="alert" className="text-caption text-ink">
+          {answer.error instanceof AgentBankError && answer.error.status === 409
+            ? "This question was answered already."
+            : failed(answer.error)}
         </p>
       ) : null}
     </div>

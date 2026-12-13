@@ -311,3 +311,69 @@ describe('the strip and its order (B69.27)', () => {
     expect(cheapestFirst([{ ...priced, item: TABLE }, { ...priced, item: NORD }, { ...priced, item: CANAL }]).map((o) => o.item.id)).toEqual(['it_canal', 'it_nord', 'it_table'])
   })
 })
+
+describe('three questions in an agent’s chat (B69.45)', () => {
+  const question = (id: string, label: string, answers: string[], chosen: number | null) => ({ id, label, answers, chosen })
+  const asked = (chosen: (number | null)[]): ThreadItem => ({
+    kind: 'questions',
+    at: at(9, 3),
+    questions: {
+      id: 'aq_1',
+      agent_id: ID,
+      created_at: at(9, 3),
+      questions: [
+        question('q_dates', 'Dates', ['11 to 13 Dec', '12 to 14 Dec'], chosen[0]),
+        question('q_who', 'Who', ['Two of us', 'Just me'], chosen[1]),
+        question('q_budget', 'Budget', ['Up to €1,200', 'Up to €800', 'No limit'], chosen[2]),
+      ],
+    },
+  })
+  const withQuestions = (chosen: (number | null)[]) => ({
+    [`/api/agents/${ID}/thread`]: { agent_id: ID, items: [ITEMS[0], asked(chosen), ...ITEMS.slice(1)], read_at: null },
+  })
+  const groups = (thread: HTMLElement) => within(within(thread).getByTestId('thread-questions')).getAllByRole('group')
+
+  it('draws each unanswered question as its label and one pill per answer, each a tap', async () => {
+    const thread = await open(withQuestions([null, null, null]))
+    const [dates, who, budget] = groups(thread)
+    expect(dates.getAttribute('aria-labelledby') && document.getElementById(dates.getAttribute('aria-labelledby')!)?.textContent).toBe('Dates')
+    expect(within(dates).getAllByRole('button').map((b) => b.textContent)).toEqual(['11 to 13 Dec', '12 to 14 Dec'])
+    expect(within(who).getAllByRole('button').map((b) => b.textContent)).toEqual(['Two of us', 'Just me'])
+    expect(within(budget).getAllByRole('button').map((b) => b.textContent)).toEqual(['Up to €1,200', 'Up to €800', 'No limit'])
+    expect(within(thread).queryAllByTestId('question-chosen')).toHaveLength(0)
+  })
+
+  it('keeps an answered question as a record: the chosen answer an ink pill with a tick, the others outlined, none a button', async () => {
+    const thread = await open(withQuestions([0, 0, null]))
+    const [dates, who, budget] = groups(thread)
+    for (const [g, chosen, other] of [[dates, '11 to 13 Dec', '12 to 14 Dec'], [who, 'Two of us', 'Just me']] as const) {
+      expect(g.getAttribute('data-answered')).toBe('true')
+      expect(within(g).queryAllByRole('button')).toHaveLength(0)
+      const pick = within(g).getByTestId('question-chosen')
+      expect(pick.textContent).toBe(`${chosen} (your answer)`)
+      expect(pick.className).toContain('bg-primary')
+      expect(pick.querySelector('svg')).not.toBeNull()
+      expect(within(g).getAllByTestId('question-not-chosen').map((p) => p.textContent)).toEqual([other])
+      expect(within(g).getByTestId('question-not-chosen').className).toContain('border')
+    }
+    expect(within(budget).getAllByRole('button')).toHaveLength(3)
+  })
+
+  it('a tap sends that one answer through the app server, once, and the question becomes its record', async () => {
+    const answeredDates = asked([1, null, null]).questions
+    const thread = await open({
+      ...withQuestions([null, null, null]),
+      [`/api/agents/${ID}/questions/q_dates/answer`]: {
+        questions: answeredDates,
+        message: { id: 'm_ans', author: 'owner', author_id: 'user-owner', body: 'Dates: 12 to 14 Dec', created_at: at(9, 4) },
+      },
+    })
+    const [dates] = groups(thread)
+    fireEvent.click(within(dates).getByRole('button', { name: '12 to 14 Dec' }))
+    await waitFor(() => expect(within(groups(thread)[0]).getByTestId('question-chosen').textContent).toBe('12 to 14 Dec (your answer)'))
+    const posts = calls.filter((c) => c.method === 'POST' && c.url.endsWith('answer'))
+    expect(posts.map((c) => [c.url, JSON.parse(c.body as string)])).toEqual([[`/api/agents/${ID}/questions/q_dates/answer`, { answer: 1 }]])
+    expect(within(groups(thread)[0]).queryAllByRole('button')).toHaveLength(0)
+    expect(within(groups(thread)[1]).getAllByRole('button')).toHaveLength(2)
+  })
+})

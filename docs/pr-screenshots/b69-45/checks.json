@@ -1,0 +1,179 @@
+[
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Find this hotel for 11 to 13 December. Add flights from London, a concert on Saturday and a table on Sunday.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:02:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "That is Maison Verre in the Marais, Paris. I found it on Harbour Trips, where I can book. Three quick questions.",
+       "created_at": "2026-12-10T09:02:00Z"
+      }
+     },
+     {
+      "kind": "questions",
+      "at": "2026-12-10T09:02:00Z",
+      "questions": {
+       "id": "7",
+       "agent_id": "agt_research",
+       "created_at": "2026-12-10T09:02:00Z",
+       "questions": [
+        {
+         "id": "21",
+         "label": "Dates",
+         "answers": [
+          "11 to 13 Dec",
+          "12 to 14 Dec"
+         ],
+         "chosen": 0,
+         "answered_at": "2026-12-10T09:03:00Z",
+         "message_id": "203"
+        },
+        {
+         "id": "22",
+         "label": "Who",
+         "answers": [
+          "Two of us",
+          "Just me"
+         ],
+         "chosen": null
+        },
+        {
+         "id": "23",
+         "label": "Budget",
+         "answers": [
+          "Up to €1,200",
+          "Up to €800",
+          "No limit"
+         ],
+         "chosen": null
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:03:00Z",
+      "message": {
+       "id": "203",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Dates: 11 to 13 Dec",
+       "created_at": "2026-12-10T09:03:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": []
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:30:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "201",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Find this hotel for 11 to 13 December. Add flights from London, a concert on Saturday and a table on Sunday.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:02:00Z",
+      "message": {
+       "id": "202",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "That is Maison Verre in the Marais, Paris. I found it on Harbour Trips, where I can book. Three quick questions.",
+       "created_at": "2026-12-10T09:02:00Z"
+      }
+     },
+     {
+      "kind": "questions",
+      "at": "2026-12-10T09:02:00Z",
+      "questions": {
+       "id": "7",
+       "agent_id": "agt_research",
+       "created_at": "2026-12-10T09:02:00Z",
+       "questions": [
+        {
+         "id": "21",
+         "label": "Dates",
+         "answers": [
+          "11 to 13 Dec",
+          "12 to 14 Dec"
+         ],
+         "chosen": 0,
+         "answered_at": "2026-12-10T09:03:00Z",
+         "message_id": "203"
+        },
+        {
+         "id": "22",
+         "label": "Who",
+         "answers": [
+          "Two of us",
+          "Just me"
+         ],
+         "chosen": null
+        },
+        {
+         "id": "23",
+         "label": "Budget",
+         "answers": [
+          "Up to €1,200",
+          "Up to €800",
+          "No limit"
+         ],
+         "chosen": null
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:03:00Z",
+      "message": {
+       "id": "203",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Dates: 11 to 13 Dec",
+       "created_at": "2026-12-10T09:03:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": []
+   }
+  },
+  "dark": true
+ }
+]
