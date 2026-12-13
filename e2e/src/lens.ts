@@ -2052,6 +2052,12 @@ export class LensClient {
     return { status: res.status, headers: res.headers, text: await res.text() }
   }
 
+  /** B68.36 — as `as`, with bytes in and out (the encrypted media store's ciphertext). */
+  async asBytes(credential: string, method: string, path: string, body: Uint8Array | undefined, headers: Record<string, string> = {}): Promise<{ status: number; bytes: Uint8Array }> {
+    const res = await this.send(method, path, { headers: { ...this.bearer(credential), ...headers }, body: body === undefined ? undefined : Buffer.from(body) })
+    return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
+  }
+
   /** B30.136 — as `as`, with `body` sent as it is under `contentType` (a CSV upload). */
   async asText(credential: string, method: string, path: string, body: string, contentType: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: Headers; text: string }> {
     const res = await this.send(method, path, { headers: { Accept: 'application/json', ...this.bearer(credential), 'Content-Type': contentType, ...headers }, body })
