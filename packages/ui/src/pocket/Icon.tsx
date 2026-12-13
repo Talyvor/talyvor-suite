@@ -249,6 +249,14 @@ const ICONS = {
     </>
   ),
   rows: <path d="M5 7h14M5 12h14M5 17h14" />,
+  // B57.262 — a voice note's line and your own message's two ticks on Chats (talyvor-chat's mic and ticks).
+  mic: (
+    <>
+      <rect x="9" y="3.5" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
+    </>
+  ),
+  ticks: <path d="m2.5 12.8 3.5 3.5 7-8.3M11 15.3l1 1 7-8.3" />,
 } as const
 
 export type IconName = keyof typeof ICONS
