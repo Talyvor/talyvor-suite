@@ -169,6 +169,8 @@
   "src/areas/lens/PaymentProof.test.tsx": 9,
   "src/areas/lens/PayoutDetails.test.tsx": 2,
   "src/areas/lens/PayPerson.test.tsx": 9,
+  "src/areas/lens/people/PeopleChats.test.tsx": 5,
+  "src/areas/lens/people/webChat.test.ts": 4,
   "src/areas/lens/PhysicalCard.test.tsx": 11,
   "src/areas/lens/PlainLanguage.test.tsx": 2,
   "src/areas/lens/Plan.test.tsx": 3,
