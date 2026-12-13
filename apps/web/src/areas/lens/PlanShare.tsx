@@ -13,7 +13,7 @@ import {
 import { cn } from "@talyvor/ui";
 import { isSessionExpired } from "../../lib/productState";
 import {
-  PUBLIC_PLAN_KEY,
+  publicPlanKey,
   PublicPlanPreview,
   planLink,
 } from "../share/SharedPlan";
@@ -184,7 +184,7 @@ export function PlanShareSheet({
     Promise.all([
       qc.invalidateQueries({ queryKey: shareKey(plan.id) }),
       token
-        ? qc.invalidateQueries({ queryKey: PUBLIC_PLAN_KEY(token) })
+        ? qc.invalidateQueries({ queryKey: publicPlanKey(token) })
         : null,
     ]);
   const save = useMutation({

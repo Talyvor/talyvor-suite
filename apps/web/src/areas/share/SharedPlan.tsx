@@ -45,7 +45,7 @@ async function readPlan(token: string): Promise<PublicPlanView> {
   return (await res.json()) as PublicPlanView
 }
 
-export const PUBLIC_PLAN_KEY = (token: string) => ['public-plan', token] as const
+export const publicPlanKey = (token: string) => ['public-plan', token] as const
 
 const dayMonth = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -66,7 +66,7 @@ function SandboxLabel() {
 
 /** The page's own content, read from the link's token: drawn on the page, and in the owner's "See the page" panel. */
 export function PublicPlanBody({ token }: { token: string }) {
-  const plan = useQuery({ queryKey: PUBLIC_PLAN_KEY(token), queryFn: () => readPlan(token), retry: false })
+  const plan = useQuery({ queryKey: publicPlanKey(token), queryFn: () => readPlan(token), retry: false })
 
   if (plan.isLoading) return <p className="text-body text-ink-2">Reading the plan…</p>
   if (plan.isError || !plan.data) {
