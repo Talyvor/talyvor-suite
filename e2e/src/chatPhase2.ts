@@ -30,7 +30,7 @@ const ITEMS = ['B68.21', 'B68.22', 'B68.23', 'B68.24', 'B68.31', 'B68.35', 'B68.
 const CIPHERSUITE = 1
 const FUND_MINOR = 500
 const PAY_MINOR = 150
-const DEVICE_TOKEN = 'Chat-Device-Token'
+export const DEVICE_TOKEN = 'Chat-Device-Token'
 
 /** What the scenarios say to Lens: JSON, and bytes for the media store. A tester with token '' is signed out. */
 export interface ChatWire {
@@ -45,7 +45,7 @@ export interface ChatDeps {
   device(): Promise<Mls>
 }
 
-function runDeps(ctx: ScenarioCtx): ChatDeps {
+export function runDeps(ctx: ScenarioCtx): ChatDeps {
   const lens = ctx.env.lens
   return {
     wire: {
@@ -58,12 +58,12 @@ function runDeps(ctx: ScenarioCtx): ChatDeps {
 }
 
 /** A step that did not go as it must: the scenario's FAIL, in words. */
-class Wrong extends Error {}
+export class Wrong extends Error {}
 
-const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url')
-const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64url'))
-const utf8 = (s: string) => new Uint8Array(Buffer.from(s, 'utf8'))
-const u32 = (n: number) => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])
+export const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url')
+export const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64url'))
+export const utf8 = (s: string) => new Uint8Array(Buffer.from(s, 'utf8'))
+export const u32 = (n: number) => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])
 const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 
 /** What the evidence may show of a call: never a session or media token, a link's token, a recovery code or a signature. */
@@ -222,12 +222,12 @@ export class Tester {
   }
 }
 
-/** New testers, each with a handle and a name of its own. Names are plain and made up, never a real person's. */
-async function testers(deps: ChatDeps, t: Traffic, count: number): Promise<Tester[]> {
+/** New testers, each with a handle and a name of its own, lettered from `from`. Names are plain and made up, never a real person's. */
+export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 0): Promise<Tester[]> {
   const users = await deps.users(count)
   const out: Tester[] = []
   for (const [i, u] of users.entries()) {
-    const label = 'ABC'[i]
+    const label = 'ABC'[from + i]
     const tester = new Tester(u, `nt${randomBytes(5).toString('hex')}${label.toLowerCase()}`, `Nightly Chat Tester ${label}`, t)
     const me = await tester.must<{ id: string; handle: string }>('PUT', '/v1/chat/me', { handle: tester.handle, name: tester.name }, [200], `${tester.name} takes a handle`)
     if (me.handle !== tester.handle) throw new Wrong(`${tester.name} took @${tester.handle}; Lens keeps @${me.handle}`)
@@ -243,7 +243,7 @@ async function contactsOf(x: Tester): Promise<string[]> {
 }
 
 /** Two testers who found each other by handle and are each other's contacts, in a chat `a` started and `b` joined. */
-async function twoInAChat(deps: ChatDeps, t: Traffic): Promise<{ a: Tester; b: Tester; group: Uint8Array }> {
+export async function twoInAChat(deps: ChatDeps, t: Traffic): Promise<{ a: Tester; b: Tester; group: Uint8Array }> {
   const [a, b] = await testers(deps, t, 2)
   const found = await a.must<{ people: { id: string; name: string }[] | null }>('POST', '/v1/chat/people/find', { handle: b.handle }, [200], `${a.name} looks for @${b.handle}`)
   const them = found.people?.[0]
@@ -301,8 +301,8 @@ function open(sealed: Uint8Array, key: string): Uint8Array | null {
 /** A small PNG's signature and header, and random bytes no one else has. */
 const photo = () => Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), randomBytes(1024)])
 
-async function play(ctx: ScenarioCtx, deps: ChatDeps | undefined, go: (d: ChatDeps, t: Traffic) => Promise<Verdict>): Promise<Verdict> {
-  const d = deps ?? runDeps(ctx)
+export async function play<D extends ChatDeps>(ctx: ScenarioCtx, deps: D | undefined, go: (d: D, t: Traffic) => Promise<Verdict>, fromRun: (ctx: ScenarioCtx) => D = runDeps as (ctx: ScenarioCtx) => D): Promise<Verdict> {
+  const d = deps ?? fromRun(ctx)
   const t = new Traffic(ctx, d.wire)
   try {
     return await go(d, t)

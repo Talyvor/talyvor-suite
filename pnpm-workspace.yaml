@@ -41,6 +41,10 @@ overrides:
   # B43.56 — ws >=8.0.0 <8.23.0 (GHSA-37g9-w4hg-h9qr) reaches apps/web through jsdom and e2e through openai, whose
   # ranges already take the fixed release.
   ws@>=8.0.0 <8.23.0: ^8.23.0
+  # B68.54 — @livekit/rtc-node (e2e only, the nightly's call client) takes pino ^9. pino 9.14.0, and slow-redact 0.3.2
+  # under 9.13.1, were published without the trusted-publisher provenance earlier releases carry, so trustPolicy refuses
+  # them; pino 10.1.0 has it, and rtc-node calls only pino's logger, which 10 keeps (10 drops Node 18).
+  '@livekit/rtc-node>pino': 10.1.0
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:
