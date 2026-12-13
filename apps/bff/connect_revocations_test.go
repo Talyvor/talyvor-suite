@@ -148,8 +148,12 @@ func TestConnectEndingsReachLens(t *testing.T) {
 	if _, rec := lens.seen(); rec[1]["user_id"] != "ws-ada" || rec[1]["client_id"] != "" {
 		t.Fatalf("signing out everywhere told Lens %v, want every assistant of ws-ada", rec[1])
 	}
+	// The BFF clears the owed row only after Lens has answered, so wait for the table as above for Lens.
 	var owed int
-	if err := a.oauth.db.pool.QueryRow(ctx, `SELECT count(*) FROM connect_revocations_owed`).Scan(&owed); err != nil || owed != 0 {
+	if !waitFor(func() bool {
+		err = a.oauth.db.pool.QueryRow(ctx, `SELECT count(*) FROM connect_revocations_owed`).Scan(&owed)
+		return err == nil && owed == 0
+	}) {
 		t.Fatalf("%d revocations still owed to Lens after it recorded them all (%v)", owed, err)
 	}
 }
