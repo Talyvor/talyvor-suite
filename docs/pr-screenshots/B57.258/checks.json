@@ -1,0 +1,16 @@
+[
+ {
+  "route": "/settings",
+  "screen": "w-settings",
+  "answers": {
+   "/api/approval-chat": {
+    "capability": "approval_chat",
+    "enabled": true,
+    "data": {
+     "on": true,
+     "hook": { "kind": "slack", "host": "hooks.slack.com", "approvals": true, "receipts": true, "updated_at": "2026-12-12T10:00:00Z" }
+    }
+   }
+  }
+ }
+]
