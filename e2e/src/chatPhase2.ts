@@ -290,7 +290,7 @@ function seal(bytes: Uint8Array): { sealed: Uint8Array; key: string } {
 function open(sealed: Uint8Array, key: string): Uint8Array | null {
   try {
     const s = Buffer.from(sealed)
-    const d = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), s.subarray(0, 12))
+    const d = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), s.subarray(0, 12), { authTagLength: 16 })
     d.setAuthTag(s.subarray(s.length - 16))
     return Buffer.concat([d.update(s.subarray(12, s.length - 16)), d.final()])
   } catch {
