@@ -157,7 +157,7 @@ func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) f
 
 // chatLensPath fills the Lens route's one path value from the request's, or answers 400.
 func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, bool) {
-	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID"} {
+	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID", "callID"} {
 		pattern := "{" + name + "}"
 		if !strings.Contains(lens, pattern) {
 			continue
@@ -204,7 +204,8 @@ func (a *app) chatRelayWith(w http.ResponseWriter, r *http.Request, t tenant, me
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode < 200 || resp.StatusCode >= 500 {
+	passed := resp.StatusCode == http.StatusServiceUnavailable && chatPasses503(r) // B68.82: "Calls aren't on yet."
+	if resp.StatusCode < 200 || (resp.StatusCode >= 500 && !passed) {
 		log.Printf("bff: chat %s %s: lens answered %d", method, shown, resp.StatusCode)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Lens could not answer just now"})
 		return
