@@ -48,7 +48,7 @@ const stay = (id: string, title: string, minor: number, state: PlanItem['state']
   added_at: at(9, 10),
 })
 const CANAL = stay('it_canal', 'Hôtel du Canal', 24400, 'option', null)
-const VERRE = stay('it_verre', 'Maison Verre', 29800, 'chosen', new Date(2026, 11, 9, 18, 0).toISOString())
+const VERRE: PlanItem = { ...stay('it_verre', 'Maison Verre', 29800, 'chosen', new Date(2026, 11, 9, 18, 0).toISOString()), picture_url: 'https://pictures.example/verre.jpg' }
 const NORD = stay('it_nord', 'Atelier Nord', 41000, 'option', new Date(2026, 11, 10, 18, 0).toISOString())
 const FLIGHT: PlanItem = { ...stay('it_fly', 'London to Paris and back', 18640, 'chosen', null), kind: 'flights', source: 'Skyline Air', holds_until: '2026-12-12T10:01:00Z' }
 const TABLE: PlanItem = { ...stay('it_table', 'Chez Lune', 0, 'option', null), kind: 'tables', day: '2026-12-12', price: null, source: 'Lune Tables' }
@@ -262,5 +262,22 @@ describe('the page outside Talyvor (B69.29)', () => {
     expect(screen.getByTestId('public-plan-gone').textContent).toContain('This link is off')
     expect(screen.queryByTestId('public-plan')).toBeNull()
     expect(document.body.textContent).not.toContain('Paris')
+  })
+})
+
+describe('in Pocket (B57.260)', () => {
+  it('the sheet\'s preview carries the plan\'s picture, sent no referrer, and its dates as the reference writes them', async () => {
+    const thread = await open()
+    fireEvent.click(within(within(thread).getByTestId('plan-card')).getByRole('button', { name: 'Share this plan' }))
+    const preview = within(await screen.findByTestId('plan-share-sheet')).getByTestId('plan-share-preview')
+    const picture = preview.querySelector('img')
+    expect(picture?.getAttribute('src')).toBe('https://pictures.example/verre.jpg')
+    expect(picture?.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(within(preview).getByTestId('plan-share-preview-line').textContent).toBe('Fri 11 to Sat 12 December · 2 items')
+  })
+
+  it('the page outside Talyvor writes its days as the reference does, one month named once', async () => {
+    await visit(PUBLIC)
+    expect(screen.getByTestId('public-plan-when').textContent).toBe('Fri 11 to Sat 12 December')
   })
 })

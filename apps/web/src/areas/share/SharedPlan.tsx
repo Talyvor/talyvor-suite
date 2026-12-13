@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { Logo, cn } from '@talyvor/ui'
-import { Button, Icon, Money, PageBackground, personalHues, pocketFocusRing } from '@talyvor/ui/pocket'
+import { Button, Card, Icon, Money, PageBackground, personalHues, pocketFocusRing } from '@talyvor/ui/pocket'
 
 import { useDocumentTitle } from '../../documentTitle'
 import { ApiError } from '../../lib/api'
@@ -17,6 +17,9 @@ import { KIND_ICON } from '../lens/ThreadServices'
 // when the owner left Prices on, and the owner's name only with Who is going on. Booking codes, tickets, payments and
 // traveller details are never in that read, and the app server passes on only the fields below (apps/bff
 // plan_shares.go). No cookie is sent with the read, no tracking, and the page asks not to be indexed.
+//
+// B57.260 — drawn as the reference draws `pubpage` (shots/talyvor-chat-web-screen-16-*.png): the days on a white card,
+// each item's kind as a bare icon, and the dates with one month named once ("Fri 11 to Sun 13 December").
 
 /** GET /api/public/plans/{token}: what the owner chose the page shows.
  *  UPSTREAM-ONLY PublicPlanView: none */
@@ -47,13 +50,19 @@ async function readPlan(token: string): Promise<PublicPlanView> {
 
 export const publicPlanKey = (token: string) => ['public-plan', token] as const
 
-const dayMonth = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })
+const noon = (day: string) => new Date(`${day}T12:00:00`)
+const dayMonth = (day: string) => noon(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
-/** "Fri 11 December to Sun 13 December", or the one day. */
-function when(days: string[]): string {
+/** "Fri 11 to Sun 13 December" in one month, "Mon 30 November to Wed 2 December" across two, or the one day. */
+export function planDates(days: string[]): string {
   if (!days.length) return ''
-  return days.length === 1 ? dayMonth(days[0]) : `${dayMonth(days[0])} to ${dayMonth(days[days.length - 1])}`
+  const first = days[0]
+  const last = days[days.length - 1]
+  if (days.length === 1 || first === last) return dayMonth(first)
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7)
+  const start = sameMonth ? noon(first).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : dayMonth(first)
+  return `${start} to ${dayMonth(last)}`
 }
 
 /** The Sandbox label, from Lens's labels for every money capability; nothing until Lens answers. */
@@ -94,17 +103,21 @@ export function PublicPlanBody({ token }: { token: string }) {
       {picture ? <img src={picture} alt="" referrerPolicy="no-referrer" className="h-56 w-full rounded-solid object-cover" /> : null}
       <div className="grid gap-0.5">
         <h1 className="font-display text-pocket-question font-bold leading-tight text-ink">{p.title}</h1>
-        {when(p.days ?? []) ? <p className="text-reading text-ink-2">{when(p.days ?? [])}</p> : null}
+        {planDates(p.days ?? []) ? (
+          <p className="text-reading text-ink-2" data-testid="public-plan-when">
+            {planDates(p.days ?? [])}
+          </p>
+        ) : null}
       </div>
       {chosen.length ? (
-        <div className="grid gap-1 rounded-solid bg-page px-4 py-3 shadow-pocket" data-testid="public-plan-days">
+        <Card tone="white" tight className="grid gap-1" data-testid="public-plan-days">
           {days.map((day) => (
             <div key={day || 'any'} className="grid gap-0.5">
               {day ? <span className="pt-2 text-pocket-eyebrow uppercase text-ink-3">{dayLabel(day)}</span> : null}
               {(byDay.get(day) ?? []).map((it, i) => (
                 // The index is part of the identity: the public read carries no item ids.
                 <div key={`${it.title}-${i}`} className="flex min-h-12 items-center gap-3" data-testid="public-plan-item">
-                  <span className="grid size-8.5 shrink-0 place-items-center rounded-tile bg-cloud-2 text-ink">
+                  <span className="grid w-6 shrink-0 place-items-center text-ink">
                     <Icon name={KIND_ICON[it.kind] ?? 'doc'} size={18} />
                   </span>
                   <span className="min-w-0 flex-1 text-reading font-semibold text-ink">{it.title}</span>
@@ -117,7 +130,7 @@ export function PublicPlanBody({ token }: { token: string }) {
               ))}
             </div>
           ))}
-        </div>
+        </Card>
       ) : (
         <p className="text-body text-ink-2">Nothing is in the plan yet.</p>
       )}
