@@ -98,6 +98,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'sidebar-unnamed-workspace', 'wallet-first-nav', 'wallet-home', 'pocket-07',
     // B68.20 — Chats is the first screen (B68.7), and Talyvor Chat brings a Room's row back onto it (B68.13).
     'chats-home', 'agent-thread-approve', 'owner-agent-message', 'room-row', 'room-message-off',
+    // B68.36 — a person's encrypted chat (B68.30), money in it (B68.31) and an invite link (B68.35).
+    'person-chat', 'person-send', 'invite-link',
   ],
   website: [
     'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'penny-chat', 'pricing-approved',

@@ -212,6 +212,19 @@ against one that refuses them, as production does, each journey runs what it can
 not run. On the self-test's stub Lens, `STUB_TEST_KEYS=off` refuses them the same way, and `STUB_BREAK=approval-signed-unkept`,
 `payment-account-unmoved`, `pause-unkept` and `pause-all-unkept` each plant the defect one journey must FAIL on.
 
+## Encrypted chats with a headless device (B68.36)
+
+`src/mlsHeadless.ts` builds the phone's own encryption, `native/mls` in the `E2E_MOBILE_SRC` checkout, with
+`mls-headless/main.rs` as its program (Cargo, once a run, in the machine's temp folder) and drives each device as a process
+of its own over stdin and stdout, through the crate's `ffi::Session` as the phone's native module does. `src/chatPhase2.ts`
+plays three scenarios on testers it makes, each registering a device approved with a software passkey, opening its session
+and giving Lens key packages: `person-chat` (find by handle, become contacts, chat both ways and send a sealed photo; no body
+to or from Lens holds the words, the photo or its key), `person-send` (£1.50 paid by the contact's chat id, signed, the chat
+naming only the entry; one `person_payment` line on each side's statement and the balances they say) and `invite-link` (a
+link shows its sender's name signed out and makes one contact, then answers 410 to everyone). Without `E2E_MOBILE_SRC` or
+`cargo` the two chat scenarios SKIP. `test/chatPhase2.test.ts` plays all three on a Lens kept in memory and FAILs them on
+plaintext sent, a message lost, an altered photo, a payment missing on the payee's side and a link that joins twice.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its
