@@ -340,16 +340,17 @@ describe('the loops', () => {
 
 describe('The chat tour', () => {
   // B70.2: jsdom has no IntersectionObserver, so the tour is put on screen by hand, and the clock is a fake one that
-  // drives requestAnimationFrame and performance.now() together.
+  // drives requestAnimationFrame and performance.now() together. B70.11: what is watched is the phone picture.
   let seen: (on: boolean) => void = () => {}
+  let observers: Array<{ cb: IntersectionObserverCallback; els: Element[]; opts?: IntersectionObserverInit }> = []
   function onScreen() {
-    const observers: Array<{ cb: IntersectionObserverCallback; els: Element[] }> = []
+    observers = []
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         els: Element[] = []
-        constructor(cb: IntersectionObserverCallback) {
-          observers.push({ cb, els: this.els })
+        constructor(cb: IntersectionObserverCallback, opts?: IntersectionObserverInit) {
+          observers.push({ cb, els: this.els, opts })
         }
         observe(el: Element) {
           this.els.push(el)
@@ -362,9 +363,9 @@ describe('The chat tour', () => {
       },
     )
     seen = (on) => {
-      const grid = document.querySelector('#chat .grid')!
+      const dev = document.querySelector('#tourdev')!
       for (const o of observers)
-        if (o.els.includes(grid)) act(() => o.cb([{ target: grid, isIntersecting: on } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        if (o.els.includes(dev)) act(() => o.cb([{ target: dev, isIntersecting: on } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
     }
   }
   const clock = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] })
@@ -395,24 +396,66 @@ describe('The chat tour', () => {
     expect(shown()).toBe(0)
   })
 
-  it('stops while a pointer is on it and while the keyboard is in it, and goes on when they leave', () => {
+  it('watches the phone picture, and moves whenever a fifth of it is on screen (B70.11)', () => {
+    onScreen()
+    render(<Landing />)
+    const dev = document.querySelector('#tourdev')!
+    const mine = observers.filter((o) => o.els.includes(dev))
+    expect(mine).toHaveLength(1)
+    expect(mine[0]!.opts?.threshold).toBe(0.2)
+  })
+
+  // B70.11 replaces B70.2's "stops while a pointer is on it and while the keyboard is in it": Nick scrolled down to the
+  // tour, the pointer came to rest on the phone, and it froze. It never stops for a pointer or for focus now.
+  it('keeps moving with a pointer resting on the phone picture and with the keyboard in it (B70.11)', () => {
     onScreen()
     clock()
     render(<Landing />)
     seen(true)
-    const grid = document.querySelector('#chat .grid')!
-    fireEvent.pointerEnter(grid)
-    wait(11000)
-    expect(shown()).toBe(0)
-    fireEvent.pointerLeave(grid)
+    const dev = document.querySelector('#tourdev')!
+    fireEvent.pointerOver(dev)
+    fireEvent.pointerEnter(dev)
+    fireEvent.pointerEnter(document.querySelector('#chat .grid')!)
+    fireEvent.pointerMove(dev)
     wait(5300)
     expect(shown()).toBe(1)
     act(() => (document.querySelector<HTMLButtonElement>('#tour li button')!).focus())
-    wait(11000)
-    expect(shown()).toBe(1)
-    act(() => (document.activeElement as HTMLElement).blur())
-    wait(5300)
+    wait(5200)
     expect(shown()).toBe(2)
+  })
+
+  it('carries on from the step you press: after step 4 it reaches step 5 (B70.11)', () => {
+    onScreen()
+    clock()
+    render(<Landing />)
+    seen(true)
+    const step4 = screen.getByRole('button', { name: 'Step 4' })
+    fireEvent.pointerEnter(step4)
+    fireEvent.click(step4)
+    expect(shown()).toBe(3)
+    wait(5300)
+    expect(shown()).toBe(4)
+  })
+
+  it('stands still in a background tab, and goes on when the tab is back', () => {
+    onScreen()
+    clock()
+    let hidden = false
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    try {
+      render(<Landing />)
+      seen(true)
+      hidden = true
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      wait(16000)
+      expect(shown()).toBe(0)
+      hidden = false
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      wait(5300)
+      expect(shown()).toBe(1)
+    } finally {
+      delete (document as { hidden?: boolean }).hidden
+    }
   })
 
   it('opens the step you press, by its title or its number', () => {

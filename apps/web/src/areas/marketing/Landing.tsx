@@ -312,9 +312,10 @@ function Status({ is }: { is: Stage }) {
 
 // ── The chat tour ────────────────────────────────────────────────────────────────────────────────
 
-// B70.1: index.html's chat tour, five real screens one at a time. It moves on every 5.2 s while it is on screen, holds
-// while a pointer or the keyboard is on it, and a press on a step, a number or the picture picks one. Reduced motion
-// never moves it by itself. Pictures after the first load lazily, and each is asked for at once when its step opens.
+// B70.1: index.html's chat tour, five real screens one at a time. It moves on every 5.2 s whenever at least a fifth of
+// the phone picture is on screen, and a press on a step, a number or the picture picks one and it carries on from
+// there. B70.11: it never stops for a pointer or for focus (FOR-V7 v5 0b item 2: the pointer came to rest on it as Nick
+// scrolled down, and it froze). It stops in a background tab, and reduced motion never moves it by itself. Pictures after the first load lazily, and each is asked for at once when its step opens.
 // B70.2: reduced motion is the page's calm (B61.158): Settings' Calm switch as well as the computer's own setting. At
 // 900 px and below (site.css) the five numbers sit above the picture and only the open step shows under it.
 const TOUR_MS = 5200
@@ -328,14 +329,14 @@ const TOUR: Array<{ src: string; alt: string; title: string; label: Stage; body:
 
 function ChatTour() {
   const [on, setOn] = useState(0)
-  const grid = useRef<HTMLDivElement>(null)
+  const dev = useRef<HTMLDivElement>(null)
   const bars = useRef<Array<HTMLElement | null>>([])
   const opened = useRef(new Set([0]))
   const pick = useRef<(i: number) => void>(() => {})
   useEffect(() => {
-    const el = grid.current
+    const el = dev.current
     if (!el) return
-    let i = 0, t0 = 0, seen = false, hold = false, raf = 0
+    let i = 0, t0 = 0, seen = false, raf = 0
     const show = (k: number) => {
       i = k
       t0 = performance.now()
@@ -347,7 +348,7 @@ function ChatTour() {
     }
     const tick = (now: number) => {
       raf = 0
-      if (!seen || hold || document.hidden || isCalm()) return
+      if (!seen || document.hidden || isCalm()) return
       const k = Math.min(1, (now - t0) / TOUR_MS)
       const bar = bars.current[i]
       if (bar) bar.style.width = k * 100 + '%'
@@ -355,7 +356,7 @@ function ChatTour() {
       raf = requestAnimationFrame(tick)
     }
     const run = () => {
-      if (raf || !seen || hold || isCalm() || document.hidden) return
+      if (raf || !seen || isCalm() || document.hidden) return
       t0 = performance.now() - ((parseFloat(bars.current[i]?.style.width ?? '') || 0) / 100) * TOUR_MS
       raf = requestAnimationFrame(tick)
     }
@@ -363,17 +364,6 @@ function ChatTour() {
       show(k)
       run()
     }
-    const holdOn = () => {
-      hold = true
-    }
-    const holdOff = () => {
-      hold = false
-      run()
-    }
-    el.addEventListener('pointerenter', holdOn)
-    el.addEventListener('focusin', holdOn)
-    el.addEventListener('pointerleave', holdOff)
-    el.addEventListener('focusout', holdOff)
     let io: IntersectionObserver | undefined
     if (typeof IntersectionObserver === 'function') {
       io = new IntersectionObserver(
@@ -382,7 +372,7 @@ function ChatTour() {
             seen = e.isIntersecting
             run()
           }),
-        { threshold: 0.35 },
+        { threshold: 0.2 },
       )
       io.observe(el)
     }
@@ -391,10 +381,6 @@ function ChatTour() {
       cancelAnimationFrame(raf)
       io?.disconnect()
       document.removeEventListener('visibilitychange', run)
-      el.removeEventListener('pointerenter', holdOn)
-      el.removeEventListener('focusin', holdOn)
-      el.removeEventListener('pointerleave', holdOff)
-      el.removeEventListener('focusout', holdOff)
     }
   }, [])
   return (
@@ -408,7 +394,7 @@ function ChatTour() {
           Open Talyvor and you land on your chats. Agents sit there like any contact, each with its own account and card.
           When one needs your yes, it asks right in its chat.
         </p>
-        <div className="grid" ref={grid}>
+        <div className="grid">
           <div className="stagewrap">
             <div className="tabs" id="tourtabs" role="group" aria-label="Pick a step">
               {TOUR.map((s, k) => (
@@ -418,7 +404,7 @@ function ChatTour() {
               ))}
             </div>
             {/* index.html: a press on the picture moves on. The steps and the numbers are its keyboard way in. */}
-            <div className="device" id="tourdev" onClick={() => pick.current((on + 1) % TOUR.length)}>
+            <div className="device" id="tourdev" ref={dev} onClick={() => pick.current((on + 1) % TOUR.length)}>
               {TOUR.map((s, k) => (
                 <img
                   key={s.src}

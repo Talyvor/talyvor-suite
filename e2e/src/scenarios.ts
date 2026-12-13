@@ -1622,10 +1622,11 @@ export function walletHero(): Scenario {
  *  how the narrow layout drew. */
 export interface ChatTourRead {
   width: number
-  /** The open step (0 to 4) on arrival, after 6 s on screen, after 6 s with the pointer on it, and after a press on the picture. */
+  /** The open step (0 to 4) on arrival, after 6 s on screen, after 6 s more with the pointer resting on the phone picture,
+   *  and after a press on the picture. */
   first: number
   alone: number
-  held: number
+  resting: number
   pressed: number
   /** The number buttons shown, and how many steps show under the picture. */
   numbers: number
@@ -1633,7 +1634,8 @@ export interface ChatTourRead {
 }
 
 /** B70.2 — the chat tour as index.html draws it (design/website-2026-12-11-v5): it opens on step 1, moves on by itself
- *  every 5.2 s while it is on screen, holds while the pointer is on it, and a press on the picture moves on. Above 900 px
+ *  every 5.2 s while it is on screen, and a press on the picture moves on. B70.11: it never stops for a pointer, so with
+ *  the pointer resting on the picture it still moves on (it used to hold, and froze as Nick scrolled to it). Above 900 px
  *  the five steps sit beside the picture and no number shows; at 900 px and below five numbers sit above it and only the
  *  open step shows under it. */
 export function chatTourFaults(r: ChatTourRead): string[] {
@@ -1642,21 +1644,21 @@ export function chatTourFaults(r: ChatTourRead): string[] {
   return [
     r.first === 0 ? '' : `${at}: opens on step ${r.first + 1}, not step 1`,
     r.alone === 1 ? '' : `${at}: after 6 s on screen it shows step ${r.alone + 1}, not step 2`,
-    r.held === r.alone ? '' : `${at}: it moved on with the pointer on it (step ${r.alone + 1} to ${r.held + 1})`,
-    r.pressed === (r.held + 1) % 5 ? '' : `${at}: a press on the picture opened step ${r.pressed + 1}, not step ${((r.held + 1) % 5) + 1}`,
+    r.resting === (r.alone + 1) % 5 ? '' : `${at}: with the pointer resting on the picture it shows step ${r.resting + 1}, not step ${((r.alone + 1) % 5) + 1}`,
+    r.pressed === (r.resting + 1) % 5 ? '' : `${at}: a press on the picture opened step ${r.pressed + 1}, not step ${((r.resting + 1) % 5) + 1}`,
     r.numbers === (narrow ? 5 : 0) ? '' : `${at}: ${r.numbers} number buttons show, not ${narrow ? 5 : 0}`,
     r.steps === (narrow ? 1 : 5) ? '' : `${at}: ${r.steps} steps show, not ${narrow ? 1 : 5}`,
   ].filter((m) => m !== '')
 }
 
-/** B70.2 — /marketing's chat tour moves on by itself, holds under the pointer, moves on at a press on the picture, and
- *  at 390 shows five numbers above the picture and one step under it. */
+/** B70.2 — /marketing's chat tour moves on by itself, keeps moving under the pointer (B70.11), moves on at a press on the
+ *  picture, and at 390 shows five numbers above the picture and one step under it. */
 export function chatTour(): Scenario {
   return {
     id: 'chat-tour',
     owner: 'talyvor-suite',
-    items: ['B70.2'],
-    title: "/marketing's chat tour moves on every 5.2 s, holds under the pointer, and at 390 shows five numbers and one step",
+    items: ['B70.2', 'B70.11'],
+    title: "/marketing's chat tour moves on every 5.2 s, keeps moving under the pointer, and at 390 shows five numbers and one step",
     run: async (ctx) => {
       const page = await ctx.app.tab('/marketing')
       const wrong: string[] = []
@@ -1664,21 +1666,20 @@ export function chatTour(): Scenario {
         for (const [width, height] of [[1440, 900], [390, 844]] as const) {
           await page.setViewportSize({ width, height })
           await page.reload()
-          const grid = page.locator('#chat .grid')
-          await grid.scrollIntoViewIfNeeded()
+          await page.locator('#tourdev').scrollIntoViewIfNeeded()
           await page.mouse.move(0, 0)
           const open = () => page.locator('#tourdev img').evaluateAll((imgs) => imgs.findIndex((i) => i.classList.contains('on')))
           const first = await open()
           await page.waitForTimeout(6000)
           const alone = await open()
-          await grid.hover()
+          await page.locator('#tourdev').hover()
           await page.waitForTimeout(6000)
-          const held = await open()
+          const resting = await open()
           await page.locator('#tourdev').click()
           const pressed = await open()
           const numbers = await page.locator('#tourtabs button').evaluateAll((bs) => bs.filter((b) => (b as HTMLElement).checkVisibility()).length)
           const steps = await page.locator('#tour li').evaluateAll((ls) => ls.filter((l) => (l as HTMLElement).checkVisibility()).length)
-          const read = { width, first, alone, held, pressed, numbers, steps }
+          const read = { width, first, alone, resting, pressed, numbers, steps }
           ctx.evidence.push({ note: `chat tour ${JSON.stringify(read)}` })
           wrong.push(...chatTourFaults(read))
         }
@@ -1686,7 +1687,7 @@ export function chatTour(): Scenario {
         await page.close()
       }
       return wrong.length === 0
-        ? { pass: true, detail: 'moves on after 5.2 s, holds under the pointer, the picture moves it on; five numbers and one step at 390, five steps at 1440' }
+        ? { pass: true, detail: 'moves on after 5.2 s and with the pointer resting on it, the picture moves it on; five numbers and one step at 390, five steps at 1440' }
         : { pass: false, detail: `/marketing #chat: ${wrong.join('; ')}` }
     },
   }
