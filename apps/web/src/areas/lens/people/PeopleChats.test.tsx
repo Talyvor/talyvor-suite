@@ -140,6 +140,35 @@ describe('encrypted chats with people and groups on the web (B68.56)', () => {
     expect(within(chat).getByTestId('people-bubble').textContent).toContain('Luca')
   })
 
+  it('in Pocket (B57.262): a row’s line carries its mark, and the thread has its day pills and sits by the composer', async () => {
+    engine.linked = true
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    yesterday.setHours(18, 5, 0, 0)
+    engine.chats[0].lines = [{ key: 's0', at: yesterday.toISOString(), from: 'them', who: 'cp_dana', said: { t: 'text', words: 'Dinner came to $240.00. Can you send me your half?' } }, ...engine.chats[0].lines]
+    engine.chats.push({
+      group: 'g_luca',
+      kind: 'person',
+      people: ['cp_luca'],
+      unread: 1,
+      left: false,
+      lines: [{ key: 's1', at: at(5), from: 'them', who: 'cp_luca', said: { t: 'voice', media: { id: 'm1', token: 't1', key: 'k'.repeat(43), bytes: 10 }, ms: 14_000 } }],
+    })
+    engine.chats[0].lines.push({ key: 's3', at: at(1), from: 'me', said: { t: 'text', words: 'Thanks!' } })
+    await open('/chats?filter=people')
+    await waitFor(() => expect(screen.getAllByTestId('chat-preview').map((p) => p.textContent)).toEqual(['Thanks!', 'Voice note · 0:14']))
+    const [danaRow, lucaRow] = screen.getAllByTestId('chat-row')
+    expect(danaRow.querySelector('[data-testid="chat-line-mark"] svg')?.getAttribute('data-icon')).toBe('ticks')
+    expect(lucaRow.querySelector('[data-testid="chat-line-mark"] svg')?.getAttribute('data-icon')).toBe('mic')
+
+    fireEvent.click(danaRow)
+    const chat = await screen.findByTestId('person-chat')
+    await waitFor(() => expect(within(chat).getAllByTestId('people-day').map((d) => d.textContent)).toEqual(['Yesterday', 'Today']))
+    const mine = within(chat).getAllByTestId('people-bubble').filter((b) => b.getAttribute('data-from') === 'me')
+    expect(mine.every((b) => b.querySelector('[aria-label="Sent"] svg')?.getAttribute('data-icon') === 'ticks')).toBe(true)
+    expect(within(chat).getByTestId('people-lines').className).toContain('content-end')
+  })
+
   it('opens a received file as bytes to save, never as the page type its sender named', () => {
     const media = { id: 'm1', token: 't1', key: 'k'.repeat(43), bytes: 10 }
     expect(openedType({ t: 'file', media, name: 'invoice.html', type: 'text/html' })).toBe('application/octet-stream')
