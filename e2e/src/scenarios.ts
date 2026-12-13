@@ -49,6 +49,7 @@ import { agentFunding } from './agentFunding.ts'
 import { fundRequestLink } from './fundRequestLink.ts'
 import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { chatPhase1 } from './chatPhase1.ts'
+import { inviteLink, personChat, personSend } from './chatPhase2.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
 import { agentKeyOwnApprovals } from './agentKeyOwnApprovals.ts'
@@ -6325,6 +6326,11 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // the agent write to each other (read_owner_messages, message_owner); a Room's row shows its tasks and money held and opens with
   // no message box; and a Room message answers ROOM_MESSAGES_LATER.
   if (i === 9) list.push(...chatPhase1())
+  // B68.36 — Talyvor Chat Phase 2, once a run each, on testers of their own, each with a headless encrypted-chat device built
+  // from the phone's native/mls (E2E_MOBILE_SRC): two testers find each other by handle, chat and send a photo with Lens
+  // holding ciphertext only; one pays the other in the chat and both cards are Lens's person_payment lines; an invite link
+  // joins once.
+  if (i === 9) list.push(personChat(), personSend(), inviteLink())
   return list
 }
 
