@@ -31,4 +31,6 @@ regexes = [
   '''^talyvor\.consent\.v1$''',
   '''^talyvor\.e2e-keychain\.$''',
   '''^608373ac9acc3dafc036da69cb2ef7251182db6d-amd64$''',
+  # B68.56: a Rust crate's name in apps/web/mls/Cargo.lock, read after "libcrux-secrets" (a public crates.io package)
+  '''^libcrux-sha3$''',
 ]

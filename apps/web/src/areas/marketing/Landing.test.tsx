@@ -209,6 +209,30 @@ describe('Landing', () => {
     const poster = container.querySelector('.hero video.film')!.getAttribute('poster')!
     expect(readFileSync(resolve(__dirname, '../../../index.html'), 'utf8')).toContain(`l.href = '${poster}'`)
   })
+
+  // B70.10 — the how-to film, the chat loop and the chats picture were shot again on 13 Dec (FOR-V7 v5 section 0b
+  // item 1): each file the page names is, byte for byte, the design folder's (its sha256 as measured there).
+  it('uses the 13 Dec cuts of the how-to film, the chat loop and the chats picture', () => {
+    const { container } = render(<Landing />)
+    const named = new Set(
+      [...container.querySelectorAll('video, img')].flatMap((el) =>
+        ['src', 'poster', 'data-src'].map((a) => el.getAttribute(a)?.replace(/^\/site\//, '')),
+      ),
+    )
+    const design: Record<string, string> = {
+      'how-it-works.mp4': '0aefa5dbba15f13ebe3cc1344aac2dea0fcc2f15d1125c0f2ab6dfae45f085cf',
+      'how-it-works-poster.jpg': '660c2984d995e962fc51c1495030e95ca248ec7ad2a5b36512310b48c8ac746b',
+      'chat-loop.mp4': '48d6503d271a59dc01bec2d40b0fb111c22497ef60d14ec857447d3cc6788fbe',
+      'chat-loop-poster.jpg': '8ef45fc031830a1b53a5627642a61e03ac6a6a79b8d83cee39b5aa73b73ebe54',
+      'chats.webp': '70a57ee7cc465287bc0934ce27e73f5839e18f1610e238b7b4ff5c355acb29db',
+    }
+    for (const [file, sum] of Object.entries(design)) {
+      const name = file.replace(/\.(\w+)$/, `.${sum.slice(0, 8)}.$1`)
+      expect(named.has(name), name).toBe(true)
+      const bytes = readFileSync(resolve(__dirname, '../../../public/site', name))
+      expect(createHash('sha256').update(bytes).digest('hex'), name).toBe(sum)
+    }
+  })
 })
 
 // B64.4 — each loop is fetched whole and plays from a blob, so it never stalls mid-film: hero, phone, robot, one at a
@@ -271,7 +295,7 @@ describe('the loops', () => {
     const { container } = render(<Landing />)
     expect(loops(container).map((v) => [v.dataset.src, v.dataset.small])).toEqual([
       ['/site/hero-loop-1080.17564a42.mp4', '/site/hero-loop-720.be13b400.mp4'],
-      ['/site/chat-loop.8a86fe00.mp4', undefined],
+      ['/site/chat-loop.48d6503d.mp4', undefined],
       ['/site/give-it-loop-1080.ae1d7901.mp4', '/site/give-it-loop-720.0f1cf383.mp4'],
     ])
   })
@@ -548,13 +572,13 @@ describe('The how-to film (B70.4)', () => {
     const plays = watchPlays()
     render(<Landing />)
     expect(film().getAttribute('src')).toMatch(/^\/site\/how-it-works\.[0-9a-f]{8}\.mp4$/)
-    expect(steps().map((li) => li.dataset.t)).toEqual(['0', '12.5', '25.8', '37.9', '45.7'])
+    expect(steps().map((li) => li.dataset.t)).toEqual(['0', '12.7', '26', '38', '45.6'])
     // Last to first, so every press moves the film.
     for (const li of steps().reverse()) {
       fireEvent.click(within(li).getByRole('button'))
       expect(film().currentTime).toBe(Number(li.dataset.t))
     }
-    expect(plays).toEqual([45.7, 37.9, 25.8, 12.5, 0])
+    expect(plays).toEqual([45.6, 38, 26, 12.7, 0])
   })
 
   it('loads a film that has no metadata yet, then seeks to the pressed step and plays', () => {
@@ -569,7 +593,7 @@ describe('The how-to film (B70.4)', () => {
     expect(plays).toEqual([])
     ready = 1
     fireEvent(film(), new Event('loadedmetadata'))
-    expect(plays).toEqual([37.9])
+    expect(plays).toEqual([38])
   })
 })
 

@@ -17,7 +17,10 @@ import (
 // scripts, draws in its own document with its own policy (canvas.go). Styles stay 'unsafe-inline': the sign-in and
 // marketing pages, KaTeX and Mermaid all write inline styles. Images may come from any https: address, as an
 // answer's or a Docs page's pictures do.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+//
+// B68.56 — and 'wasm-unsafe-eval', so the app's own WebAssembly (Talyvor Chat's encryption, from the app's files only)
+// may be compiled. It lets no string become a script: 'unsafe-eval' stays off, so eval and new Function still refuse.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob: https:; font-src 'self' data:; " +
 	"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 
