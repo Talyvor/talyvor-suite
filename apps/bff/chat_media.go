@@ -71,6 +71,7 @@ func (a *app) handleChatMediaUpload(w http.ResponseWriter, r *http.Request, t te
 	req.Header.Set("Authorization", "Bearer "+t.token) // the session's own token, server-side only
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/octet-stream")
+	chatDeviceToken(req, r)
 	// The stream client: no whole-exchange bound, so 100 MB is not cut off at the shared client's 10 seconds.
 	resp, err := a.streamClient.Do(req)
 	if body.tooBig {
@@ -101,6 +102,7 @@ func (a *app) handleChatMediaFetch(w http.ResponseWriter, r *http.Request, t ten
 	if token := r.Header.Get("Chat-Media-Token"); token != "" {
 		req.Header.Set("Chat-Media-Token", token)
 	}
+	chatDeviceToken(req, r)
 	resp, err := a.streamClient.Do(req)
 	a.chatMediaAnswer(w, http.MethodGet, resp, err, "application/octet-stream")
 }
