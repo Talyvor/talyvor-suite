@@ -258,6 +258,8 @@ const NOT_A_TEXT_FIELD: Record<string, string> = {
     'B69.27 — two sr-only <input type="file"> the + sheet\'s "A photo or a screenshot" and "A file" open; never seen or typed into, so no text-field affordance applies (its link field is Pocket\'s Input)',
   'apps/web/src/areas/chat/ExportImport.tsx':
     'B28.128 — an sr-only <input type="file"> the rail\'s Import button opens; it is never seen or typed into, so no text-field affordance applies',
+  'apps/web/src/areas/lens/people/PeopleChats.tsx':
+    'B68.56 — an sr-only <input type="file"> the encrypted chat composer\'s "Send a photo or a file" opens; never seen or typed into, so no text-field affordance applies (its message field is Pocket\'s Input)',
 }
 
 function parityGaps(files: SourceFile[]): string[] {

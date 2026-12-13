@@ -71,6 +71,16 @@ const unboundedBodies: Record<string, string> = {
     'through to lens POST /v1/money/bills under the file\'s own Content-Type (money_bills.go). The consumer is Lens\'s ' +
     'document converter and ReadBill (internal/economy/money_bills.go), which refuses a type it cannot read in its own ' +
     'words, so there is no BFF field contract here to join to.',
+  // B68.56 — this browser's chat device: public keys, key packages and MLS ciphertext as JSON, and sealed media bytes.
+  'src/areas/lens/people/chatApi.ts body === undefined ? undefined : JSON.stringify(body)':
+    'call(method, path, body) — the chat device routes\' JSON (pairing, key packages, groups, messages). The BFF reads NO ' +
+    'field of any: chatPost reads the body and chatRelay sends it to Lens byte for byte (chat_devices.go, ' +
+    'chat_web_pairing.go). The consumers are Lens\'s chat handlers (cmd/lens/chat_devices_handler.go, ' +
+    'chat_delivery_handler.go, chat_web_pairing_handler.go), which refuse a body they cannot read in their own words.',
+  'src/areas/lens/people/chatApi.ts body':
+    'bytes(method, path, sealed) — a photo or file sealed in the browser, as application/octet-stream. The BFF reads no ' +
+    'field of it and streams it to lens POST /v1/chat/media (B68.75); Lens keeps the ciphertext and reads only its size ' +
+    '(cmd/lens/chat_media_handler.go), so there is no BFF field contract here to join to.',
   // ⚠ KEYED BY FILE + THE BODY EXPRESSION, NOT BY ROUTE OR BY LINE. Two of the three have no
   // literal route at the call site at all (the path and even the method are parameters), so a
   // route key would collide them onto one entry; a line number drifts on any edit above it.

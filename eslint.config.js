@@ -98,7 +98,8 @@ const noArbitraryValue = {
 
 export default tseslint.config(
   // brand/logo/build is the logo kit's own generator, kept as the kit ships it (B57.79).
-  { ignores: ['**/dist/**', '**/node_modules/**', 'packages/ui/fixtures/**', 'apps/web/.pocket-story/**', 'brand/logo/build/**'] },
+  // B68.56: apps/web/src/areas/lens/people/mls is wasm-bindgen's output for the phone's MLS crate (apps/web/mls/build.sh).
+  { ignores: ['**/dist/**', '**/node_modules/**', 'packages/ui/fixtures/**', 'apps/web/.pocket-story/**', 'brand/logo/build/**', 'apps/web/src/areas/lens/people/mls/**'] },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

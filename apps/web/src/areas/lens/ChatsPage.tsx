@@ -14,6 +14,9 @@ import { type Plan, agentBankApi, useAccount, type Shows } from './agentBankApi'
 import { PLANS_KEY } from './ThreadServices'
 import { useYourTotal } from './Home'
 import { ApprovalsScreen } from './WalletScreens'
+import { type ChatPerson } from './people/chatApi'
+import { type ChatView } from './people/webChat'
+import { GroupThread, LinkThisComputer, PersonThread, groupName, firstName, saidPreview, usePeopleChats } from './people/PeopleChats'
 
 // ChatsPage.tsx — B68.8: Chats, the first screen after the passcode (talyvor-chat CHAT-DESIGN.md section 2, in its Phase 1
 // form, section 6). On the left, 392 wide with a hairline: "Chats" and New, the money strip (Your total, opening Money,
@@ -25,10 +28,14 @@ import { ApprovalsScreen } from './WalletScreens'
 // ink. Every agent carries the "AI agent" label, which nothing turns off, and a Room carries "Room". Search filters by
 // name. This page reads; it moves no money. B69.27: an agent whose newest news is a plan it made says "Plan ready: [title]",
 // read from Lens's plans (B69.3); a request waiting for your yes still comes first.
+// B68.56: People and Groups, the encrypted chats this browser holds as a device the person's phone linked
+// (people/PeopleChats.tsx): a person's row is one of their contacts, a group's is named by its people. Their previews,
+// times and unread counts come from this browser, never from Lens, which can't read them. Until the phone links this
+// browser, opening one shows the code to scan.
 
 /** One row of the chat list, as Lens answers it (talyvor-lens internal/economy/chat_list.go, ChatRow). */
 export interface ChatRow {
-  kind: 'agent' | 'room' | 'help'
+  kind: 'agent' | 'room' | 'help' | 'person' | 'group'
   id: string
   name: string
   colour?: string
@@ -55,11 +62,44 @@ export async function readChats(): Promise<ChatRow[]> {
   return body.chats ?? []
 }
 
-export const CHAT_FILTERS = ['All', 'Agents', 'Rooms'] as const
+export const CHAT_FILTERS = ['All', 'People', 'Agents', 'Groups', 'Rooms'] as const
 export type ChatFilter = (typeof CHAT_FILTERS)[number]
 
-const FILTER_PARAM: Record<ChatFilter, string> = { All: '', Agents: 'agents', Rooms: 'rooms' }
-const KIND_OF: Record<Exclude<ChatFilter, 'All'>, ChatRow['kind']> = { Agents: 'agent', Rooms: 'room' }
+const FILTER_PARAM: Record<ChatFilter, string> = { All: '', People: 'people', Agents: 'agents', Groups: 'groups', Rooms: 'rooms' }
+const KIND_OF: Record<Exclude<ChatFilter, 'All'>, ChatRow['kind']> = { People: 'person', Agents: 'agent', Groups: 'group', Rooms: 'room' }
+
+/** B68.56 — a row for each contact and each group this browser holds, from what this browser opened. */
+export function peopleRows(people: ChatPerson[], chats: ChatView[]): ChatRow[] {
+  const row = (kind: 'person' | 'group', id: string, name: string, chat: ChatView | undefined): ChatRow => {
+    const last = chat?.lines[chat.lines.length - 1]
+    const who = last?.from === 'them' && kind === 'group' ? `${firstName(people.find((p) => p.id === last.who)?.name ?? '')}: ` : ''
+    return {
+      kind,
+      id,
+      name,
+      line: 'message',
+      preview: last ? who + saidPreview(last.said) : '',
+      author: last?.from === 'me' ? 'owner' : undefined,
+      at: last?.at ?? null,
+      waiting: 0,
+      unread: chat?.unread ?? 0,
+    }
+  }
+  return [
+    ...people.map((p) => row('person', p.id, p.name, chats.find((c) => c.kind === 'person' && c.people[0] === p.id))),
+    ...chats.filter((c) => c.kind === 'group').map((c) => row('group', c.group, groupName(c.people, people), c)),
+  ]
+}
+
+/** Lens's rows in its order, with the people and groups among them: a request waiting first, then the newest, Talyvor
+ * Help last. With no people or groups, Lens's order as it is. */
+export function mergedRows(lens: ChatRow[], mine: ChatRow[]): ChatRow[] {
+  if (!mine.length) return lens
+  const waiting = lens.filter((r) => r.waiting > 0)
+  const help = lens.filter((r) => r.kind === 'help' && r.waiting === 0)
+  const rest = [...lens.filter((r) => r.waiting === 0 && r.kind !== 'help'), ...mine].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
+  return [...waiting, ...rest, ...help]
+}
 
 /** The rows a filter and a search show, in Lens's order. */
 export function shownChats(rows: ChatRow[], filter: ChatFilter, search: string): ChatRow[] {
@@ -129,6 +169,7 @@ function lineIcon(r: ChatRow): IconName | null {
 
 /** "AI agent" on every agent, "AI" on Talyvor Help, "Room" on a Room: 20 high, nobody can hide it. */
 function KindLabel({ kind }: { kind: ChatRow['kind'] }) {
+  if (kind === 'person' || kind === 'group') return null
   const word = kind === 'agent' ? 'AI agent' : kind === 'help' ? 'AI' : 'Room'
   return (
     <span data-testid="chat-label" className="inline-flex h-5 shrink-0 items-center gap-1 rounded-pill px-1.5 text-caption text-ink-2 shadow-edge">
@@ -279,6 +320,7 @@ export function ChatsPage() {
   const areas = useWorkspaceAreas()
   const rooms = areas.has('rooms')
   const chats = useQuery({ queryKey: CHATS_KEY, queryFn: readChats })
+  const encrypted = usePeopleChats()
   const plans = useQuery({ queryKey: PLANS_KEY, queryFn: agentBankApi.plans, retry: false })
   const [searching, setSearching] = useState(false)
   const [name, setName] = useState('')
@@ -288,11 +330,20 @@ export function ChatsPage() {
   const filters = rooms ? CHAT_FILTERS : CHAT_FILTERS.filter((f) => f !== 'Rooms')
   const asked = params.get('filter')
   const filter = filters.find((f) => FILTER_PARAM[f] === asked && f !== 'All') ?? 'All'
-  const all = withPlans(chats.data ?? [], plans.data?.plans ?? []).filter((r) => r.kind !== 'room' || rooms)
+  const all = mergedRows(
+    withPlans(chats.data ?? [], plans.data?.plans ?? []).filter((r) => r.kind !== 'room' || rooms),
+    peopleRows(encrypted.people, encrypted.chats),
+  )
   const rows = shownChats(all, filter, name)
   // The open chat, the one the address names; on a phone the list gives way to it.
   const agents = all.filter((r) => r.kind === 'agent')
   const open = agents.find((r) => r.id === params.get('chat'))
+  const openPerson = encrypted.people.find((p) => p.id === params.get('person'))
+  const openGroup = encrypted.chats.find((c) => c.kind === 'group' && c.group === params.get('group'))
+  const openId = open?.id ?? openPerson?.id ?? openGroup?.group
+  const opened = !!(open || openPerson || openGroup)
+  // B68.56: People and Groups need this browser linked; until it is, the right shows the code to scan.
+  const linkFirst = encrypted.unlinked && (!!openPerson || filter === 'People' || filter === 'Groups')
 
   const go = (change: (q: URLSearchParams) => void) => {
     const q = new URLSearchParams(params)
@@ -309,12 +360,25 @@ export function ChatsPage() {
     setSearching(!searching)
     setName('')
   }
+  const only = (key: 'chat' | 'person' | 'group', id: string) =>
+    go((q) => {
+      for (const k of ['chat', 'person', 'group']) q.delete(k)
+      q.set(key, id)
+    })
   const hrefOf = (r: ChatRow) =>
-    r.kind === 'agent' ? go((q) => q.set('chat', r.id)) : r.kind === 'room' ? `/rooms/${encodeURIComponent(r.id)}` : helpHref('/chats', search)
+    r.kind === 'agent'
+      ? only('chat', r.id)
+      : r.kind === 'person'
+        ? only('person', r.id)
+        : r.kind === 'group'
+          ? only('group', r.id)
+          : r.kind === 'room'
+            ? `/rooms/${encodeURIComponent(r.id)}`
+            : helpHref('/chats', search)
 
   return (
     <div className="grid min-w-0 items-start gap-5 wide:grid-cols-chats wide:gap-0" data-testid="chats">
-      <div className={cn('grid min-w-0 content-start gap-3 wide:border-r wide:border-line wide:pr-4', open && 'hidden wide:grid')}>
+      <div className={cn('grid min-w-0 content-start gap-3 wide:border-r wide:border-line wide:pr-4', opened && 'hidden wide:grid')}>
         <div className="flex items-center gap-2">
           <p aria-hidden="true" className="flex-1 font-display text-pocket-question text-ink">
             Chats
@@ -363,14 +427,24 @@ export function ChatsPage() {
           <Card tone="white" className="px-2 py-1">
             <ul aria-label="Chats" data-testid="chats-list">
               {rows.map((r) => (
-                <Row key={`${r.kind}:${r.id}`} r={r} to={hrefOf(r)} open={r.kind === 'agent' && r.id === open?.id} />
+                <Row key={`${r.kind}:${r.id}`} r={r} to={hrefOf(r)} open={r.id === openId && r.kind !== 'room' && r.kind !== 'help'} />
               ))}
             </ul>
           </Card>
         )}
       </div>
       <div className="min-w-0 wide:pl-6">
-        {open ? (
+        {linkFirst ? (
+          <LinkThisComputer />
+        ) : openPerson || openGroup ? (
+          <div data-testid="chats-open" data-chat={openId} className="flex h-below-header flex-col wide:sticky wide:top-header">
+            <Link to={go((q) => ['chat', 'person', 'group'].forEach((k) => q.delete(k)))} className={cn('mb-2 inline-flex items-center gap-1 self-start text-body font-semibold text-ink wide:hidden', pocketFocusRing)}>
+              <Icon name="back" size={18} />
+              Back to Chats
+            </Link>
+            {openPerson ? <PersonThread key={openPerson.id} person={openPerson} people={encrypted.people} /> : openGroup ? <GroupThread key={openGroup.group} chat={openGroup} people={encrypted.people} /> : null}
+          </div>
+        ) : open ? (
           <div data-testid="chats-open" data-chat={open.id} className="flex h-below-header flex-col wide:sticky wide:top-header">
             <Link to={go((q) => q.delete('chat'))} className={cn('mb-2 inline-flex items-center gap-1 self-start text-body font-semibold text-ink wide:hidden', pocketFocusRing)}>
               <Icon name="back" size={18} />

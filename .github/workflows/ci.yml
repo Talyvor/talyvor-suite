@@ -180,6 +180,27 @@ jobs:
   # directive ever stops reaching this job, THIS JOB SAYS SO IN WORDS rather than going quietly
   # green over a runtime nobody ships.
   #
+  # B68.56 — Talyvor Chat's encryption in the browser is the phone's own crate (talyvor-mobile native/mls, pinned in
+  # apps/web/mls/Cargo.toml) built to WebAssembly. First: the committed .wasm and its bindings are exactly what that
+  # source builds, in the same pinned image build.sh uses on a laptop, so no hand-made binary ships. Then the phone's
+  # build of the crate (native) and the browser's (the committed WebAssembly) exchange messages both ways, and a browser
+  # the phone removed can't read the next one.
+  chat-mls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0 (node24)
+        with:
+          node-version: 22
+      - name: the committed WebAssembly is what apps/web/mls builds
+        run: apps/web/mls/build.sh --check
+      - name: the phone's build of the same crate
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --locked --release --manifest-path apps/web/mls/Cargo.toml --bin talyvor-mls-phone
+      - name: the browser's build and the phone's talk to each other
+        run: TALYVOR_MLS_PHONE=apps/web/mls/target/release/talyvor-mls-phone node --test apps/web/mls/interop.test.mjs
+
   # Landed RED on purpose, before the toolchain floor that clears it; the PR's check history is
   # the evidence. A gate nobody has watched fail is the same thing as no gate.
   vuln:

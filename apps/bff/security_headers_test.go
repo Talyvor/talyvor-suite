@@ -41,12 +41,23 @@ func TestAppPageScriptsAreItsOwn(t *testing.T) {
 	}
 	a := newApp(config{lensBaseURL: "http://127.0.0.1:1", provisionSecret: testProvisionSecret, webDist: dist, authMode: authModeDisabled}, nil)
 	sum := sha256.Sum256([]byte(theme))
-	want := "script-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "';"
+	want := "script-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "' 'wasm-unsafe-eval';"
 	for _, path := range []string{"/ledger", "/"} {
 		rec := getPath(t, a, path)
 		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, want) || !strings.Contains(csp, "default-src 'self'") {
 			t.Errorf("GET %s: CSP %q, want default-src 'self' and %q", path, csp, want)
 		}
+	}
+}
+
+// TestAppPageCompilesItsWebAssemblyButNoString — B68.56: the app's own WebAssembly (Talyvor Chat's encryption) may be
+// compiled, and a string still never becomes a script.
+func TestAppPageCompilesItsWebAssemblyButNoString(t *testing.T) {
+	rec := getPath(t, newFallbackApp(t, fallbackFixture{}), "/chats")
+	csp := rec.Header().Get("Content-Security-Policy")
+	scripts, _, _ := strings.Cut(csp[strings.Index(csp, "script-src"):], ";")
+	if !strings.Contains(scripts, "'wasm-unsafe-eval'") || strings.Contains(scripts, "'unsafe-eval'") || strings.Contains(scripts, "'unsafe-inline'") {
+		t.Errorf("script-src %q, want 'wasm-unsafe-eval' and neither 'unsafe-eval' nor 'unsafe-inline'", scripts)
 	}
 }
 

@@ -22,6 +22,8 @@ type chatLens struct {
 	mu     sync.Mutex
 	seen   []chatLensSeen
 	answer map[string]func(w http.ResponseWriter)
+	// B68.56: each request's headers, beside seen, for what the browser's pairing tells Lens.
+	headers []http.Header
 }
 
 func newChatLens(t *testing.T) *chatLens {
@@ -31,6 +33,7 @@ func newChatLens(t *testing.T) *chatLens {
 		raw, _ := io.ReadAll(r.Body)
 		l.mu.Lock()
 		l.seen = append(l.seen, chatLensSeen{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(raw), r.Header.Get("Chat-Media-Token"), r.Header.Get("Chat-Device-Token")})
+		l.headers = append(l.headers, r.Header.Clone())
 		answer := l.answer[r.Method+" "+r.URL.Path]
 		l.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
