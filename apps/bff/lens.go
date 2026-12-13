@@ -457,6 +457,20 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/voip", a.requireChatPerson(chatCallsOff(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/voip", chatSmallBodyMax)), http.MethodPut))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/push", a.requireChatPerson(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/push", chatPushBodyMax), http.MethodPut))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/muted", a.requireChatPerson(a.chatSend(http.MethodPut, "/v1/chat/devices/{deviceID}/muted", chatMutedBodyMax), http.MethodPut))
+	// B68.84 — Talyvor Chat's groups, admins, invite links and agents for the phone. See chat_groups.go.
+	a.mux.HandleFunc("/api/chat/groups/{groupID}", a.requireChatPerson(chatCallsOff(a.chatGet("/v1/chat/groups/{groupID}", "device_id")), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/devices", a.requireChatPerson(chatCallsOff(a.chatGet("/v1/chat/groups/{groupID}/devices", "device_id")), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/events", a.requireChatPerson(chatCallsOff(a.chatGet("/v1/chat/groups/{groupID}/events", "device_id", "after")), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/roles", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/roles", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/profile", a.requireChatPerson(chatCallsOff(a.chatSend(http.MethodPut, "/v1/chat/groups/{groupID}/profile", chatProfileBodyMax)), http.MethodPut))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/agents", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/agents", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/invites", a.requireChatPerson(chatCallsOff(chatGetOrPost(
+		a.chatGet("/v1/chat/groups/{groupID}/invites", "device_id"), a.chatPost("/v1/chat/groups/{groupID}/invites", chatSmallBodyMax))), http.MethodGet, http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/invites/{inviteID}", a.requireChatPerson(chatCallsOff(a.chatDelete("/v1/chat/groups/{groupID}/invites/{inviteID}", "device_id")), http.MethodDelete))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/join-requests", a.requireChatPerson(chatCallsOff(a.chatGet("/v1/chat/groups/{groupID}/join-requests", "device_id")), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/join-requests/{requestID}/decline", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/join-requests/{requestID}/decline", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/invites/open", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/invites/open", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/invites/join", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/invites/join", chatSmallBodyMax)), http.MethodPost))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
 	a.mux.HandleFunc("/api/voice/key", a.requireTenant(a.handleVoiceKey))
 	a.mux.HandleFunc("/api/public/chats/{token}", a.publicChatShare())

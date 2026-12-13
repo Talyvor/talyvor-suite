@@ -126,6 +126,16 @@ func (a *app) chatSend(method, lens string, max int64) func(http.ResponseWriter,
 
 // chatGet is a GET to Lens's route lens, with only the query keys that route reads.
 func (a *app) chatGet(lens string, keys ...string) func(http.ResponseWriter, *http.Request, tenant) {
+	return a.chatQuery(http.MethodGet, lens, keys...)
+}
+
+// chatDelete is a DELETE to Lens's route lens, with no body and only the query keys that route reads (B68.84).
+func (a *app) chatDelete(lens string, keys ...string) func(http.ResponseWriter, *http.Request, tenant) {
+	return a.chatQuery(http.MethodDelete, lens, keys...)
+}
+
+// chatQuery is method to Lens's route lens, with no body and only the query keys that route reads.
+func (a *app) chatQuery(method, lens string, keys ...string) func(http.ResponseWriter, *http.Request, tenant) {
 	return func(w http.ResponseWriter, r *http.Request, t tenant) {
 		path, ok := chatLensPath(w, r, lens)
 		if !ok {
@@ -140,7 +150,7 @@ func (a *app) chatGet(lens string, keys ...string) func(http.ResponseWriter, *ht
 		if len(q) > 0 {
 			path += "?" + q.Encode()
 		}
-		a.chatRelay(w, r, t, http.MethodGet, path, lens, nil)
+		a.chatRelay(w, r, t, method, path, lens, nil)
 	}
 }
 
@@ -155,9 +165,9 @@ func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) f
 	}
 }
 
-// chatLensPath fills the Lens route's one path value from the request's, or answers 400.
+// chatLensPath fills the Lens route's path values from the request's, or answers 400.
 func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, bool) {
-	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID", "callID"} {
+	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID", "callID", "inviteID", "requestID"} {
 		pattern := "{" + name + "}"
 		if !strings.Contains(lens, pattern) {
 			continue
@@ -166,7 +176,7 @@ func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, 
 		if !ok {
 			return "", false
 		}
-		return strings.Replace(lens, pattern, url.PathEscape(v), 1), true
+		lens = strings.Replace(lens, pattern, url.PathEscape(v), 1)
 	}
 	return lens, true
 }

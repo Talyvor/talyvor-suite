@@ -415,6 +415,14 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPut, path: "/api/chat/devices/x1/voip", body: `{"token":"t"}`},                                                           // B68.82
 		{method: http.MethodPut, path: "/api/chat/devices/x1/push", body: `{"platform":"ios","token":"t","off":false}`},                              // B68.82
 		{method: http.MethodPut, path: "/api/chat/devices/x1/muted", body: `{"groups":[]}`},                                                          // B68.82
+		{method: http.MethodPost, path: "/api/chat/groups/x1/roles", body: `{"device_id":"d1","person":"cp_1","role":"admin"}`},                      // B68.84
+		{method: http.MethodPut, path: "/api/chat/groups/x1/profile", body: `{"device_id":"d1","name":"bg"}`},                                        // B68.84
+		{method: http.MethodPost, path: "/api/chat/groups/x1/agents", body: `{"device_id":"d1","agent_id":"a1"}`},                                    // B68.84
+		{method: http.MethodPost, path: "/api/chat/groups/x1/invites", body: `{"device_id":"d1","days":7,"uses":1}`},                                 // B68.84
+		{method: http.MethodDelete, path: "/api/chat/groups/x1/invites/x1"},                                                                          // B68.84
+		{method: http.MethodPost, path: "/api/chat/groups/x1/join-requests/x1/decline", body: `{"device_id":"d1"}`},                                  // B68.84
+		{method: http.MethodPost, path: "/api/chat/invites/open", body: `{"token":"t"}`},                                                             // B68.84
+		{method: http.MethodPost, path: "/api/chat/invites/join", body: `{"token":"t"}`},                                                             // B68.84
 		{method: http.MethodDelete, path: "/api/chat/blocks/x1"},                                                                                     // B68.75
 		// B22.10 — money between owners.
 		{method: http.MethodPut, path: "/api/agents/x1/handle", body: `{"handle":"acme"}`},

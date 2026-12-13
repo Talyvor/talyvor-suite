@@ -31,14 +31,14 @@ const (
 // chatPass503Key marks a request whose route passes Lens's 503 on as it is (chatRelayWith).
 type chatPass503Key struct{}
 
-// chatCallsOff passes Lens's 503 on to the phone as it is, for a call route.
+// chatCallsOff passes Lens's 503 on to the phone as it is, for a call route and B68.84's group routes.
 func chatCallsOff(next func(http.ResponseWriter, *http.Request, tenant)) func(http.ResponseWriter, *http.Request, tenant) {
 	return func(w http.ResponseWriter, r *http.Request, t tenant) {
 		next(w, r.WithContext(context.WithValue(r.Context(), chatPass503Key{}, true)), t)
 	}
 }
 
-// chatPasses503 is true on a call route.
+// chatPasses503 is true on a call route or a group route (B68.84).
 func chatPasses503(r *http.Request) bool {
 	on, _ := r.Context().Value(chatPass503Key{}).(bool)
 	return on
