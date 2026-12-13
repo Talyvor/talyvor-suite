@@ -6,7 +6,7 @@ import { cn, inlineLink } from '@talyvor/ui'
 import { agentBankApi } from '../agentBankApi'
 import { MONEY_ACCOUNTS_KEY } from '../Invoices'
 import { QrCode } from '../AgentMoneyWallet'
-import { currencySign } from '../AgentThread'
+import { currencySign, dayPill } from '../AgentThread'
 import { chatApi, type ChatPerson } from './chatApi'
 import * as webChat from './webChat'
 import type { ChatView, Line, MediaSaid, Said } from './webChat'
@@ -15,6 +15,8 @@ import type { ChatView, Line, MediaSaid, Said } from './webChat'
 // them, in Chats' right-hand pane (CHAT-DESIGN.md sections 2 and 8). This browser is a linked device: until the phone
 // links it, the pane shows the code to scan ("wb sheet:linkWeb"). Words from texts-light.json ("wb home:dana", "wb
 // home:lisbon"). Money in a person's chat is today's pay-a-person, unchanged, opened from Money.
+// B57.262 — in Pocket, as the agent's thread (B68.9) and talyvor-chat's person and group shots draw them: a day pill
+// before each day's first line, two ticks on what you sent, and a short chat sitting at the bottom, by the composer.
 
 export const CONTACTS_KEY = ['chat-contacts'] as const
 export const LINKED_KEY = ['chat-linked'] as const
@@ -190,6 +192,27 @@ function MediaLine({ said, mine }: { said: MediaSaid; mine: boolean }) {
   )
 }
 
+/** The lines with a day pill ("Today", "Yesterday", "12 Nov") before the first line of each day. */
+export function linesByDay(lines: Line[], now: Date = new Date()): ({ day: string; key: string } | { line: Line; key: string })[] {
+  const rows: ({ day: string; key: string } | { line: Line; key: string })[] = []
+  let last = ''
+  for (const line of lines) {
+    const day = dayPill(line.at, now)
+    if (day !== last) rows.push({ day, key: `day:${line.key}` })
+    last = day
+    rows.push({ line, key: line.key })
+  }
+  return rows
+}
+
+function DayPill({ day }: { day: string }) {
+  return (
+    <p data-testid="people-day" className="mx-auto rounded-pill bg-cloud px-3 py-1 text-micro font-semibold text-ink-2 shadow-edge">
+      {day}
+    </p>
+  )
+}
+
 function Bubble({ line, name }: { line: Line; name?: string }) {
   if (line.from === 'talyvor')
     return (
@@ -205,6 +228,11 @@ function Bubble({ line, name }: { line: Line; name?: string }) {
         {'media' in line.said ? <MediaLine said={line.said} mine={mine} /> : <p className="whitespace-pre-wrap break-words">{saidPreview(line.said)}</p>}
         <span className={cn('justify-self-end font-figure text-micro', mine ? 'text-on-primary opacity-75' : 'text-ink-3')}>
           {new Date(line.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+          {mine ? (
+            <span aria-label="Sent" className="ml-1 inline-flex align-middle">
+              <Icon name="ticks" size={14} />
+            </span>
+          ) : null}
         </span>
       </div>
     </div>
@@ -307,9 +335,18 @@ function Thread({ chat, people, lock, header, money, name }: { chat: ChatView | 
   return (
     <section data-design="pocket" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-testid="people-thread">
       {header}
-      <div ref={scroller} className="grid min-h-0 flex-1 content-start gap-1.75 overflow-y-auto pb-2 pr-1" data-testid="people-lines">
-        <LockLine>{lock}</LockLine>
-        {!chat ? <Shapes rows={3} /> : chat.lines.map((l) => <Bubble key={l.key} line={l} name={chat.kind === 'group' && l.from === 'them' ? nameOf(l.who) : undefined} />)}
+      <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2 pr-1" data-testid="people-lines">
+        {/* mt-auto takes only the room a short chat leaves, so a long one still scrolls to its first line. */}
+        <div className="mt-auto grid gap-1.75" data-testid="people-lines-end">
+          <LockLine>{lock}</LockLine>
+          {!chat ? (
+            <Shapes rows={3} />
+          ) : (
+            linesByDay(chat.lines).map((r) =>
+              'day' in r ? <DayPill key={r.key} day={r.day} /> : <Bubble key={r.key} line={r.line} name={chat.kind === 'group' && r.line.from === 'them' ? nameOf(r.line.who) : undefined} />,
+            )
+          )}
+        </div>
       </div>
       {chat && chat.left ? (
         <p className="text-center text-body text-ink-2">You are no longer in this chat.</p>
