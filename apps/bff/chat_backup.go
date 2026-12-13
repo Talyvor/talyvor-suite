@@ -71,6 +71,7 @@ func (a *app) handleChatBackup(w http.ResponseWriter, r *http.Request, t tenant)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/octet-stream")
 	}
+	chatDeviceToken(req, r)
 	resp, err := a.client.Do(req)
 	if err != nil {
 		log.Printf("bff: chat backup %s: lens unreachable", r.Method)

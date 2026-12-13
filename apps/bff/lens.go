@@ -422,6 +422,9 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/devices", a.requireChatPerson(chatGetOrPost(a.chatGet("/v1/chat/devices"), a.chatPost("/v1/chat/devices", chatDeviceBodyMax)), http.MethodGet, http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/revoke", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/revoke", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/key-packages", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/key-packages", chatKeyPackagesBodyMax), http.MethodPost))
+	// B50.75 — a device's own session with Lens (B50.73), its token sent on every call naming the device.
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/session/challenge", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/session/challenge", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/devices/{deviceID}/session", a.requireChatPerson(a.chatPost("/v1/chat/devices/{deviceID}/session", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/devices/{deviceID}/welcomes", a.requireChatPerson(a.chatGet("/v1/chat/devices/{deviceID}/welcomes", "after"), http.MethodGet))
 	a.mux.HandleFunc("/api/chat/people/{userID}/devices", a.requireChatPerson(a.chatGet("/v1/chat/people/{userID}/devices"), http.MethodGet))
 	a.mux.HandleFunc("/api/chat/people/{userID}/key-packages/claim", a.requireChatPerson(a.chatPost("/v1/chat/people/{userID}/key-packages/claim", chatSmallBodyMax), http.MethodPost))

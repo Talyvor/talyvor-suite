@@ -393,6 +393,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/devices", body: `{"name":"n","signature_key":"c2s","credential":"Y3I","challenge":"c"}`},          // B68.71
 		{method: http.MethodPost, path: "/api/chat/devices/x1/revoke"},                                                                               // B68.71
 		{method: http.MethodPost, path: "/api/chat/devices/x1/key-packages", body: `{"key_packages":["a3A"]}`},                                       // B68.71
+		{method: http.MethodPost, path: "/api/chat/devices/x1/session/challenge"},                                                                    // B50.75
+		{method: http.MethodPost, path: "/api/chat/devices/x1/session", body: `{"challenge":"c","signature":"c2ln"}`},                                // B50.75
 		{method: http.MethodPost, path: "/api/chat/people/x1/key-packages/claim"},                                                                    // B68.71
 		{method: http.MethodPost, path: "/api/chat/groups", body: `{"device_id":"d1","group_id":"Z3I"}`},                                             // B68.71
 		{method: http.MethodPost, path: "/api/chat/groups/x1/messages", body: `{"device_id":"d1","message":"bQ"}`},                                   // B68.71
