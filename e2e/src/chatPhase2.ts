@@ -69,7 +69,7 @@ const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 /** What the evidence may show of a call: never a session or media token, a link's token, a recovery code or a signature. */
 export function redact(text: string): string {
   return text
-    .replace(/"(token|link|recovery_code|signature|challenge)":"[^"]*"/g, '"$1":"…"')
+    .replace(/"(token|link|recovery_code|signature|challenge)"\s*:\s*"(?:[^"\\]|\\.)*("|$)/g, '"$1":"…"')
     .replace(/(invites\/)[A-Za-z0-9_-]{16,}/g, '$1…')
 }
 
@@ -91,7 +91,7 @@ export class Traffic {
     if (body !== undefined) this.bodies.push(Buffer.from(JSON.stringify(body)))
     const r = await this.wire.json(user, method, path, body, headers)
     this.bodies.push(Buffer.from(r.text))
-    this.ctx.evidence.push({ note: redact(`${method} ${path.split('?')[0]}`), answer: redact(`${r.status} ${r.text.slice(0, 300)}`) })
+    this.ctx.evidence.push({ note: redact(`${method} ${path.split('?')[0]}`), answer: `${r.status} ${redact(r.text).slice(0, 300)}` })
     let value: T | undefined
     try {
       value = JSON.parse(r.text) as T
@@ -147,7 +147,7 @@ export class Tester {
 
   async must<T>(method: string, path: string, body: unknown, ok: number[], what: string): Promise<T> {
     const r = await this.ask<T>(method, path, body)
-    if (!ok.includes(r.status) || r.value === undefined) throw new Wrong(`${what}: Lens answered ${r.status} ${redact(r.text.slice(0, 300))}`)
+    if (!ok.includes(r.status) || r.value === undefined) throw new Wrong(`${what}: Lens answered ${r.status} ${redact(r.text).slice(0, 300)}`)
     return r.value
   }
 
@@ -409,7 +409,7 @@ export async function inviteLinkRun(ctx: ScenarioCtx, deps?: ChatDeps): Promise<
     if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return fail(`an invite link ends in its 32-character token; Lens made one ending in ${token.length} characters`)
     const signedOut = { ...a.user, token: '' }
     const before = await t.ask<{ name: string }>(signedOut, 'GET', `/v1/public/chat-invites/${token}`)
-    if (before.status !== 200 || before.value?.name !== a.name) return fail(`the link must open signed out with ${a.name}'s name; it answered ${before.status} ${redact(before.text.slice(0, 200))}`)
+    if (before.status !== 200 || before.value?.name !== a.name) return fail(`the link must open signed out with ${a.name}'s name; it answered ${before.status} ${redact(before.text).slice(0, 200)}`)
     const used = await b.must<{ person: { id: string } }>('POST', `/v1/chat/invites/${token}/use`, {}, [200, 201], `${b.name} uses the link`)
     if (used.person?.id !== a.id) return fail(`using the link must make ${b.name} ${a.name}'s contact; it answered ${redact(JSON.stringify(used))}`)
     if (!(await contactsOf(a)).includes(b.id) || !(await contactsOf(b)).includes(a.id)) return fail(`after ${b.name} used the link, each must be the other's contact`)
