@@ -1,8 +1,10 @@
 import { ApiError } from '../../../lib/api'
+import type { ChatDeviceSession } from './deviceSession'
 
 // chatApi.ts — B68.56: what this browser's chat device says to Lens, through the BFF (apps/bff/chat_devices.go, the
 // people and media routes of B68.75, and B68.55's pairing). Only public keys, key packages, MLS ciphertext and sealed
-// media travel: the device's private keys never do. Bodies are never logged.
+// media travel: the device's private keys never do. Bodies are never logged. A call naming this browser's device goes
+// through its ChatDeviceSession (B50.75), which sends the device's session token Lens asks for since B50.73.
 
 export class ChatApiError extends ApiError {
   constructor(
@@ -14,8 +16,8 @@ export class ChatApiError extends ApiError {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
+async function call<T>(method: string, path: string, body?: unknown, device?: ChatDeviceSession): Promise<T> {
+  const res = await (device ? device.fetch.bind(device) : fetch)(path, {
     method,
     headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -33,8 +35,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return (await res.json()) as T
 }
 
-async function bytes(method: string, path: string, body: Uint8Array | undefined, headers: Record<string, string>): Promise<Response> {
-  const res = await fetch(path, { method, headers, body: body as Uint8Array<ArrayBuffer> | undefined })
+async function bytes(device: ChatDeviceSession, method: string, path: string, body: Uint8Array | undefined, headers: Record<string, string>): Promise<Response> {
+  const res = await device.fetch(path, { method, headers, body: body as Uint8Array<ArrayBuffer> | undefined })
   if (!res.ok) throw new ChatApiError(res.status, path, '')
   return res
 }
@@ -66,27 +68,38 @@ export const chatApi = {
   uploadKeyPackages: (id: string, keyPackages: string[]) => call<{ held: number }>('POST', `/api/chat/devices/${e(id)}/key-packages`, { key_packages: keyPackages }),
   peopleDevices: (person: string) => call<ChatPeople>('GET', `/api/chat/people/${e(person)}/devices`),
   claimKeyPackages: (person: string) => call<ChatPeople>('POST', `/api/chat/people/${e(person)}/key-packages/claim`, {}),
-  createGroup: (device: string, group: string) => call<{ epoch: number }>('POST', '/api/chat/groups', { device_id: device, group_id: group }),
-  post: (device: string, group: string, message: string, welcome?: string, media?: string[]) =>
-    call<{ seq: number; epoch: number }>('POST', `/api/chat/groups/${e(group)}/messages`, {
-      device_id: device,
-      message,
-      ...(welcome ? { welcome } : {}),
-      ...(media?.length ? { media } : {}),
-    }),
-  messages: (device: string, group: string, after: number) =>
-    call<{ epoch: number; messages: ChatGroupMessage[] | null; more: boolean }>('GET', `/api/chat/groups/${e(group)}/messages?device_id=${e(device)}&after=${after}`),
-  welcomes: async (device: string, after: number) =>
-    (await call<{ welcomes: { id: number; welcome: string; sent_at: string }[] | null }>('GET', `/api/chat/devices/${e(device)}/welcomes?after=${after}`)).welcomes ?? [],
+  createGroup: (device: ChatDeviceSession, group: string) => call<{ epoch: number }>('POST', '/api/chat/groups', { device_id: device.deviceId, group_id: group }, device),
+  post: (device: ChatDeviceSession, group: string, message: string, welcome?: string, media?: string[]) =>
+    call<{ seq: number; epoch: number }>(
+      'POST',
+      `/api/chat/groups/${e(group)}/messages`,
+      {
+        device_id: device.deviceId,
+        message,
+        ...(welcome ? { welcome } : {}),
+        ...(media?.length ? { media } : {}),
+      },
+      device,
+    ),
+  messages: (device: ChatDeviceSession, group: string, after: number) =>
+    call<{ epoch: number; messages: ChatGroupMessage[] | null; more: boolean }>(
+      'GET',
+      `/api/chat/groups/${e(group)}/messages?device_id=${e(device.deviceId)}&after=${after}`,
+      undefined,
+      device,
+    ),
+  welcomes: async (device: ChatDeviceSession, after: number) =>
+    (await call<{ welcomes: { id: number; welcome: string; sent_at: string }[] | null }>('GET', `/api/chat/devices/${e(device.deviceId)}/welcomes?after=${after}`, undefined, device))
+      .welcomes ?? [],
   pair: (signatureKey: string, credential: string, ciphersuite: number) =>
     call<ChatWebPairing>('POST', '/api/chat/web-pairings', { ciphersuite, signature_key: signatureKey, credential }),
   pairing: (id: string) => call<ChatWebPairing>('GET', `/api/chat/web-pairings/${e(id)}`),
-  uploadMedia: async (device: string, sealed: Uint8Array) =>
-    (await (await bytes('POST', `/api/chat/media?device_id=${e(device)}`, sealed, { Accept: 'application/json', 'Content-Type': 'application/octet-stream' })).json()) as {
+  uploadMedia: async (device: ChatDeviceSession, sealed: Uint8Array) =>
+    (await (await bytes(device, 'POST', `/api/chat/media?device_id=${e(device.deviceId)}`, sealed, { Accept: 'application/json', 'Content-Type': 'application/octet-stream' })).json()) as {
       id: string
       token: string
       bytes: number
     },
-  media: async (device: string, id: string, token: string) =>
-    new Uint8Array(await (await bytes('GET', `/api/chat/media/${e(id)}?device_id=${e(device)}`, undefined, { Accept: 'application/octet-stream', 'Chat-Media-Token': token })).arrayBuffer()),
+  media: async (device: ChatDeviceSession, id: string, token: string) =>
+    new Uint8Array(await (await bytes(device, 'GET', `/api/chat/media/${e(id)}?device_id=${e(device.deviceId)}`, undefined, { Accept: 'application/octet-stream', 'Chat-Media-Token': token })).arrayBuffer()),
 }

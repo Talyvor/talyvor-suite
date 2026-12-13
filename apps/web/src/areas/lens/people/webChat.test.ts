@@ -286,10 +286,12 @@ describe('this browser as a linked chat device', () => {
   })
 
   it('sends its device session on every call naming it, opened with its own key, and opens a new one once when Lens ends it', async () => {
-    const theirs = phone(lens, 'dev_dana', 'cp_dana')
+    // A person no earlier test met: this module reads a person's devices at most once a minute.
+    const noor = { id: 'cp_noor', name: 'Noor Haddad', handle: 'noor', identity_checked: true }
+    const theirs = phone(lens, 'dev_noor', 'cp_noor')
     await linkThisBrowser()
     for (const d of lens.devices.filter((d) => d.user === 'cp_me')) theirs.trust(d)
-    const opened = await openPersonChat(dana.id, [dana])
+    const opened = await openPersonChat(noor.id, [noor])
     await send(opened.group, { t: 'text', words: 'Dinner came to $240.00' })
     expect(lens.refused).toEqual([])
     expect(lens.opened).toEqual(['dev_web'])
@@ -301,7 +303,7 @@ describe('this browser as a linked chat device', () => {
     lens.endSessions()
     theirs.join()
     theirs.say(opened.group, 'Sending my half now')
-    const [chat] = await syncChats([dana])
+    const [chat] = await syncChats([noor])
     expect(lens.refused).toHaveLength(1)
     expect(lens.opened).toEqual(['dev_web', 'dev_web'])
     expect(chat.lines.map((l) => l.said)).toContainEqual({ t: 'text', words: 'Sending my half now' })

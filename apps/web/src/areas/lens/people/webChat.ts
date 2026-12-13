@@ -1,6 +1,7 @@
 import { CIPHERSUITE, loadMls, Mls, Op } from './mls'
 import { eraseVault, keep, kept, seal, unseal } from './keyVault'
 import { chatApi, type ChatPeople, type ChatPerson } from './chatApi'
+import { ChatDeviceSession } from './deviceSession'
 
 // webChat.ts — B68.56: encrypted chats with people and groups in the browser, as the phone has them (talyvor-mobile
 // src/chat-device.ts and src/person-chat.ts, B68.28 and B68.30), on the same crate built to WebAssembly (mls.ts). This
@@ -102,6 +103,34 @@ async function withDevice<T>(f: (mls: Mls, id: string, store: Store) => Promise<
   })
 }
 
+/** Signs Lens's session challenge with this browser's device key, in the WebAssembly: the key never leaves it. */
+async function signSession(challenge: string, deviceId: string): Promise<Uint8Array> {
+  const state = await unseal(STATE)
+  if (!state) throw notLinked()
+  await loadMls()
+  const mls = new Mls()
+  try {
+    mls.call(Op.load, [state])
+    return mls.call(Op.signSession, [utf8(challenge), utf8(deviceId)])[0]
+  } finally {
+    mls.free()
+  }
+}
+
+// This browser's device session with Lens (B50.73): its token stays in this object, in memory only.
+let session: ChatDeviceSession | null = null
+function deviceSession(id: string): ChatDeviceSession {
+  if (session?.deviceId !== id) session = new ChatDeviceSession(id, signSession)
+  return session
+}
+
+/** Forgets this browser's device: its keys, its history and its session. */
+async function forgetDevice() {
+  session?.forget()
+  session = null
+  await eraseVault()
+}
+
 /** Gives Lens more one-time key packages when it holds few, and the last-resort one when it has none. */
 async function keepKeyPackages(mls: Mls, id: string) {
   const mine = (await chatApi.devices()).find((d) => d.id === id)
@@ -120,7 +149,7 @@ export async function isLinked(): Promise<boolean> {
   if (!id) return false
   const mine = (await chatApi.devices()).find((d) => d.id === id)
   if (!mine || mine.revoked_at) {
-    await locked(eraseVault)
+    await locked(forgetDevice)
     return false
   }
   return true
@@ -138,7 +167,7 @@ export function startLink() {
     try {
       mls.call(Op.create, [crypto.getRandomValues(new Uint8Array(16))])
       const [, signatureKey, credential] = mls.call(Op.who)
-      await eraseVault()
+      await forgetDevice()
       await seal(STATE, mls.call(Op.save)[0])
       return await chatApi.pair(b64(signatureKey), b64(credential), CIPHERSUITE)
     } finally {
@@ -176,7 +205,7 @@ export async function checkLink(pairingId: string): Promise<'waiting' | 'linked'
 export async function unlink() {
   const id = await kept(DEVICE)
   if (id) await chatApi.revokeDevice(id)
-  await locked(eraseVault)
+  await locked(forgetDevice)
 }
 
 // Lens rate-limits reading the key directory, so a person's devices are read at most once a minute.
@@ -254,7 +283,7 @@ const when = (at: string | null) => (at && Date.parse(at) <= Date.now() + 60_000
 async function readChat(mls: Mls, id: string, group: string, chat: Chat, whose: Map<string, string>) {
   for (let more = true; more && !chat.left; ) {
     const before = chat.after
-    const page = await chatApi.messages(id, group, chat.after)
+    const page = await chatApi.messages(deviceSession(id), group, chat.after)
     for (const m of page.messages ?? []) {
       chat.after = m.seq
       let out: Uint8Array[]
@@ -290,7 +319,7 @@ export function syncChats(people: ChatPerson[]): Promise<ChatView[]> {
   return withDevice(async (mls, id, store) => {
     let { whose } = await trustEveryone(mls, people)
     let fresh = false
-    for (const w of await chatApi.welcomes(id, store.welcomes)) {
+    for (const w of await chatApi.welcomes(deviceSession(id), store.welcomes)) {
       store.welcomes = w.id
       // A refused Welcome can still have used up this browser's key package inside OpenMLS: the state goes back as it was.
       const before = mls.call(Op.save)[0]
@@ -336,7 +365,7 @@ function claimTheirChat(store: Store, person: string, whose: Map<string, string>
 async function commitAdd(mls: Mls, id: string, group: string, packages: Uint8Array[]) {
   const [commit, welcome] = mls.call(Op.addMembers, [unb64(group), ...packages])
   try {
-    await chatApi.post(id, group, b64(commit), welcome ? b64(welcome) : undefined)
+    await chatApi.post(deviceSession(id), group, b64(commit), welcome ? b64(welcome) : undefined)
   } catch (err) {
     mls.call(Op.discardPendingCommit, [unb64(group)])
     throw err
@@ -362,7 +391,7 @@ export function openPersonChat(person: string, people: ChatPerson[]): Promise<Ch
       for (const d of mine) mls.call(Op.trust, [unb64(d.credential), unb64(d.signature_key)])
       const [group] = mls.call(Op.createGroup)
       const g = b64(group)
-      await chatApi.createGroup(id, g)
+      await chatApi.createGroup(deviceSession(id), g)
       await commitAdd(mls, id, g, [...claimed, ...mine].map((d) => unb64(d.key_package!)))
       store.chats[g] = { after: 0, lines: [], read: 0, members: mls.call(Op.members, [group]).map(b64) }
       known = store.people[person] = { group: g, devices: theirs }
@@ -401,7 +430,7 @@ export function send(group: string, said: Exclude<Said, { t: 'device' | 'unknown
     if (!chat || chat.left) throw new Error('You are no longer in this chat.')
     const at = new Date().toISOString()
     const [message] = mls.call(Op.encrypt, [unb64(group), utf8(JSON.stringify({ v: 1, at, ...said }))])
-    const { seq } = await chatApi.post(id, group, b64(message), undefined, 'media' in said ? [said.media.id] : undefined)
+    const { seq } = await chatApi.post(deviceSession(id), group, b64(message), undefined, 'media' in said ? [said.media.id] : undefined)
     const line: Line = { key: `s${seq}`, at, from: 'me', said }
     chat.lines.push(line)
     return line
@@ -433,7 +462,7 @@ export async function sendFile(group: string, file: File): Promise<Line> {
   const { sealed, key } = await sealMedia(bytes)
   const id = await kept(DEVICE)
   if (!id) throw notLinked()
-  const up = await chatApi.uploadMedia(id, sealed)
+  const up = await chatApi.uploadMedia(deviceSession(id), sealed)
   const media = { id: up.id, token: up.token, key, bytes: bytes.length }
   if (file.type.startsWith('image/')) {
     const size = await imageSize(file)
@@ -457,5 +486,5 @@ async function imageSize(file: File): Promise<{ width: number; height: number }>
 export async function openMedia(media: Media): Promise<Uint8Array> {
   const id = await kept(DEVICE)
   if (!id) throw notLinked()
-  return openSealed(await chatApi.media(id, media.id, media.token), media.key)
+  return openSealed(await chatApi.media(deviceSession(id), media.id, media.token), media.key)
 }

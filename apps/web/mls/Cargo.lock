@@ -1834,7 +1834,7 @@ dependencies = [
 [[package]]
 name = "talyvor-mls"
 version = "0.1.0"
-source = "git+https://github.com/Talyvor/talyvor-mobile?rev=555193034b94ae9bd9fb27a46576996bd5d021a6#555193034b94ae9bd9fb27a46576996bd5d021a6"
+source = "git+https://github.com/Talyvor/talyvor-mobile?rev=785fdaf527e8ba25c71a06fe0f8b8038e30b77a7#785fdaf527e8ba25c71a06fe0f8b8038e30b77a7"
 dependencies = [
  "jni",
  "openmls",

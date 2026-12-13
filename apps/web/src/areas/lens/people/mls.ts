@@ -26,6 +26,8 @@ export const Op = {
   exportSecret: 17,
   members: 18,
   epoch: 19,
+  /** [challenge, device id] → [signature]: the device's Ed25519 signature opening its session with Lens (B50.73). */
+  signSession: 26,
 } as const
 
 /** RFC 9420 suite 1, MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519: the crate's only one. */
