@@ -93,7 +93,7 @@ export function stayLine(it: PlanItem): string {
     : "Taxes and fees in";
 }
 
-const KIND_ICON: Record<string, IconName> = {
+export const KIND_ICON: Record<string, IconName> = {
   stays: "home",
   flights: "globe",
   events: "invoices",
@@ -371,9 +371,12 @@ export function planSub(plan: Plan): string {
 export function PlanCard({
   plan,
   onOpen,
+  onShare,
 }: {
   plan: Plan;
   onOpen: (o: ThreadPlanOption) => void;
+  /** B69.29 — opens "Share this plan". */
+  onShare?: (plan: Plan) => void;
 }) {
   const chosen = (plan.items ?? []).filter((i) => i.state === "chosen");
   const byDay = new Map<string, PlanItem[]>();
@@ -505,6 +508,15 @@ export function PlanCard({
           {`These prices hold until ${clock(holds)}.`}
         </p>
       ) : null}
+      {onShare && plan.status !== "cancelled" ? (
+        <Button
+          variant="secondary"
+          icon={<Icon name="send" size={16} />}
+          onClick={() => onShare(plan)}
+        >
+          Share this plan
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -545,12 +557,15 @@ export function OptionPanel({
   agentName,
   onClose,
   onAsk,
+  onShare,
 }: {
   o: ThreadPlanOption;
   agentId: string;
   agentName: string;
   onClose: () => void;
   onAsk: (words: string) => void;
+  /** B69.29 — Share on an option shares the plan it belongs to. */
+  onShare?: (plan: Plan) => void;
 }) {
   const [comparing, setComparing] = useState(false);
   const plan = usePlan(o.plan_id);
@@ -648,7 +663,7 @@ export function OptionPanel({
               Put in the plan
             </Button>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 wide:grid-cols-3">
             <Button
               variant="secondary"
               disabled={!others.length}
@@ -656,6 +671,14 @@ export function OptionPanel({
             >
               Compare
             </Button>
+            {onShare && plan.data ? (
+              <Button
+                variant="secondary"
+                onClick={() => plan.data && onShare(plan.data)}
+              >
+                Share
+              </Button>
+            ) : null}
             {chosen ? null : (
               <Button
                 variant="secondary"

@@ -134,6 +134,8 @@ const NOT_AN_EMPTY_STATE: Record<string, string> = {
 // by the same two rules. Left declared rather than deleted so the DISTINCTION between the two kinds
 // of exemption survives — the comment above says why collapsing them hides which is which.
 const NO_NEXT_ACTION: Record<string, string> = {
+  'Nothing is in the plan yet.':
+    'B69.29 — a shared plan with nothing chosen, on the page outside Talyvor (SharedPlan.tsx). The reader has no account and the page is read-only by design: only the plan’s owner chooses, in the agent’s chat, and “Join in Talyvor” is on the page beneath.',
   'No capability asks for terms on this deployment yet.':
     'B57.42 — Capability terms (CapabilityTerms.tsx) when Talyvor has published no terms: terms are written and published by Talyvor, so there is nothing the owner can do to put one here.',
   'Nothing moved in this period.':

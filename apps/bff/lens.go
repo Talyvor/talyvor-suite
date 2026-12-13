@@ -581,6 +581,10 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/plans/{id}", a.requireTenant(a.handlePlan))
 	a.mux.HandleFunc("/api/plans/{id}/items/{itemID}", a.requireTenant(a.handlePlanItem))
 	a.mux.HandleFunc("/api/plans/{id}/compare", a.requireTenant(a.handlePlanCompare))
+	// B69.29 — a plan shared by link, and the page outside Talyvor a person opens signed out (Lens B69.4). See plan_shares.go.
+	a.mux.HandleFunc("/api/plans/{id}/shares", a.requireTenant(a.handlePlanShares))
+	a.mux.HandleFunc("/api/public/plans/{token}", a.publicPlanShare())
+	a.mux.Handle("/plan/{token}", a.planPage())
 	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
 	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
 	// B69.28 — connect a service to an agent, and its services on the agent card (Lens B69.1).

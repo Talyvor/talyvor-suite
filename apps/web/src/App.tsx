@@ -85,6 +85,7 @@ import { RoomsArea } from './areas/rooms/Rooms'
 import { TrackArea } from './areas/track/TrackArea'
 import { PublicBoard } from './areas/board/PublicBoard'
 import { SharedChat } from './areas/share/SharedChat'
+import { SharedPlan } from './areas/share/SharedPlan'
 import { SharedDocsPage } from './areas/share/SharedDocsPage'
 import { DocsArea } from './areas/docs/DocsArea'
 import { OperatorTax } from './areas/lens/OperatorTax'
@@ -958,7 +959,7 @@ function ConsoleShell() {
  */
 const PUBLIC_PATHS = [
   '/marketing/*', '/pricing', '/your-money', DOCUMENTATION_PATH, CLAUDE_CONNECTOR_PATH, '/privacy', '/terms', '/signup', '/signup/key', '/signup/confirm', '/accounts/new', '/accounts/new/confirm', '/signin',
-  '/board/:token', '/share/:token', '/pay/:token', '/docs/s/:token',
+  '/board/:token', '/share/:token', '/pay/:token', '/docs/s/:token', '/plan/:token',
 ]
 
 /** Every path the app routes, public and console, and the retired /earnings address. */
@@ -1082,6 +1083,9 @@ export function App() {
             {/* B28.447 — a Docs page its admin shared as a link, read by anyone holding it. Outside the gate for the same
                 reason. Read-only — see areas/share/SharedDocsPage.tsx. */}
             <Route path="/docs/s/:token" element={<SharedDocsPage />} />
+            {/* B69.29 — a plan its owner shared as a link, opened by anyone holding it until it is switched off. Outside
+                the gate: the reader has no account. Read-only — see areas/share/SharedPlan.tsx. */}
+            <Route path="/plan/:token" element={<SharedPlan />} />
             <Route
               path="/*"
               element={

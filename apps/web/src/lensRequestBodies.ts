@@ -372,6 +372,16 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "readGrant := func(w http.ResponseWriter, req *http.Request) (economy.ServiceGrant, *passkey.Assertion, bool) {",
     subject: "lensAgentServiceGrantBody",
   },
+  // B69.29 — the owner switches a plan's link on, or changes what its page shows (Lens B69.4).
+  {
+    route: "POST /v1/workspaces/{wsID}/plans/{planID}/shares",
+    file: "apps/bff/plan_shares.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]bool{"prices": *in.Prices, "who": *in.Who})',
+    upstreamFile: "internal/economy/plan_shares.go",
+    upstreamAnchor: "type PlanShareFields struct",
+    subject: "lensPlanShareBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",
