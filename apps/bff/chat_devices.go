@@ -85,6 +85,11 @@ func (a *app) chatNotPerson(r *http.Request) bool {
 
 // chatPost is a POST to Lens's route lens, its body read up to max and sent as it is.
 func (a *app) chatPost(lens string, max int64) func(http.ResponseWriter, *http.Request, tenant) {
+	return a.chatSend(http.MethodPost, lens, max)
+}
+
+// chatSend is method to Lens's route lens, its body read up to max and sent as it is.
+func (a *app) chatSend(method, lens string, max int64) func(http.ResponseWriter, *http.Request, tenant) {
 	return func(w http.ResponseWriter, r *http.Request, t tenant) {
 		path, ok := chatLensPath(w, r, lens)
 		if !ok {
@@ -100,7 +105,7 @@ func (a *app) chatPost(lens string, max int64) func(http.ResponseWriter, *http.R
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the body could not be read"})
 			return
 		}
-		a.chatRelay(w, r, t, http.MethodPost, path, lens, body)
+		a.chatRelay(w, r, t, method, path, lens, body)
 	}
 }
 
@@ -124,7 +129,7 @@ func (a *app) chatGet(lens string, keys ...string) func(http.ResponseWriter, *ht
 	}
 }
 
-// chatGetOrPost is one path with both: a GET to Lens's route as chatGet, a POST as chatPost.
+// chatGetOrPost is one path with both: a GET to Lens's route as chatGet, any other method the route serves as send.
 func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) func(http.ResponseWriter, *http.Request, tenant) {
 	return func(w http.ResponseWriter, r *http.Request, t tenant) {
 		if r.Method == http.MethodGet {
@@ -137,7 +142,7 @@ func chatGetOrPost(get, post func(http.ResponseWriter, *http.Request, tenant)) f
 
 // chatLensPath fills the Lens route's one path value from the request's, or answers 400.
 func chatLensPath(w http.ResponseWriter, r *http.Request, lens string) (string, bool) {
-	for _, name := range []string{"deviceID", "userID", "groupID"} {
+	for _, name := range []string{"deviceID", "userID", "groupID", "personID", "mediaID"} {
 		pattern := "{" + name + "}"
 		if !strings.Contains(lens, pattern) {
 			continue
