@@ -398,6 +398,14 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/web-pairings/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                          // B68.56
 		{method: http.MethodPut, path: "/api/chat/backup", body: "sealed"},                                                                           // B68.73
 		{method: http.MethodDelete, path: "/api/chat/backup"},                                                                                        // B68.73
+		{method: http.MethodPost, path: "/api/chat/media", body: `sealed`},                                                                           // B68.75
+		{method: http.MethodPut, path: "/api/chat/me", body: `{"handle":"bea"}`},                                                                     // B68.75
+		{method: http.MethodPost, path: "/api/chat/people/find", body: `{"handle":"bea"}`},                                                           // B68.75
+		{method: http.MethodPost, path: "/api/chat/contacts", body: `{"person":"cp_1"}`},                                                             // B68.75
+		{method: http.MethodPost, path: "/api/chat/contacts/x1/accept"},                                                                              // B68.75
+		{method: http.MethodPost, path: "/api/chat/contacts/x1/decline"},                                                                             // B68.75
+		{method: http.MethodPost, path: "/api/chat/blocks", body: `{"person":"cp_1"}`},                                                               // B68.75
+		{method: http.MethodDelete, path: "/api/chat/blocks/x1"},                                                                                     // B68.75
 		// B22.10 — money between owners.
 		{method: http.MethodPut, path: "/api/agents/x1/handle", body: `{"handle":"acme"}`},
 		{method: http.MethodPost, path: "/api/agents/x1/send", body: `{"to":"@bea","amount_ulxc":1,"memo":""}`},

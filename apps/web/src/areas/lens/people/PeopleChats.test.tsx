@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App, queryClient } from '../../../App'
 import { populatedBff, settleQueries } from '../../../populatedBff'
 import type { ChatView, Line } from './webChat'
-import { chatDevice } from './PeopleChats'
+import { chatDevice, openedType } from './PeopleChats'
 
 // B68.56 — People and Groups on Chats (CHAT-DESIGN.md sections 2 and 8, screens 4 and 6 on the web), drawn from what
 // this browser's chat device opened (webChat.ts, tested end to end in webChat.test.ts and against the phone's build in
@@ -138,5 +138,12 @@ describe('encrypted chats with people and groups on the web (B68.56)', () => {
     const chat = await screen.findByTestId('group-chat')
     expect(within(chat).getByTestId('people-first-line').textContent).toBe('Messages between the people here are end-to-end encrypted. Talyvor can’t read them.')
     expect(within(chat).getByTestId('people-bubble').textContent).toContain('Luca')
+  })
+
+  it('opens a received file as bytes to save, never as the page type its sender named', () => {
+    const media = { id: 'm1', token: 't1', key: 'k'.repeat(43), bytes: 10 }
+    expect(openedType({ t: 'file', media, name: 'invoice.html', type: 'text/html' })).toBe('application/octet-stream')
+    expect(openedType({ t: 'file', media, name: 'logo.svg', type: 'image/svg+xml' })).toBe('application/octet-stream')
+    expect(openedType({ t: 'photo', media, width: 1, height: 1 })).toBe('image/jpeg')
   })
 })

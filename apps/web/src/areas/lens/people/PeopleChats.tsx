@@ -156,14 +156,19 @@ function LockLine({ children }: { children: string }) {
   )
 }
 
+/** The type an opened photo, voice note or file is given here. A file is only ever bytes to save: the type its sender
+ * named (text/html, image/svg+xml) would make it a page of this app's own, so it is never used. */
+export function openedType(said: MediaSaid): string {
+  return said.t === 'photo' ? 'image/jpeg' : said.t === 'voice' ? 'audio/mp4' : 'application/octet-stream'
+}
+
 /** A photo, a voice note or a file: fetched and opened in this browser when pressed. */
 function MediaLine({ said, mine }: { said: MediaSaid; mine: boolean }) {
   const [url, setUrl] = useState<string | null>(null)
   const open = useMutation({
     mutationFn: async () => {
       const bytes = await chatDevice.openMedia(said.media)
-      const type = said.t === 'file' ? said.type : said.t === 'photo' ? 'image/jpeg' : 'audio/mp4'
-      return URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }))
+      return URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: openedType(said) }))
     },
     onSuccess: setUrl,
   })
