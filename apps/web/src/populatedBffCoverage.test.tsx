@@ -54,47 +54,28 @@ afterEach(() => {
   queryClient.clear()
 })
 
-// The two sweeps render every console address in turn, so their time grows with the console: at 4.86s
-// on CI against vitest's 5s default, one more request on /plans (B28.5) timed the first one out.
-const SWEEP_TIMEOUT_MS = 20_000
+// B54.47 — one case per address, not one case walking all of them. The two walks over every console address grew with
+// the console until one took 38 s on a loaded CI runner against its 20 s limit (B28.5 had already raised it from 5 s);
+// one address is a fraction of a second, so each case fits vitest's default with room, and a failure names its address.
+const ADDRESSES = CONSOLE_ROUTES.map((r) => addressOf(r.path))
 
 describe('the populated fixture answers what the console actually asks for', () => {
-  it('every request every address makes has a body — nothing falls through to 404', async () => {
-    const missing = new Map<string, string[]>()
-    for (const r of CONSOLE_ROUTES) {
-      const addr = addressOf(r.path)
-      const rec = await at(addr)
-      if (rec.unanswered.length) missing.set(addr, [...new Set(rec.unanswered)])
-      vi.restoreAllMocks()
-      cleanup()
-      queryClient.clear()
-    }
-    const lines = [...missing].map(([a, u]) => `  ${a}: ${u.join(', ')}`)
+  it.each(ADDRESSES)('every request %s makes has a body — nothing falls through to 404', async (addr) => {
+    const rec = await at(addr)
+    const missing = [...new Set(rec.unanswered)]
     expect(
-      lines,
-      'these requests fell through to 404, so those screens rendered their failure state and any ' +
-        'census taken under this fixture is measuring that:\n' + lines.join('\n'),
+      missing,
+      `these requests at ${addr} fell through to 404, so the screen rendered its failure state and any ` +
+        'census taken under this fixture is measuring that',
     ).toEqual([])
-  }, SWEEP_TIMEOUT_MS)
+  })
 
-  it('no address renders a failure state under it', async () => {
-    const faulted: string[] = []
-    for (const r of CONSOLE_ROUTES) {
-      const addr = addressOf(r.path)
-      await at(addr)
-      const main = document.querySelector('main')
-      if (main && within(main as HTMLElement).queryAllByText(FAULT).length > 0) {
-        faulted.push(`${addr}: ${within(main as HTMLElement).queryAllByText(FAULT).map((e) => e.textContent).join(' / ')}`)
-      }
-      vi.restoreAllMocks()
-      cleanup()
-      queryClient.clear()
-    }
-    expect(
-      faulted,
-      'address(es) still showing a failure state under the populated fixture:\n  ' + faulted.join('\n  '),
-    ).toEqual([])
-  }, SWEEP_TIMEOUT_MS)
+  it.each(ADDRESSES)('%s renders no failure state under it', async (addr) => {
+    await at(addr)
+    const main = document.querySelector('main')
+    const faults = main ? within(main as HTMLElement).queryAllByText(FAULT).map((e) => e.textContent) : []
+    expect(faults, `${addr} still shows a failure state under the populated fixture`).toEqual([])
+  })
 
   // ⚠ THE CONTROL ON THE CONTROL, AND ITS FIRST VERSION WAS WRONG IN A WAY WORTH KEEPING.
   //

@@ -21,13 +21,21 @@ export interface PressReport {
   dead: string[]
 }
 
-/** The loop, for any `mount` that puts a fresh screen in the document. `requests` counts what was sent. */
-export async function pressAll(mount: () => Promise<void>, requests: () => number): Promise<PressReport> {
+/**
+ * The loop, for any `mount` that puts a fresh screen in the document. `requests` counts what was sent. `only` picks which
+ * controls, by their place on the page, this call presses, so a long page can be pressed in parts (B54.47).
+ */
+export async function pressAll(
+  mount: () => Promise<void>,
+  requests: () => number,
+  only: (i: number) => boolean = () => true,
+): Promise<PressReport> {
   await mount()
   const names = controlsOf(document.body).map(controlName)
   cleanup()
   const report: PressReport = { pressed: 0, dead: [] }
   for (let i = 0; i < names.length; i++) {
+    if (!only(i)) continue
     await mount()
     const el = controlsOf(document.body)[i]
     const why = el && controlName(el) === names[i] ? notPressed(el) : 'not there on a fresh render'
