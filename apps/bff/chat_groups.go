@@ -9,7 +9,9 @@ package main
 //	GET    /api/chat/groups/{groupID}/events?device_id=&after=   who joined, left or became admin
 //	POST   /api/chat/groups/{groupID}/roles                      {"device_id","person","role"}: an admin makes one
 //	PUT    /api/chat/groups/{groupID}/profile                    {"device_id","name","picture"}: sealed, up to 128 KB
-//	POST   /api/chat/groups/{groupID}/agents                     {"device_id","agent_id"}: the owner adds their agent
+//	POST   /api/chat/groups/{groupID}/agents                     {"device_id","agent_id","who_may_ask"}: the owner adds their agent
+//	PUT    /api/chat/groups/{groupID}/agents/{agentID}           {"device_id","who_may_ask"}: B68.103, an admin approves an
+//	                                                             agent for everyone or its owner only (Lens B68.102)
 //	POST   /api/chat/groups/{groupID}/invites                    {"device_id","days","uses"}: an invite link
 //	GET    /api/chat/groups/{groupID}/invites?device_id=         the chat's live links, without their tokens
 //	DELETE /api/chat/groups/{groupID}/invites/{inviteID}?device_id=
