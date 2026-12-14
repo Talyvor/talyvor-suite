@@ -274,6 +274,19 @@ whole with no agent made. The used code is 410, and the builder takes the key on
 `test/chatPhase5.test.ts` FAILs them on an unsigned approval accepted, a code swapped twice, an email in userinfo, a wider
 code accepted, a code connecting twice and a key taken twice.
 
+## Included agent answers, one per reply turn (B68.106)
+
+`src/includedAnswers.ts` plays `included-answers` on a Solo tester of its own (user 9, launch area `plans`). The tester funds
+an agent with 246813 µLXC and reads the plan's `answers_included` and `answers_used` from Lens's plan route (the web's
+`GET /api/plan` passes them on). The agent then answers "What is the capital of Japan?" in its own thread (one model call,
+Tokyo), and, in an encrypted chat of only its owner and itself (asked once it has joined and posted its two opening lines),
+a question it can answer only by calling `agent_balance` first (two model calls). Its reply must name 246813, so the tool
+step is seen; a model that answers without the tool twice is a SKIP. Each turn must take exactly one answer and add no line
+to the agent's statement. Paused, the agent's next turn is refused by its rules, the owner's message carries the line saying
+so, and no answer is taken. It reads the ledger and the plan route only and never sets an allowance.
+`test/includedAnswers.test.ts` FAILs it on a second answer counted for a two-call turn, a refused turn counted and a turn
+that moves the balance.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its

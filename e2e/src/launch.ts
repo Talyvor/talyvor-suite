@@ -111,7 +111,11 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'penny-chat', 'pricing-approved',
     'pricing-board', 'pricing-truth', 'reading-pages', 'services-plans', 'site-truth', 'social-preview', 'waitlist-join', 'waitlist-referral', 'wallet-docs', 'wallet-hero', 'who-can-read',
   ],
-  plans: ['billing-return-pages', 'plan-agents-company', 'plan-agents-group', 'plan-change', 'plan-personal', 'plan-solo-free-exchange', 'pricing-studio-agents'],
+  plans: [
+    'billing-return-pages', 'plan-agents-company', 'plan-agents-group', 'plan-change', 'plan-personal', 'plan-solo-free-exchange', 'pricing-studio-agents',
+    // B68.106 — the plan's included agent answers, one per reply turn (B68.94, B68.100).
+    'included-answers',
+  ],
 
   marketplace: [
     'buyer-protection', 'buyer-tax-profile', 'company-payment', 'lineage', 'market-abuse', 'market-agent-commitment',

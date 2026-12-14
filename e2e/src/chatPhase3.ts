@@ -74,7 +74,7 @@ async function claimPackage(by: Tester, of: Tester): Promise<Uint8Array> {
 }
 
 /** `by`'s device adds the key package to the group: its Commit and Welcome to Lens. Answers Lens's status and words. */
-async function commitAdd(by: Tester, group: Uint8Array, keyPackage: Uint8Array): Promise<{ status: number; text: string }> {
+export async function commitAdd(by: Tester, group: Uint8Array, keyPackage: Uint8Array): Promise<{ status: number; text: string }> {
   const [commit, welcome] = await by.device().call(Op.addMembers, [group, keyPackage])
   const r = await by.ask('POST', `/v1/chat/groups/${b64(group)}/messages`, { device_id: by.deviceID, message: b64(commit), welcome: b64(welcome) })
   await by.device().call(r.status === 201 ? Op.mergePendingCommit : Op.discardPendingCommit, [group])
