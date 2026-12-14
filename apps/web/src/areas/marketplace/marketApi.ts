@@ -348,6 +348,8 @@ export interface UseRequest {
   model: string;
   input: string;
   variables: Record<string, string>;
+  /** B54.49 — the most this use may cost, in µUSD: the price the page showed. Lens refuses a use that costs more (B32.23). */
+  max_price_usd_micros?: number;
 }
 
 /** Lens market.CaseResult. */
@@ -1115,6 +1117,14 @@ export function variablesNamedIn(err: unknown): string[] {
         .map((v) => v.trim())
         .filter(Boolean)
     : [];
+}
+
+/** B54.49 — Lens refused a use because it now costs more than the price the page showed: Lens's sentence after its
+ *  prefix ("it costs $0.70 now, above your $0.50. Nothing ran and nothing was charged"), or null for any other answer. */
+export function priceRoseIn(err: unknown): string | null {
+  if (!(err instanceof MarketError) || err.status !== 409) return null;
+  const m = /^market: this use costs more than its max_price_usd_micros: (.+)$/.exec(err.sentence);
+  return m ? m[1].replace(/\.$/, "") : null;
 }
 
 /** Why a write did not happen, in Lens's words where Lens gave some. */

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, CardHeader, Input, Pill, focusRing } from '@talyvor/ui'
 import { formatUSD } from '../lens/format'
 import { Lxc } from '../lens/money'
@@ -8,6 +8,7 @@ import {
   type ListingUse,
   type MarketLicence,
   marketApi,
+  priceRoseIn,
   refusalText,
   variablesIn,
   variablesNamedIn,
@@ -23,6 +24,10 @@ import { Card, Note, selectClass, useRunnableModels } from './parts'
 // B32.57 — a use a licence covers (Lens B32.19) is charged 'licensed': nothing new goes on the bill. A per-use offer's
 // first uses may be free trials (B32.21): the button reads Try it, and a trial's answer is marked "Free trial, not
 // billed" with what it would have cost. The version to run is the latest unless the buyer picks another.
+//
+// B54.49 — the price the page shows is the most a use may cost (max_price_usd_micros, Lens B32.23): a paid use sends its
+// per-use offer's price, and one the page says costs nothing sends 0. If the seller raised the price after the page drew
+// it, Lens refuses the use, nothing runs and nothing is charged: the page says so, redraws the new price and asks again.
 
 const CHARGED: Record<ListingUse['charge'], (u: ListingUse) => React.ReactNode> = {
   billed: (u) => (
@@ -110,12 +115,21 @@ export function UseListing({ listing, own, held }: { listing: Listing; own: bool
     needs ? (needs.variables ?? []) : typeof template === 'string' ? variablesIn(template) : [],
   )
   const [values, setValues] = useState<Record<string, string>>({})
+  const qc = useQueryClient()
+  const paid = listing.price_per_use_ulxc > 0 && !own && !held
+  // The per-use offer Lens bills a use by (its commercial one); a page that says a use costs nothing asks for 0. Lens
+  // prices every paid listing from that offer, so a read without it asks for 0 too: never a use with no ceiling.
+  const ceiling = paid
+    ? (listing.offers?.find((o) => o.kind === 'per_use' && o.licence === 'commercial')?.price_usd_micros ?? 0)
+    : 0
   const use = useMutation({
-    mutationFn: () => marketApi.use(listing.id, { version, model, input, variables: values }),
+    mutationFn: () =>
+      marketApi.use(listing.id, { version, model, input, variables: values, max_price_usd_micros: ceiling }),
     onSuccess: (u) => setTrialsLeft(u.trial ? (u.trial_uses_left ?? 0) : 0),
     onError: (err) => {
       const named = variablesNamedIn(err)
       if (named.length > 0) setVars((v) => [...new Set([...v, ...named])])
+      if (priceRoseIn(err) !== null) void qc.invalidateQueries({ queryKey: ['market-listing', listing.id] })
     },
   })
   if (listing.kind === 'pipeline') {
@@ -124,7 +138,7 @@ export function UseListing({ listing, own, held }: { listing: Listing; own: bool
   const needsInput = needs ? needs.input : listing.kind === 'agent' || listing.kind === 'skill'
   // With no model of its own, the person must name one: Lens refuses a use that runs on nothing.
   const needsModel = needs !== undefined && needs.model === '' && model === ''
-  const paid = listing.price_per_use_ulxc > 0 && !own && !held
+  const rose = use.isError ? priceRoseIn(use.error) : null
   const trialUses = listing.offers?.find((o) => o.kind === 'per_use' && (o.trial_uses ?? 0) > 0)?.trial_uses ?? 0
   const trying = paid && trialUses > 0 && (trialsLeft === undefined || trialsLeft > 0)
   const versions = [...(listing.versions ?? [])].reverse()
@@ -237,7 +251,13 @@ export function UseListing({ listing, own, held }: { listing: Listing; own: bool
           </Button>
         </div>
         {models.isError ? <p className="text-caption text-muted">The model list could not be read.</p> : null}
-        {use.isError ? <Note ok={false}>{refusalText(use.error)}</Note> : null}
+        {rose !== null ? (
+          <Note ok={false}>
+            The price changed since this page showed it: {rose}. Use it again to pay the new price.
+          </Note>
+        ) : use.isError ? (
+          <Note ok={false}>{refusalText(use.error)}</Note>
+        ) : null}
       </form>
       {use.isSuccess ? <UseResult u={use.data} /> : null}
     </div>

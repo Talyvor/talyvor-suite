@@ -20,6 +20,12 @@ type fakeLensMarket struct {
 	got []string // method, path, bearer and body of every request
 }
 
+func (f *fakeLensMarket) reset() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.got = nil
+}
+
 func newFakeLensMarket(t *testing.T) (*app, *fakeLensMarket) {
 	t.Helper()
 	f := &fakeLensMarket{}
@@ -44,6 +50,10 @@ func newFakeLensMarket(t *testing.T) (*app, *fakeLensMarket) {
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/marketplace/listings"):
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": "market: the listing cannot be published: it carries a secret (an API key)", "scan": map[string]any{"secrets": []string{"api_key"}}})
+		case strings.HasSuffix(r.URL.Path, "/marketplace/listings/lst_held/use"):
+			w.WriteHeader(http.StatusAccepted)
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "pending_approval", "approval_id": "apr_1", "amount_ulxc": 5_000_000,
+				"message": "This use waits in Approvals."})
 		case strings.HasSuffix(r.URL.Path, "/marketplace/listings/lst_paid/use"):
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "service unavailable"})
@@ -164,6 +174,45 @@ func TestMarketplaceUseGoesOnTheSessionKey(t *testing.T) {
 	rec = doJSON(a, http.MethodPost, "/api/marketplace/listings/lst_paid/use", `{"input":"Hello"}`)
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "no marketplace bill") {
 		t.Fatalf("a paid use with no bill = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// B54.49 — the price the page showed reaches Lens as the use's ceiling, exactly as sent: Lens refuses a use that would
+// cost more (B32.23), so a seller who raises the price after the page drew it is not paid the new one. A negative
+// ceiling is refused here and never reaches Lens; none sent is none forwarded; a held use still answers 202.
+func TestMarketplaceUseCarriesThePriceItShowedAsACeiling(t *testing.T) {
+	a, f := newFakeLensMarket(t)
+	for _, c := range []struct{ body, want string }{
+		{`{"input":"Hello","max_price_usd_micros":500000}`, `"max_price_usd_micros":500000`},
+		{`{"input":"Hello","max_price_usd_micros":0}`, `"max_price_usd_micros":0`},
+		{`{"input":"Hello","max_price_usd_micros":9223372036854775807}`, `"max_price_usd_micros":9223372036854775807`},
+	} {
+		f.reset()
+		if rec := doJSON(a, http.MethodPost, "/api/marketplace/listings/lst_1/use", c.body); rec.Code != http.StatusOK {
+			t.Fatalf("use %s = %d %s", c.body, rec.Code, rec.Body.String())
+		}
+		if len(f.got) != 1 || !strings.Contains(f.got[0], c.want) {
+			t.Fatalf("Lens received %q for %s, want %s", f.got, c.body, c.want)
+		}
+	}
+	f.reset()
+	if rec := doJSON(a, http.MethodPost, "/api/marketplace/listings/lst_1/use", `{"input":"Hello"}`); rec.Code != http.StatusOK {
+		t.Fatalf("use with no ceiling = %d %s", rec.Code, rec.Body.String())
+	}
+	if len(f.got) != 1 || strings.Contains(f.got[0], "max_price_usd_micros") {
+		t.Fatalf("Lens received %q, want no ceiling when none was sent", f.got)
+	}
+	f.reset()
+	rec := doJSON(a, http.MethodPost, "/api/marketplace/listings/lst_1/use", `{"input":"Hello","max_price_usd_micros":-1}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "max_price_usd_micros") {
+		t.Fatalf("a negative ceiling = %d %s, want 400 naming it", rec.Code, rec.Body.String())
+	}
+	if len(f.got) != 0 {
+		t.Fatalf("Lens received %q, want nothing for a negative ceiling", f.got)
+	}
+	rec = doJSON(a, http.MethodPost, "/api/marketplace/listings/lst_held/use", `{"input":"Hello","max_price_usd_micros":500000}`)
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"approval_id":"apr_1"`) {
+		t.Fatalf("a held use = %d %s, want 202 with its approval", rec.Code, rec.Body.String())
 	}
 }
 

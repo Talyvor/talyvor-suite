@@ -638,6 +638,7 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type Draft struct {",
     subject: "lensMarketPublishBody",
   },
+  // B54.49 — its ceiling, max_price_usd_micros, is the price the page showed (Lens B32.23).
   {
     route: "POST /v1/workspaces/{wsID}/marketplace/listings/{listingID}/use",
     file: "apps/bff/marketplace.go",
