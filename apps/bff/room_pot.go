@@ -15,6 +15,9 @@ import (
 //	                                         the add is signed over: exactly pay-a-person's, over the same fields
 //	POST /api/rooms/{id}/pot/add             {the same add, assertion}  the member's add, paid to the pot's owner into
 //	                                         the room's wallet through pay-a-person and recorded as their share
+//	POST /api/rooms/{id}/pot/pay             {to, amount_minor, currency, note, idempotency_key}  pay a person from the
+//	                                         pot, B68.99: the owner, or a member the owner lets spend, under the wallet's
+//	                                         rules and approvals; Lens decides who may
 //	POST /api/rooms/{id}/pot/return          {close}  the owner pays each payer back their part of what is left, under
 //	                                         the Idempotency-Key header
 //
@@ -71,6 +74,32 @@ func (a *app) roomPotAdd(w http.ResponseWriter, r *http.Request, t tenant, chall
 		in.Assertion = nil
 	}
 	// UPSTREAM-BINDS-ONLY lensRoomPotAddBody: funding, to
+	body, _ := json.Marshal(in)
+	a.agentBankRelayPath(w, r, t, http.MethodPost, path, body)
+}
+
+// handleRoomPotPay — POST /api/rooms/{id}/pot/pay pays a person from the pot (B68.99, the phone's Pay from the pot).
+func (a *app) handleRoomPotPay(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	path, ok := roomPath(w, r, "/pot/pay", false)
+	if !ok {
+		return
+	}
+	var in struct {
+		To             string `json:"to"`
+		AmountMinor    int64  `json:"amount_minor"`
+		Currency       string `json:"currency"`
+		Note           string `json:"note"`
+		IdempotencyKey string `json:"idempotency_key"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensRoomPotPayBody: account_id, assertion, funding
 	body, _ := json.Marshal(in)
 	a.agentBankRelayPath(w, r, t, http.MethodPost, path, body)
 }
