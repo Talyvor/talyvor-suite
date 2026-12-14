@@ -495,13 +495,24 @@ function RequestCard({
     : part
       ? `${agentName} wants to book part of this plan`
       : `${agentName} wants to ${uses ? "use" : "pay"}`;
-  const what = planId
-    ? shown
-      ? `${shown.title} · ${bookings((shown.items ?? []).length)}`
-      : ""
-    : part
-      ? `${part.plan.title} · ${part.item.title} ${to}`
-      : to;
+  // B57.277 — as screen 12 draws it: "to <plan> · 3 bookings", the plan's name in ink; a part names the payee it pays.
+  const what = planId ? (
+    shown ? (
+      <>
+        to <b className="font-semibold text-ink">{shown.title}</b>
+        {` · ${bookings((shown.items ?? []).length)}`}
+      </>
+    ) : (
+      ""
+    )
+  ) : part ? (
+    <>
+      to <b className="font-semibold text-ink">{part.plan.title}</b>
+      {` · ${part.item.title}${q.payee?.name ? ` at ${q.payee.name}` : ""}`}
+    </>
+  ) : (
+    to
+  );
   const only = planId ? "This approves this plan only." : part ? "This approves this part only." : "This approves this payment only.";
   return (
     <div
@@ -1206,6 +1217,7 @@ export function AgentThread({ id }: { id: string }) {
               <Fragment key={r.key}>
                 <PlanCard
                   plan={r.item.plan}
+                  agentName={s?.agent.name}
                   onOpen={setFull}
                   onShare={setSharing}
                 />

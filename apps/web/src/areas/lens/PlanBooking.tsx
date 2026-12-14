@@ -2,7 +2,6 @@ import { Chip, Eyebrow, Icon, Money, pocketFocusRing } from "@talyvor/ui/pocket"
 import { useState } from "react";
 import { cn } from "@talyvor/ui";
 import { decideApproval } from "./ApprovalSheet";
-import { KIND_ICON } from "./ThreadServices";
 import {
   type AgentApproval,
   AgentBankError,
@@ -175,23 +174,27 @@ export function TripProtectionCard({
   const parts = planParts(plan);
   const [picked, setPicked] = useState<PlanPart["key"] | null>(null);
   const anyBooked = parts.some((p) => p.items.some((i) => i.state === "booked"));
+  // B57.277 — as screen 12 draws it (chat3.css .mcard.hold, .vp): the chip with its dot, and each part one row to press
+  // on the cloud, its name and line on the left and its price on the right; the chosen one on the page with an ink ring.
   return (
     <div
       data-testid="trip-protection"
       data-solid="true"
-      className="grid w-full max-w-85 justify-self-start gap-3 rounded-solid bg-page p-4 shadow-pocket wide:max-w-95"
+      className="grid w-full max-w-85 justify-self-start gap-2.5 rounded-solid bg-page px-3.5 pb-3.5 pt-3 shadow-pocket wide:max-w-95"
     >
       <span className="flex items-center gap-2">
-        <span className="text-ink-3">
-          <Icon name="shield" size={16} />
+        <span className="text-ink-2">
+          <Icon name="shield" size={14} />
         </span>
         <Eyebrow className="flex-1">Trip protection</Eyebrow>
-        <Chip tone="plain">Not connected yet</Chip>
+        <Chip tone="plain" dot>
+          Not connected yet
+        </Chip>
       </span>
-      <span className="font-display text-head font-bold leading-tight text-ink">
+      <span className="font-display text-head font-bold leading-tight tracking-tight text-ink">
         Flights and a stay together wait for a protected service.
       </span>
-      <p className="text-body text-ink-2">
+      <p className="text-body text-ink-3">
         {`Talyvor books both in one plan only through a service that protects your money for the whole trip. Pick the part ${agentName} books now. You book the other parts yourself.`}
       </p>
       <div className="grid gap-2" role="list" aria-label="The parts of this plan">
@@ -199,6 +202,21 @@ export function TripProtectionCard({
           const line = p.items.map((i) => i.title).join(" · ");
           const price = p.total ? <Money minor={p.total.minor} currency={p.total.currency} /> : "Pay there";
           const words = p.booked ? "Booked" : anyBooked ? "Yours to book" : null;
+          const said = `${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}`;
+          const face = (
+            <>
+              <span className="grid min-w-0 flex-1">
+                <span className="text-reading font-semibold leading-snug text-ink">{p.label}</span>
+                <span className="truncate text-caption font-normal text-ink-2">{line}</span>
+              </span>
+              <span className="grid shrink-0 justify-items-end">
+                <span className="whitespace-nowrap font-figure text-reading font-semibold text-ink">{price}</span>
+                {words ? <span className="text-caption font-normal text-ink-2">{words}</span> : null}
+              </span>
+            </>
+          );
+          // The row is one press, named by its part: a button stretched over the row, so the row's own words stay words
+          // (its name, its line, its price) and are not a two-line button label.
           return (
             <div
               role="listitem"
@@ -206,47 +224,28 @@ export function TripProtectionCard({
               data-testid="plan-part"
               data-part={p.key}
               data-state={p.booked ? "booked" : anyBooked ? "yours" : undefined}
-              className={cn("flex min-h-14 items-center gap-3 rounded-inset bg-cloud px-3.5 py-2", picked === p.key && "ring-2 ring-ink")}
+              className={cn(
+                "relative flex min-h-14 items-center gap-2.5 rounded-inset px-3 py-2",
+                picked === p.key ? "bg-page shadow-pick" : "bg-cloud",
+              )}
             >
-              <PartFace part={p} />
-              <span className="grid min-w-0 flex-1">
-                <span className="font-semibold text-ink">{p.label}</span>
-                <span className="truncate text-caption text-ink-2">{line}</span>
-              </span>
-              <span className="grid shrink-0 justify-items-end gap-1">
-                <span className="whitespace-nowrap font-figure font-semibold text-ink">{price}</span>
-                {words ? (
-                  <span className="text-caption text-ink-2">{words}</span>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Choose ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}`}
-                    aria-pressed={picked === p.key}
-                    onClick={() => {
-                      setPicked(p.key);
-                      onAsk(`Book ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)} now.`);
-                    }}
-                    className={cn(
-                      "h-8 whitespace-nowrap rounded-pill bg-page px-3 text-caption font-semibold text-ink transition-colors duration-fast hover:bg-cloud-2",
-                      pocketFocusRing,
-                    )}
-                  >
-                    Choose
-                  </button>
-                )}
-              </span>
+              {face}
+              {words ? null : (
+                <button
+                  type="button"
+                  aria-label={`Choose ${said}`}
+                  aria-pressed={picked === p.key}
+                  onClick={() => {
+                    setPicked(p.key);
+                    onAsk(`Book ${said} now.`);
+                  }}
+                  className={cn("absolute inset-0 rounded-inset", pocketFocusRing)}
+                />
+              )}
             </div>
           );
         })}
       </div>
     </div>
-  );
-}
-
-function PartFace({ part }: { part: PlanPart }) {
-  return (
-    <span className="grid size-8.5 shrink-0 place-items-center rounded-tile bg-page text-ink">
-      <Icon name={KIND_ICON[part.items[0]?.kind ?? ""] ?? "doc"} size={18} />
-    </span>
   );
 }

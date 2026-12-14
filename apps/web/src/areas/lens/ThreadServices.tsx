@@ -498,11 +498,14 @@ export function PlanCard({
   plan,
   onOpen,
   onShare,
+  agentName,
 }: {
   plan: Plan;
   onOpen: (o: ThreadPlanOption) => void;
   /** B69.29 — opens "Share this plan". */
   onShare?: (plan: Plan) => void;
+  /** B57.277 — whose plan it is: with part of it booked, the facts say what "<agent> books now". */
+  agentName?: string;
 }) {
   // B69.32 — a booked item stays on the card, saying so; with part of the plan booked, the rest is the owner's to book.
   const chosen = (plan.items ?? []).filter((i) => i.state === "chosen" || i.state === "booked");
@@ -593,14 +596,16 @@ export function PlanCard({
                   >
                     {it.title}
                   </button>
-                  <span className="truncate text-caption font-normal text-ink-2">{`${it.source} · ${
-                    it.state === "booked" ? "Booked" : inPart ? "yours to book" : cancelLine(it)
-                  }`}</span>
+                  {/* B57.277 — as screen 12 draws it: a booked item keeps its own line (a table with nothing to pay says
+                      "Booked · no deposit"), and with part of the plan booked the rest is yours to book. */}
+                  <span className="truncate text-caption font-normal text-ink-2">
+                    {it.state === "booked" && !(it.price && it.price.amount_minor > 0)
+                      ? "Booked · no deposit"
+                      : `${it.source} · ${it.state === "chosen" && inPart ? "yours to book" : cancelLine(it)}`}
+                  </span>
                 </span>
                 <span className="shrink-0 font-figure text-reading font-semibold text-ink" data-testid="plan-item-price">
-                  {it.state === "booked" && !(it.price && it.price.amount_minor > 0) ? (
-                    "Booked · no deposit"
-                  ) : it.price ? (
+                  {it.price && it.price.amount_minor > 0 ? (
                     <Price m={it.price} />
                   ) : (
                     "Pay there"
@@ -632,6 +637,19 @@ export function PlanCard({
                   <dt className="text-ink-2">Each person</dt>
                   <dd className="font-figure text-ink" data-testid="plan-each">
                     <Money minor={t.each_person_minor} currency={t.currency} />
+                  </dd>
+                </div>
+              ) : null}
+              {inPart && agentName ? (
+                <div className="flex justify-between gap-3 border-t border-line pt-1.5" data-testid="plan-books-now">
+                  <dt className="text-ink-2">{`${agentName} books now`}</dt>
+                  <dd className="font-figure text-ink">
+                    <Money
+                      minor={chosen
+                        .filter((i) => i.state === "booked" && i.price?.currency === t.currency)
+                        .reduce((n, i) => n + (i.price?.amount_minor ?? 0), 0)}
+                      currency={t.currency}
+                    />
                   </dd>
                 </div>
               ) : null}
