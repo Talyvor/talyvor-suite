@@ -5,8 +5,8 @@ import { firstLine } from './AgentThread'
 
 // WhoCanRead.tsx — B68.33: Talyvor Chat's screen 11, "Who can read what" (CHAT-DESIGN.md section 8), a panel over
 // Settings on the web, and the card in Settings that opens it. Words as texts-light.json's "wb sheet:privacy" and
-// "wb settings". The card's My code (the phone only until Phase 5) and Open on another computer (Phase 5) are left
-// out until then; the phone's You card is B68.34.
+// "wb settings". B68.63 — the card's three rows: My code, Who can read what, Open on another computer (people/
+// ChatSettings.tsx); the phone's You card is B68.34.
 
 export const PRIVACY_PATH = '/settings/privacy'
 
@@ -68,18 +68,29 @@ export function WhoCanReadScreen() {
   )
 }
 
-/** Settings' chat card (CHAT-DESIGN.md section 8): on the web, until Phase 5, its one row is Who can read what. */
+export const MY_CODE_PATH = '/settings/my-code'
+export const ANOTHER_COMPUTER_PATH = '/settings/another-computer'
+
+const CHAT_ROWS: readonly (readonly [IconName, string, string, string])[] = [
+  ['scan', 'My code', 'People scan it to add you or pay you', MY_CODE_PATH],
+  ['eye', 'Who can read what', 'Chats, calls, payments, agents', PRIVACY_PATH],
+  ['link', 'Open on another computer', 'Scan a code with your phone', ANOTHER_COMPUTER_PATH],
+]
+
+/** Settings' chat card (CHAT-DESIGN.md section 8): one card of three rows, as "wb settings" draws it. */
 export function ChatSettingsCard() {
   return (
-    <nav aria-label="Chats">
-      <Link to={PRIVACY_PATH} className={cn('flex items-center gap-3 rounded-card bg-cloud p-4 text-ink', pocketFocusRing)}>
-        <KindTile icon={<Icon name="eye" size={18} />} />
-        <span className="grid min-w-0 flex-1 gap-0.5">
-          <span className="text-reading font-semibold">Who can read what</span>
-          <span className="text-body text-ink-3">Chats, calls, payments, agents</span>
-        </span>
-        <Icon name="chev" size={16} className="shrink-0 text-ink-3" />
-      </Link>
+    <nav aria-label="Chats" className="rounded-card bg-cloud px-4 py-1.5">
+      {CHAT_ROWS.map(([icon, title, line, to]) => (
+        <Link key={to} to={to} className={cn('flex items-center gap-3 border-t border-line py-2.5 text-ink first:border-t-0', pocketFocusRing)}>
+          <KindTile icon={<Icon name={icon} size={18} />} />
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="text-reading font-semibold">{title}</span>
+            <span className="text-body text-ink-3">{line}</span>
+          </span>
+          <Icon name="chev" size={16} className="shrink-0 text-ink-3" />
+        </Link>
+      ))}
     </nav>
   )
 }

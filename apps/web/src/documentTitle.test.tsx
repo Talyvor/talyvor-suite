@@ -177,6 +177,8 @@ const PINNED_CONSOLE: Readonly<Record<string, string>> = {
   '/settings/security': 'Security',
   '/settings/profile': 'Profile',
   '/settings/privacy': 'Who can read what',
+  '/settings/my-code': 'My code',
+  '/settings/another-computer': 'Open on another computer',
   '/settings/sites': 'Sign in with Talyvor',
   '/settings/travellers': 'Traveller details',
   '/settings/verification': 'Verification',

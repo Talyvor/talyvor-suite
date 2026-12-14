@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { loadMlsFrom, Mls, Op } from './mls'
 import { eraseVault, vaultKey } from './keyVault'
-import { b64, callKey, chatEpoch, checkLink, isLinked, openPersonChat, send, startLink, syncChats, unb64 } from './webChat'
+import { b64, callKey, chatEpoch, checkLink, isLinked, keysFingerprint, myCode, openPersonChat, send, startLink, syncChats, unb64 } from './webChat'
 
 // B68.56 — this browser as a linked chat device, end to end against a Lens that stores and forwards what it is given
 // (the delivery service's shape, B68.21 and B68.22): the phone links it, it chats with a person whose phone runs the same
@@ -197,6 +197,21 @@ async function linkThisBrowser() {
 }
 
 describe('this browser as a linked chat device', () => {
+  it('B68.63: makes the person’s code as the phone does, signed by this browser’s key so the phone’s check passes', async () => {
+    const mine = phone(lens, 'dev_phone', 'cp_me')
+    await linkThisBrowser()
+    const { me, text: code } = await myCode()
+    expect(me.handle).toBe('maya')
+    const [prefix, handle, fingerprint, signature, ...rest] = code.split(':')
+    expect([prefix, handle, rest]).toEqual(['talyvor-chat-code-v1', 'maya', []])
+    // The phone's scanner: the fingerprint of the keys Lens lists for the person, then a signature by one of them.
+    expect(fingerprint).toBe(await keysFingerprint(lens.devices.filter((d) => d.user === 'cp_me').map((d) => d.signature_key)))
+    const web = lens.devices.find((d) => d.id === 'dev_web')!
+    const verify = (key: string, h: string) => mine.mls.call(Op.verifyCode, [unb64(key), utf8(h), unb64(fingerprint), unb64(signature)])[0][0]
+    expect(verify(web.signature_key, 'maya')).toBe(1)
+    expect(verify(web.signature_key, 'dana')).toBe(0)
+  })
+
   it('chats with a person whose phone runs the same crate: each reads what the other wrote', async () => {
     const theirs = phone(lens, 'dev_dana', 'cp_dana')
     await linkThisBrowser()

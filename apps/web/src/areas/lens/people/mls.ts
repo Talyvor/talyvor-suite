@@ -26,6 +26,9 @@ export const Op = {
   exportSecret: 17,
   members: 18,
   epoch: 19,
+  /** B68.63 — [handle, keys fingerprint] → [signature]: the device's mark on the person's code (B68.32), and its check. */
+  signCode: 24,
+  verifyCode: 25,
   /** [challenge, device id] → [signature]: the device's Ed25519 signature opening its session with Lens (B50.73). */
   signSession: 26,
 } as const
