@@ -26,7 +26,7 @@ function LadderPrice({ plan, currencies }: { plan: LadderPlan; currencies: strin
   )
 }
 
-/** One plan of a ladder on /pricing: its price, agents, people and exchange fee, as Lens states them. */
+/** One plan of a ladder on /pricing: its price, agents, people, agent answers and exchange fee, as Lens states them. */
 function LadderCard({ plan, ladders, pricing }: { plan: LadderPlan; ladders: PlanLadders; pricing: Pricing }) {
   const fees = pricing.fees
   const fx = fees?.fx_margin_bps[plan.id]
@@ -48,6 +48,12 @@ function LadderCard({ plan, ladders, pricing }: { plan: LadderPlan; ladders: Pla
         <PlanRow label="People">
           <span className="font-figure">{formatLimit(plan.people)}</span>
         </PlanRow>
+        {typeof plan.answers_included === 'number' ? (
+          <PlanRow label="Agent answers">
+            <span className="font-figure">{formatLimit(plan.answers_included)}</span>
+            {plan.answers_included < 0 ? null : ' a month included'}
+          </PlanRow>
+        ) : null}
         {typeof fx === 'number' && !plan.by_contract ? (
           <PlanRow label="Exchange fee" chip={<StatusLabel capability="fx" labels={pricing.labels} />}>
             <span className="font-figure">{fx === 0 ? 'None' : formatBPS(fx)}</span>

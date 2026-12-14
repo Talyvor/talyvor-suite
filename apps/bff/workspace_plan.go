@@ -17,6 +17,8 @@ import (
 //	    "allowances": what the plan sends and converts free this month, what of it is used and left (-1 is no limit) and
 //	    the fee above it (Lens B61.58), for Pay's "Free. You have 3 free payments left this month." (B61.116). An
 //	    answer whose allowances are not counts leaves them out, so Pay says nothing rather than a guess.
+//	    "answers_included", "answers_used": the agent answers the plan includes this month (-1 is no limit) and how many
+//	    are used (Lens B68.94), for Settings, Plan's "143 of 200 used this month" (B68.95); left out unless both are counts.
 //
 //	PUT /api/plan {"plan"} → PUT /v1/workspaces/{ws}/plan (B61.59): the owner moves the account to another plan of its
 //	    own ladder. Lens decides; its refusal (a move down under too many agents, a paid plan while none can be
@@ -49,8 +51,10 @@ func (a *app) handleWorkspacePlan(w http.ResponseWriter, r *http.Request, t tena
 			Agents *int64 `json:"agents"`
 			Seats  *int64 `json:"seats"`
 		} `json:"gates"`
-		AgentsUsed *int64          `json:"agents_used"`
-		Allowances []planAllowance `json:"allowances"`
+		AgentsUsed      *int64          `json:"agents_used"`
+		Allowances      []planAllowance `json:"allowances"`
+		AnswersIncluded *int64          `json:"answers_included"`
+		AnswersUsed     *int64          `json:"answers_used"`
 	}
 	if err := json.Unmarshal(raw, &got); err != nil || got.Plan == "" || got.Gates.Agents == nil || *got.Gates.Agents < -1 ||
 		got.AgentsUsed == nil || *got.AgentsUsed < 0 || got.Gates.Seats == nil || *got.Gates.Seats < -1 ||
@@ -58,17 +62,23 @@ func (a *app) handleWorkspacePlan(w http.ResponseWriter, r *http.Request, t tena
 		writeJSON(w, http.StatusBadGateway, failed)
 		return
 	}
+	if got.AnswersIncluded == nil || *got.AnswersIncluded < -1 || got.AnswersUsed == nil || *got.AnswersUsed < 0 {
+		got.AnswersIncluded, got.AnswersUsed = nil, nil
+	}
 	writeJSON(w, http.StatusOK, struct {
-		Plan        string           `json:"plan"`
-		Name        string           `json:"name"`
-		AccountType string           `json:"account_type"`
-		OnContract  bool             `json:"on_contract"`
-		PriceMinor  map[string]int64 `json:"price_minor"`
-		Agents      int64            `json:"agents"`
-		AgentsUsed  int64            `json:"agents_used"`
-		Seats       int64            `json:"seats"`
-		Allowances  []planAllowance  `json:"allowances,omitempty"`
-	}{got.Plan, got.Name, got.AccountType, got.OnContract, got.PriceMinor, *got.Gates.Agents, *got.AgentsUsed, *got.Gates.Seats, countedAllowances(got.Allowances)})
+		Plan            string           `json:"plan"`
+		Name            string           `json:"name"`
+		AccountType     string           `json:"account_type"`
+		OnContract      bool             `json:"on_contract"`
+		PriceMinor      map[string]int64 `json:"price_minor"`
+		Agents          int64            `json:"agents"`
+		AgentsUsed      int64            `json:"agents_used"`
+		Seats           int64            `json:"seats"`
+		Allowances      []planAllowance  `json:"allowances,omitempty"`
+		AnswersIncluded *int64           `json:"answers_included,omitempty"`
+		AnswersUsed     *int64           `json:"answers_used,omitempty"`
+	}{got.Plan, got.Name, got.AccountType, got.OnContract, got.PriceMinor, *got.Gates.Agents, *got.AgentsUsed, *got.Gates.Seats,
+		countedAllowances(got.Allowances), got.AnswersIncluded, got.AnswersUsed})
 }
 
 // planAllowance is one of the plan's allowances this month as Lens's PlanAllowance answers it: fx (per currency sold,

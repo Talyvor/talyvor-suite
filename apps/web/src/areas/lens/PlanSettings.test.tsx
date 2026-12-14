@@ -13,15 +13,15 @@ const LADDERS = {
   currencies: ['GBP', 'EUR', 'USD'],
   stablecoin_priced_in: 'USD',
   personal: [
-    { id: 'personal_solo', name: 'Solo', price_minor: { GBP: 0, EUR: 0, USD: 0 }, agents: 4, people: 1 },
-    { id: 'personal_crew', name: 'Crew', price_minor: { GBP: 412, EUR: 433, USD: 455 }, agents: 11, people: 1 },
-    { id: 'personal_fleet', name: 'Fleet', price_minor: { GBP: 812, EUR: 913, USD: 1014 }, agents: 27, people: 1 },
+    { id: 'personal_solo', name: 'Solo', price_minor: { GBP: 0, EUR: 0, USD: 0 }, agents: 4, people: 1, answers_included: 51 },
+    { id: 'personal_crew', name: 'Crew', price_minor: { GBP: 412, EUR: 433, USD: 455 }, agents: 11, people: 1, answers_included: 203 },
+    { id: 'personal_fleet', name: 'Fleet', price_minor: { GBP: 812, EUR: 913, USD: 1014 }, agents: 27, people: 1, answers_included: 509 },
   ],
   business: [
-    { id: 'business_studio', name: 'Studio', price_minor: { GBP: 1100, EUR: 1100, USD: 1100 }, agents: 3, people: 1 },
-    { id: 'business_company', name: 'Company', price_minor: { GBP: 3600, EUR: 3600, USD: 3600 }, agents: 26, people: 6 },
-    { id: 'business_group', name: 'Group', price_minor: { GBP: 12600, EUR: 12600, USD: 12600 }, agents: -1, people: 24 },
-    { id: 'business_custom', name: 'Custom', price_minor: null, by_contract: true, agents: -1, people: -1 },
+    { id: 'business_studio', name: 'Studio', price_minor: { GBP: 1100, EUR: 1100, USD: 1100 }, agents: 3, people: 1, answers_included: 501 },
+    { id: 'business_company', name: 'Company', price_minor: { GBP: 3600, EUR: 3600, USD: 3600 }, agents: 26, people: 6, answers_included: 2003 },
+    { id: 'business_group', name: 'Group', price_minor: { GBP: 12600, EUR: 12600, USD: 12600 }, agents: -1, people: 24, answers_included: 7401 },
+    { id: 'business_custom', name: 'Custom', price_minor: null, by_contract: true, agents: -1, people: -1, answers_included: -1 },
   ],
 }
 
@@ -113,6 +113,26 @@ describe('Settings, Plan', () => {
     expect(screen.getByTestId('ladder-personal_fleet')).toHaveTextContent('No exchange fee')
     expect(within(screen.getByTestId('ladder-personal_crew')).getByText('Your plan')).toBeInTheDocument()
     expect(screen.getByTestId('plan-sandbox-line')).toHaveTextContent(PLAN_SANDBOX_LINE)
+  })
+
+  // B68.95 — the agent answers the plan includes and how many are used this month, both read from GET /api/plan (Lens
+  // B68.94), and each plan's from the ladders; none of these figures is Lens's default.
+  it('says how many of the plan’s included agent answers are used this month, and what happens after', async () => {
+    mockBff({ ...PERSONAL, answers_included: 203, answers_used: 147 })
+    renderPlan()
+    await ladderNames()
+    const current = screen.getByTestId('plan-current')
+    expect(current).toHaveTextContent('Agent answers147 of 203 used this month')
+    expect(current).toHaveTextContent('After that, each answer is paid from the agent’s balance.')
+    expect(screen.getByTestId('ladder-personal_solo')).toHaveTextContent('51 agent answers a month included')
+    expect(screen.getByTestId('ladder-personal_fleet')).toHaveTextContent('509 agent answers a month included')
+  })
+
+  it('says nothing about agent answers Lens did not count', async () => {
+    mockBff(PERSONAL)
+    renderPlan()
+    await ladderNames()
+    expect(screen.getByTestId('plan-current')).not.toHaveTextContent(/agent answers|After that/i)
   })
 
   // B17.488 — LAUNCH-PACK.md section 4: "Nothing in the copy says real money is live". The e2e scenario
