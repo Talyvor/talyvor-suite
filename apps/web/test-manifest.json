@@ -252,7 +252,7 @@
   "src/areas/rooms/RoomLeaderboard.test.tsx": 2,
   "src/areas/rooms/RoomObjections.test.tsx": 4,
   "src/areas/rooms/RoomPoints.test.tsx": 3,
-  "src/areas/rooms/RoomPot.test.tsx": 3,
+  "src/areas/rooms/RoomPot.test.tsx": 4,
   "src/areas/rooms/RoomRateCard.test.tsx": 4,
   "src/areas/rooms/RoomReviews.test.tsx": 3,
   "src/areas/rooms/Rooms.test.tsx": 5,

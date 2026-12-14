@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bar, Button, Card, Dialog, Eyebrow, Input, Money, moneyMoved, pocketFocusRing } from '@talyvor/ui/pocket'
+import { Bar, Button, Card, Dialog, Eyebrow, Icon, type IconName, Input, KindTile, Money, moneyMoved, pocketFocusRing } from '@talyvor/ui/pocket'
 import { cn, inlineLink, playSound } from '@talyvor/ui'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { isSessionExpired } from '../../lib/productState'
 import { useKeys } from '../lens/AgentBank'
-import { typedMinor } from '../lens/AgentFunding'
+import { PRESETS, Presets, typedMinor } from '../lens/AgentFunding'
 import { MONEY_ACCOUNTS_KEY } from '../lens/Invoices'
 import { CURRENCY_NAME } from '../lens/Wallets'
 import { addToRoomPotSigned } from '../lens/passkeys'
@@ -20,6 +20,9 @@ import { ROOMS_KEY, type RoomDetail } from './roomsApi'
 // balance — and, for its owner only, Return the pot. An add is a payment to the pot's owner signed exactly as a payment
 // to a person is (passkeys.ts addToRoomPotSigned); the owner funds the room's wallet instead, so the owner is never
 // offered Add. Lens decides every refusal and says it.
+// B57.278 — in Pocket as the reference draws screen 6 (ph gchat, ph sheet:potMoney, wb sheet:potAdd): Add with its plus,
+// the panel's choices as list rows with their tile and chevron, who added what as rows with the amount in its column,
+// and the three amounts as the fund panel's segmented row.
 
 export const roomPotKey = (roomID: string) => [...ROOMS_KEY, 'room', roomID, 'pot']
 
@@ -90,7 +93,7 @@ export function RoomPot({ room }: { room: RoomDetail }) {
         {closed ? <p className="text-body text-ink-3">This pot was returned and closed, so it takes nothing more.</p> : null}
         <div className="flex flex-wrap gap-2">
           {canAdd ? (
-            <Button type="button" onClick={() => setOpen('add')}>
+            <Button type="button" icon={<Icon name="plus" size={18} />} onClick={() => setOpen('add')}>
               Add
             </Button>
           ) : null}
@@ -115,12 +118,37 @@ export function RoomPot({ room }: { room: RoomDetail }) {
   )
 }
 
-/** One move of the pot as the group sees it: who and how much. "You" for the reader's own. */
-function shareLine(s: RoomPotShare) {
+/** One move of the pot as the group sees it: who and how much, the amount in its column. "You" for the reader's own. */
+function ShareRow({ s }: { s: RoomPotShare }) {
   return (
-    <>
-      {s.mine ? 'You' : s.payer} {s.kind === 'return' ? 'got back' : 'added'} <Money minor={s.amount_minor} currency={s.currency} />
-    </>
+    <li className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
+      <span className="min-w-0 flex-1">
+        {s.mine ? 'You' : s.payer} {s.kind === 'return' ? 'got back' : 'added'}{' '}
+      </span>
+      <span className="shrink-0 whitespace-nowrap text-right font-figure font-semibold">
+        <Money minor={s.amount_minor} currency={s.currency} />
+      </span>
+    </li>
+  )
+}
+
+/** One of the panel's choices, as the reference's list row: its tile, the title over what it does, the chevron. */
+function ChoiceRow({ icon, title, line, onClick }: { icon: IconName; title: string; line: string; onClick: () => void }) {
+  return (
+    <div className="relative flex items-center gap-3 rounded-control border-t border-line py-2.5 transition-colors duration-fast first:border-t-0 hover:bg-tint">
+      <KindTile on="white" icon={<Icon name={icon} size={18} />} />
+      <span className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onClick}
+          className={cn('block text-left text-reading font-semibold text-ink after:absolute after:inset-0 after:rounded-control', pocketFocusRing)}
+        >
+          {title}
+        </button>
+        <span className="block text-body text-ink-3">{line}</span>
+      </span>
+      <Icon name="chev" size={16} className="shrink-0 text-ink-3" />
+    </div>
   )
 }
 
@@ -142,31 +170,29 @@ function PotPanel({
   const { pot } = view
   const shares = view.shares ?? []
   const closed = pot.closed_at !== undefined && pot.closed_at !== null
-  const row = cn('flex w-full flex-col items-start gap-0.5 rounded-card-tight bg-cloud px-3.5 py-3 text-left', pocketFocusRing)
+  const canReturn = pot.owner && !closed && shares.some((s) => s.kind === 'add' && !s.returned)
   return (
     <Dialog position="panel" open onClose={onClose} title="The pot">
       <p className="text-body text-ink-2">
         {title} holds <Money minor={heldMinor(view.held)} currency={pot.currency} />. Everyone here sees every move.
       </p>
       <p className="text-body text-ink-3">{pot.split_line}</p>
-      {canAdd ? (
-        <button type="button" className={row} onClick={onAdd}>
-          <span className="font-semibold text-ink">Add to the pot</span>
-          <span className="text-body text-ink-3">From your {CURRENCY_NAME[pot.currency] ?? pot.currency} balance</span>
-        </button>
-      ) : null}
-      {pot.owner && !closed && shares.some((s) => s.kind === 'add' && !s.returned) ? (
-        <button type="button" className={row} onClick={onReturn}>
-          <span className="font-semibold text-ink">Return the pot</span>
-          <span className="text-body text-ink-3">Each person gets back their part of what is left</span>
-        </button>
+      {canAdd || canReturn ? (
+        <div data-testid="room-pot-choices">
+          {canAdd ? (
+            <ChoiceRow icon="plus" title="Add to the pot" line={`From your ${CURRENCY_NAME[pot.currency] ?? pot.currency} balance`} onClick={onAdd} />
+          ) : null}
+          {canReturn ? (
+            <ChoiceRow icon="repeat" title="Return the pot" line="Each person gets back their part of what is left" onClick={onReturn} />
+          ) : null}
+        </div>
       ) : null}
       {shares.length > 0 ? (
         <>
           <Eyebrow>Who added what</Eyebrow>
-          <ul className="grid gap-1.5 text-body text-ink" data-testid="room-pot-shares">
+          <ul className="text-reading text-ink" data-testid="room-pot-shares">
             {shares.map((s) => (
-              <li key={`${s.kind}-${s.entry_id}-${s.payer}`}>{shareLine(s)}</li>
+              <ShareRow key={`${s.kind}-${s.entry_id}-${s.payer}`} s={s} />
             ))}
           </ul>
         </>
@@ -187,7 +213,8 @@ function AddToPot({ roomID, view, onClose }: { roomID: string; view: RoomPotView
   const { pot } = view
   const accounts = useQuery({ queryKey: MONEY_ACCOUNTS_KEY, queryFn: agentBankApi.moneyAccounts })
   const account = (accounts.data?.accounts ?? []).find((a) => a.status === 'open' && a.purpose === 'company' && a.currency === pot.currency)
-  const [amount, setAmount] = useState('')
+  // The reference's sheet opens on the middle of its three amounts, as the fund panel does.
+  const [amount, setAmount] = useState(String(PRESETS[1]))
   const minor = typedMinor(amount, pot.currency)
   const [key, setKey] = useState(newMoveKey)
   // Another amount is another add: a retry of this one keeps its key, so it is added once.
@@ -202,8 +229,6 @@ function AddToPot({ roomID, view, onClose }: { roomID: string; view: RoomPotView
     },
     onError: () => playSound('refused'),
   })
-  const places = pot.currency === 'USDC' ? 6 : 2
-  const quick = [50, 100, 200]
   const done = add.isSuccess ? add.data.payment : null
   return (
     <Dialog
@@ -254,16 +279,7 @@ function AddToPot({ roomID, view, onClose }: { roomID: string; view: RoomPotView
       ) : (
         <div className="grid gap-3">
           <p className="text-body text-ink-3">From your {CURRENCY_NAME[pot.currency] ?? pot.currency} balance.</p>
-          <div className="flex flex-wrap gap-2">
-            {quick.map((q) => {
-              const picked = minor === q * 10 ** places
-              return (
-                <Button key={q} type="button" size="sm" variant={picked ? 'primary' : 'secondary'} aria-pressed={picked} onClick={() => setAmount(String(q))}>
-                  <Money minor={q * 10 ** places} currency={pot.currency} />
-                </Button>
-              )
-            })}
-          </div>
+          <Presets currency={pot.currency} minor={minor} onPick={(major) => setAmount(String(major))} />
           <Input
             aria-label={`Amount in ${pot.currency}`}
             inputMode="decimal"
@@ -322,9 +338,9 @@ function ReturnPot({ roomID, view, onClose }: { roomID: string; view: RoomPotVie
     >
       {done ? (
         <div className="grid gap-2">
-          <ul className="grid gap-1.5 text-body text-ink" data-testid="room-pot-returned">
+          <ul className="text-reading text-ink" data-testid="room-pot-returned">
             {(done.returned ?? []).map((s) => (
-              <li key={`${s.entry_id}-${s.payer}`}>{shareLine(s)}</li>
+              <ShareRow key={`${s.entry_id}-${s.payer}`} s={s} />
             ))}
           </ul>
           {heldMinor(done.remainder) > 0 ? (
@@ -334,7 +350,8 @@ function ReturnPot({ roomID, view, onClose }: { roomID: string; view: RoomPotVie
           ) : null}
         </div>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid gap-3">
+          <Money size="sheet" minor={heldMinor(view.held)} currency={pot.currency} />
           <p className="text-body text-ink-2">Each person who added gets back their part of what is left, rounded down. What rounding leaves stays in the room’s wallet.</p>
           {back.isError ? (
             <p role="alert" className="text-body text-danger" data-testid="room-pot-return-refused">
