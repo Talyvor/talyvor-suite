@@ -100,6 +100,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'chats-home', 'agent-thread-approve', 'owner-agent-message', 'room-row', 'room-message-off',
     // B68.36 — a person's encrypted chat (B68.30), money in it (B68.31) and an invite link (B68.35).
     'person-chat', 'person-send', 'invite-link',
+    // B68.105 — Sign in with Talyvor for other sites (B68.58) and connecting an agent by its code (B68.60).
+    'sign-in-with-talyvor', 'connect-agent',
     // B68.54 — calls in a person's chat (B68.48 to B68.50).
     'call-token', 'call-encrypted', 'call-missed',
     // B68.47 — groups with admins and agents (B68.37, B68.39), a group's pot (B68.41) and a gift drop (B68.42).

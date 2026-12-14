@@ -71,7 +71,7 @@ const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 /** What the evidence may show of a call: never a session or media token, a link's token, a recovery code or a signature. */
 export function redact(text: string): string {
   return text
-    .replace(/"(token|link|recovery_code|signature|challenge)"\s*:\s*"(?:[^"\\]|\\.)*("|$)/g, '"$1":"…"')
+    .replace(/"(token|link|recovery_code|signature|challenge|key)"\s*:\s*"(?:[^"\\]|\\.)*("|$)/g, '"$1":"…"')
     .replace(/(invites\/)[A-Za-z0-9_-]{16,}/g, '$1…')
 }
 

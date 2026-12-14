@@ -28,6 +28,8 @@ export const Op = {
   exportSecret: 17,
   members: 18,
   signSession: 26,
+  /** B68.59 — `[request id, site id, redirect address]` → `[signature]`: the phone signs its person in to a site. */
+  signIn: 31,
 } as const
 
 /** One encrypted-chat device: an operation and its byte strings in, the answer's byte strings out; a refusal throws. */
