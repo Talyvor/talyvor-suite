@@ -63,6 +63,12 @@ export type ChatGroupMessage = { seq: number; epoch: number; kind: string; messa
 export type ChatCall = { call_id: string; started_at: string; ended_at: string | null; answered: boolean }
 /** B68.57 — a call joined: the media server and this device's token for the call's one room, good for 60 seconds. */
 export type ChatCallJoin = { call: ChatCall; url: string; token: string; expires_at: string }
+/** B68.103 — who may ask an agent in a group (Lens B68.102): no one but its owner until an admin approves it. */
+export type ChatWhoMayAsk = 'pending' | 'everyone' | 'owner'
+export type ChatGroupAgent = { id: string; name: string; label: string; owner: string | null; owner_name: string; who_may_ask?: ChatWhoMayAsk }
+/** One of a group's people, or its agent with its owner (Lens B68.37 and B68.39). */
+export type ChatGroupPerson = { person: string | null; name?: string; handle?: string; agent?: ChatGroupAgent; role: 'admin' | 'member'; you?: boolean; since: string }
+export type ChatGroup = { epoch: number; name: string | null; picture: string | null; people: ChatGroupPerson[] }
 export type ChatWebPairing = { pairing_id: string; signature_key: string; device: string; where: string; asked_at: string; expires_at: string; status: 'waiting' | 'linked' | 'expired'; device_id?: string }
 
 export const chatApi = {
@@ -103,6 +109,10 @@ export const chatApi = {
   endCall: (device: ChatDeviceSession, callId: string) => call<ChatCall>('POST', `/api/chat/calls/${e(callId)}/end`, { device_id: device.deviceId }, device),
   groupCalls: async (device: ChatDeviceSession, group: string) =>
     (await call<{ calls: ChatCall[] | null }>('GET', `/api/chat/groups/${e(group)}/calls?device_id=${e(device.deviceId)}`, undefined, device)).calls ?? [],
+  // B68.103 — a group's people with their roles, and an admin's choice of who may ask one of its agents.
+  group: (device: ChatDeviceSession, group: string) => call<ChatGroup>('GET', `/api/chat/groups/${e(group)}?device_id=${e(device.deviceId)}`, undefined, device),
+  setWhoMayAsk: (device: ChatDeviceSession, group: string, agent: string, whoMayAsk: ChatWhoMayAsk) =>
+    call<{ agent_id: string; who_may_ask: ChatWhoMayAsk }>('PUT', `/api/chat/groups/${e(group)}/agents/${e(agent)}`, { device_id: device.deviceId, who_may_ask: whoMayAsk }, device),
   pair: (signatureKey: string, credential: string, ciphersuite: number) =>
     call<ChatWebPairing>('POST', '/api/chat/web-pairings', { ciphersuite, signature_key: signatureKey, credential }),
   pairing: (id: string) => call<ChatWebPairing>('GET', `/api/chat/web-pairings/${e(id)}`),

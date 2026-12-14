@@ -11,6 +11,7 @@ import { chatApi, type ChatPerson } from './chatApi'
 import * as webChat from './webChat'
 import type { ChatView, Line, MediaSaid, Said } from './webChat'
 import { CallButton } from './ChatCall'
+import { GroupPeople } from './GroupPeople'
 
 // PeopleChats.tsx — B68.56: encrypted chats with people (screen 4) and groups (screen 6) on the web, as the phone has
 // them, in Chats' right-hand pane (CHAT-DESIGN.md sections 2 and 8). This browser is a linked device: until the phone
@@ -19,6 +20,7 @@ import { CallButton } from './ChatCall'
 // B57.262 — in Pocket, as the agent's thread (B68.9) and talyvor-chat's person and group shots draw them: a day pill
 // before each day's first line, two ticks on what you sent, and a short chat sitting at the bottom, by the composer.
 // B68.57 — and one Call button in a person's chat, beside Money (ChatCall.tsx).
+// B68.103 — and People in a group's header: its people, its agents and who may ask each one (GroupPeople.tsx).
 
 export const CONTACTS_KEY = ['chat-contacts'] as const
 export const LINKED_KEY = ['chat-linked'] as const
@@ -433,6 +435,7 @@ export function GroupThread({ chat, people }: { chat: ChatView; people: ChatPers
               <span className="truncate font-display text-head font-bold text-ink">{name}</span>
               <span className="truncate text-body text-ink-2">{chat.people.length + 1} people</span>
             </span>
+            {chat.left ? null : <GroupPeople group={chat.group} name={name} contacts={people} />}
           </div>
         }
       />

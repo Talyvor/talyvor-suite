@@ -238,6 +238,74 @@ describe('encrypted chats with people and groups on the web (B68.56)', () => {
   })
 })
 
+// B68.103 — a group's people from Lens (B68.37), with its agent Nova and who may ask it (Lens B68.102). The device's
+// calls go through this browser's own chat device, stood in for here so each one can be read as Lens would receive it.
+describe('a group’s admin approves an agent and picks who may ask it (B68.103)', () => {
+  const nova = { id: 'ag_nova', name: 'Nova', label: 'AI agent', owner: 'cp_dana', owner_name: 'Dana' }
+  const groupAs = (role: 'admin' | 'member', who: string) => ({
+    epoch: 3,
+    name: null,
+    picture: null,
+    people: [
+      { person: 'cp_me', role, you: true, since: at(60) },
+      { person: 'cp_dana', role: 'admin', since: at(59) },
+      { person: null, agent: { ...nova, who_may_ask: who }, role: 'member', since: at(50) },
+    ],
+  })
+  const sent: { method: string; path: string; body: unknown }[] = []
+  const device = (group: unknown) => {
+    sent.length = 0
+    vi.spyOn(chatDevice, 'callDevice').mockResolvedValue({
+      deviceId: 'dev_web',
+      fetch: async (path: string, init?: RequestInit) => {
+        sent.push({ method: init?.method ?? 'GET', path, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        return new Response(JSON.stringify(init?.method === 'PUT' ? { agent_id: 'ag_nova', who_may_ask: 'owner' } : group), { status: 200 })
+      },
+    } as unknown as ChatDeviceSession)
+  }
+  async function people() {
+    engine.linked = true
+    await open('/chats?filter=groups')
+    fireEvent.click(await screen.findByTestId('chat-row'))
+    fireEvent.click(await screen.findByTestId('group-people-open'))
+    return screen.findByTestId('group-people')
+  }
+
+  it('a member sees “Waiting for an admin” on the agent’s row and no Approve; once approved, who may ask it', async () => {
+    device(groupAs('member', 'pending'))
+    const sheet = await people()
+    const ask = await within(sheet).findByTestId('group-agent-ask')
+    expect(ask.textContent).toBe('Waiting for an admin')
+    expect(within(sheet).queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect(within(sheet).queryByRole('checkbox')).toBeNull()
+    expect(sent).toEqual([{ method: 'GET', path: '/api/chat/groups/g_trip?device_id=dev_web', body: undefined }])
+    cleanup()
+    queryClient.clear()
+    device(groupAs('member', 'owner'))
+    expect((await within(await people()).findByTestId('group-agent-ask')).textContent).toBe('Only Dana can ask it')
+  })
+
+  it('an admin approves Nova for its owner only, and that choice reaches Lens exactly, from this browser’s device', async () => {
+    device(groupAs('admin', 'pending'))
+    const sheet = await people()
+    const approve = await within(sheet).findByRole('button', { name: 'Approve' })
+    expect((approve as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: 'Only Dana can ask it' }))
+    fireEvent.click(approve)
+    await waitFor(() => expect(sent.filter((r) => r.method === 'PUT')).toEqual([{ method: 'PUT', path: '/api/chat/groups/g_trip/agents/ag_nova', body: { device_id: 'dev_web', who_may_ask: 'owner' } }]))
+  })
+
+  it('an admin changes an approved agent from its row at any time', async () => {
+    device(groupAs('admin', 'owner'))
+    const sheet = await people()
+    const owner = await within(sheet).findByRole('checkbox', { name: 'Only Dana can ask it' })
+    expect(owner.getAttribute('aria-checked')).toBe('true')
+    expect(within(sheet).queryByRole('button', { name: 'Approve' })).toBeNull()
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: 'Everyone here can ask it' }))
+    await waitFor(() => expect(sent.filter((r) => r.method === 'PUT').map((r) => r.body)).toEqual([{ device_id: 'dev_web', who_may_ask: 'everyone' }]))
+  })
+})
+
 describe('calls in the browser (B68.57)', () => {
   it('Call in Dana’s chat opens Voice or Video; the call takes the pane, its chip only once encrypted, with four controls', async () => {
     engine.linked = true

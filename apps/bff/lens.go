@@ -478,6 +478,7 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/roles", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/roles", chatSmallBodyMax)), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/profile", a.requireChatPerson(chatCallsOff(a.chatSend(http.MethodPut, "/v1/chat/groups/{groupID}/profile", chatProfileBodyMax)), http.MethodPut))
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/agents", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/agents", chatSmallBodyMax)), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/agents/{agentID}", a.requireChatPerson(chatCallsOff(a.chatSend(http.MethodPut, "/v1/chat/groups/{groupID}/agents/{agentID}", chatSmallBodyMax)), http.MethodPut)) // B68.103
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/invites", a.requireChatPerson(chatCallsOff(chatGetOrPost(
 		a.chatGet("/v1/chat/groups/{groupID}/invites", "device_id"), a.chatPost("/v1/chat/groups/{groupID}/invites", chatSmallBodyMax))), http.MethodGet, http.MethodPost))
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/invites/{inviteID}", a.requireChatPerson(chatCallsOff(a.chatDelete("/v1/chat/groups/{groupID}/invites/{inviteID}", "device_id")), http.MethodDelete))
