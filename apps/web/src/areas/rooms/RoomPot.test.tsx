@@ -109,7 +109,7 @@ describe('B68.45 — the pot on a Room’s page', () => {
     const sheet = await screen.findByRole('dialog')
     expect(text(sheet)).toContain('From your Euro balance.')
     expect(text(sheet)).not.toContain(OWN_BALANCE)
-    fireEvent.click(within(sheet).getByRole('button', { name: '€100.00' }))
+    fireEvent.click(within(sheet).getByRole('radio', { name: '€100.00' }))
     fireEvent.click(await within(sheet).findByRole('button', { name: 'Add €100.00 with your passkey' }))
     expect(text(await within(sheet).findByTestId('room-pot-added'))).toBe('€100.00 added to the pot.')
     expect(get).toHaveBeenCalledTimes(1)
@@ -121,6 +121,26 @@ describe('B68.45 — the pot on a Room’s page', () => {
     const { assertion, ...signed } = add.body
     expect(signed).toEqual(challenge.body)
     expect(Object.keys(assertion as object).sort()).toEqual([...ASSERTION_FIELDS].sort())
+  })
+
+  it('B57.278 — draws the pot in Pocket: Add with its plus, the panel’s choices and shares as rows, the three amounts as one choice', async () => {
+    const pot = await openRoom()
+    expect(within(pot).getByRole('button', { name: 'Add' }).querySelector('svg')).not.toBeNull()
+    fireEvent.click(within(pot).getByRole('button', { name: 'The pot' }))
+    const panel = await screen.findByRole('dialog')
+    const choices = await within(panel).findByTestId('room-pot-choices')
+    expect(within(choices).getByRole('button', { name: 'Add to the pot' })).toBeTruthy()
+    expect(text(choices)).toContain('From your Euro balance')
+    const amounts = [...within(panel).getByTestId('room-pot-shares').querySelectorAll('li > span:last-child')].map(text)
+    expect(amounts).toEqual(['€400.00', '€840.00'])
+    fireEvent.click(within(choices).getByRole('button', { name: 'Add to the pot' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Add to the pot' })
+    const picks = within(sheet).getByRole('radiogroup')
+    expect(within(picks).getAllByRole('radio').map(text)).toEqual(['€50.00', '€100.00', '€200.00'])
+    expect(within(picks).getByRole('radio', { name: '€100.00' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(within(picks).getByRole('radio', { name: '€200.00' }))
+    expect(within(picks).getByRole('radio', { name: '€200.00' }).getAttribute('aria-checked')).toBe('true')
+    expect(await within(sheet).findByRole('button', { name: 'Add €200.00 with your passkey' })).toBeTruthy()
   })
 
   it('offers Return only to the pot’s owner, once under its key', async () => {
