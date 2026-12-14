@@ -16,7 +16,7 @@ import (
 //
 //	POST /api/marketplace/shares             {listing_id}                       → POST /v1/workspaces/{ws}/marketplace/shares
 //	GET  /api/marketplace/shares/{ref}                                          → GET  /v1/workspaces/{ws}/marketplace/shares/{ref}
-//	POST /api/marketplace/shares/{ref}/use   {version, model, input, variables} → POST /v1/workspaces/{ws}/marketplace/shares/{ref}/use
+//	POST /api/marketplace/shares/{ref}/use   {version, model, input, variables, max_price_usd_micros} → POST /v1/workspaces/{ws}/marketplace/shares/{ref}/use
 //
 // The person's own session only (requireChatPerson): a chat is the person's own, so a role session is 403 and never
 // reaches Lens. The workspace is the SESSION's, never the body's or the reference's. A body carrying anything beyond
@@ -26,7 +26,9 @@ import (
 //
 // Hire is the marketplace's use, exactly as POST /api/marketplace/listings/{id}/use: on the same short-lived session
 // key (Lens runs the listing through its own proxy with the caller's credential), sent once and never retried, with no
-// price or anything else added here.
+// price or anything else added here. The ceiling the card showed (max_price_usd_micros, Lens B32.23) goes as it was
+// sent: Lens refuses a use that would cost more, so a seller who raised the price after the card was drawn is not paid
+// the new one. A negative ceiling is refused here.
 
 // marketShareRef is the shape of a reference Lens gives out (internal/market/chat_shares.go chatShareRef).
 var marketShareRef = regexp.MustCompile(`^mls_[0-9a-f]{32}$`)
@@ -75,11 +77,17 @@ func (a *app) marketShareUse(w http.ResponseWriter, r *http.Request, t tenant) {
 		Model     string            `json:"model,omitempty"`
 		Input     string            `json:"input,omitempty"`
 		Variables map[string]string `json:"variables,omitempty"`
+		// The most this use may cost, in µUSD. None sent is no ceiling; 0 is only a use that costs nothing.
+		MaxPriceUSDMicros *int64 `json:"max_price_usd_micros,omitempty"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil || dec.More() {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send the version, model, input and variables to hire with, and nothing else"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send the version, model, input, variables and max_price_usd_micros to hire with, and nothing else"})
+		return
+	}
+	if in.MaxPriceUSDMicros != nil && *in.MaxPriceUSDMicros < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "max_price_usd_micros cannot be negative"})
 		return
 	}
 	ref, ok := marketShareRefOf(w, r)
@@ -100,7 +108,7 @@ func (a *app) marketShareUse(w http.ResponseWriter, r *http.Request, t tenant) {
 		writeUpstreamFailure(w, "lens", err)
 		return
 	}
-	// UPSTREAM-BINDS-ONLY lensMarketShareUseBody: max_price_usd_micros
+	// UPSTREAM-BINDS-ONLY lensMarketShareUseBody: none
 	body, _ := json.Marshal(in)
 	// As the listing's own use: the server's 30-second write deadline would drop the answer to a long run on the floor
 	// after Lens had run — and billed — it.

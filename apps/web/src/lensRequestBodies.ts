@@ -648,7 +648,8 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type UseRequest struct {",
     subject: "lensMarketUseBody",
   },
-  // B68.108 — a listing shared in a chat (Lens B68.62), and Hire from its card: the marketplace's use, as above.
+  // B68.108 — a listing shared in a chat (Lens B68.62), and Hire from its card: the marketplace's use, as above, with
+  // the price the card showed as its ceiling (max_price_usd_micros, Lens B32.23).
   {
     route: "POST /v1/workspaces/{wsID}/marketplace/shares",
     file: "apps/bff/market_chat_shares.go",

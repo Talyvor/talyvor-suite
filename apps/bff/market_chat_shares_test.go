@@ -83,7 +83,7 @@ func TestMarketSharesRefuseOtherSessionsFieldsAndReferencesAndPassLensRefusals(t
 		{http.MethodPost, "/api/marketplace/shares", `{"listing_id":"lst_1","workspace_id":"ws-other"}`, http.StatusBadRequest},
 		{http.MethodPost, "/api/marketplace/shares", `{}`, http.StatusBadRequest},
 		{http.MethodPost, use, `{"input":"hi","workspace_id":"ws-other"}`, http.StatusBadRequest},
-		{http.MethodPost, use, `{"input":"hi","max_price_usd_micros":1}`, http.StatusBadRequest},
+		{http.MethodPost, use, `{"input":"hi","max_price_usd_micros":-1}`, http.StatusBadRequest},
 		{http.MethodGet, "/api/marketplace/shares/mls_0123456789ABCDEF0123456789ABCDEF", ``, http.StatusNotFound},
 		{http.MethodGet, "/api/marketplace/shares/lst_1", ``, http.StatusNotFound},
 		{http.MethodPost, "/api/marketplace/shares/mls_0123456789abcdef0123456789abcde/use", `{"input":"hi"}`, http.StatusNotFound},
@@ -102,6 +102,35 @@ func TestMarketSharesRefuseOtherSessionsFieldsAndReferencesAndPassLensRefusals(t
 		if rec.Code != status || rec.Body.String() != answer || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("Lens's %d on a Hire = %d %q Cache-Control %q, want it as it is and no-store", status, rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
 		}
+	}
+}
+
+// B68.108 — Hire carries the price its card showed as the use's ceiling (max_price_usd_micros, Lens B32.23), exactly as
+// sent, 0 included; Lens's refusal of a use that would cost more comes back as it is and is never retried.
+func TestMarketShareHireCarriesItsCeilingToLensAndItsRefusalBack(t *testing.T) {
+	l := marketShareLens(t)
+	a := chatApp(t, l)
+	use := "/api/marketplace/shares/" + marketShareTestRef + "/use"
+	lensUse := "/v1/workspaces/ws-person/marketplace/shares/" + marketShareTestRef + "/use"
+	for _, body := range []string{`{"input":"hi","max_price_usd_micros":500000}`, `{"input":"hi","max_price_usd_micros":0}`} {
+		rec := chatCall(a, "person-sid", http.MethodPost, use, body)
+		got := l.requests()
+		if rec.Code != http.StatusCreated || len(got) == 0 || got[len(got)-1].uri != lensUse || got[len(got)-1].body != body {
+			t.Fatalf("a Hire with %s = %d and reached Lens as %+v, want Lens's answer and exactly that body", body, rec.Code, got)
+		}
+	}
+	refusal := `{"error":"market: this use costs more than its max_price_usd_micros. Nothing ran and nothing was charged"}`
+	l.answer["POST "+lensUse] = func(w http.ResponseWriter) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, refusal)
+	}
+	before := len(l.requests())
+	rec := chatCall(a, "person-sid", http.MethodPost, use, `{"input":"hi","max_price_usd_micros":1}`)
+	if rec.Code != http.StatusConflict || rec.Body.String() != refusal || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("Lens's refusal over the ceiling = %d %q, want 409 as it is and no-store", rec.Code, rec.Body.String())
+	}
+	if n := len(l.requests()) - before; n != 1 {
+		t.Fatalf("a refused Hire reached Lens %d times, want once and never retried", n)
 	}
 }
 
