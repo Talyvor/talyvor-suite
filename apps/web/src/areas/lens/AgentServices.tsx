@@ -13,6 +13,7 @@ import {
   Shapes,
   faceColours,
   fnv1a,
+  Switch,
   pocketFocusRing,
 } from "@talyvor/ui/pocket";
 import { cn, playSound } from "@talyvor/ui";
@@ -65,10 +66,10 @@ const ABILITIES: readonly [string, string, string, IconName][] = [
 ];
 
 /**
- * The abilities Lens lets an owner give today: search only, until bookings open (Lens B69.1's serviceAbilitiesNow).
- * Book, Change and Cancel join the sheet as switches with B69.32 and later stages.
+ * The abilities Lens lets an owner give today (Lens B69.1's serviceAbilitiesNow, with Book since B69.6): Search, always
+ * on, and Book as a switch (B69.32). Change and Cancel join the sheet as switches with later stages.
  */
-export const ABILITIES_NOW: readonly string[] = ["search"];
+export const ABILITIES_NOW: readonly string[] = ["search", "book"];
 
 /** "The most for one booking": the three amounts the sheet offers, in minor units of the agent's currency. */
 export const LIMITS = [10000, 30000, 60000] as const;
@@ -241,8 +242,23 @@ function FactRow({ icon, title, line }: { icon: IconName; title: string; line: s
   );
 }
 
-/** "<name> can": Search, always on, and the switches Lens lets an owner give at this stage. */
-function Abilities({ agentName, p }: { agentName: string; p: ServiceProvider }) {
+/**
+ * "<name> can": Search, always on, and the switches Lens lets an owner give at this stage. Book's switch turns it on or
+ * off: in the connect sheet for the grant to come, in the manage sheet at once (on is more, so signed; off is less).
+ */
+function Abilities({
+  agentName,
+  p,
+  has,
+  onSwitch,
+  disabled,
+}: {
+  agentName: string;
+  p: ServiceProvider;
+  has: string[];
+  onSwitch: (ability: string, on: boolean) => void;
+  disabled?: boolean;
+}) {
   const shown = ABILITIES.filter(([k]) => p.abilities.includes(k) && ABILITIES_NOW.includes(k));
   return (
     <>
@@ -253,7 +269,17 @@ function Abilities({ agentName, p }: { agentName: string; p: ServiceProvider }) 
             <span className="min-w-0 flex-1">
               <FactRow icon={icon} title={title} line={line} />
             </span>
-            {k === "search" ? <Chip>Always</Chip> : null}
+            {k === "search" ? (
+              <Chip>Always</Chip>
+            ) : (
+              <Switch
+                checked={has.includes(k)}
+                disabled={disabled}
+                aria-label={title}
+                data-testid={`svc-switch-${k}`}
+                onCheckedChange={(on) => onSwitch(k, on)}
+              />
+            )}
           </div>
         ))}
       </Card>
@@ -352,11 +378,13 @@ export function ServiceSheet({
   // Connected or disconnected, the sheet closes: the chat says so, and the card's row shows its chip.
   const ch = useServiceChange(agentId, p, current, current ? { disconnected: onClose } : { connected: onClose });
   const [limit, setLimit] = useState<number>(current?.limit_minor ?? LIMIT_FIRST);
-  const grantOf = (n: number): ServiceGrant => ({
-    abilities: current?.abilities ?? ["search"],
+  const [abilities, setAbilities] = useState<string[]>(current?.abilities ?? ["search"]);
+  const grantOf = (n: number, has: string[] = current?.abilities ?? abilities): ServiceGrant => ({
+    abilities: has,
     limit_minor: n,
     currency: current?.currency ?? currency,
   });
+  const switched = (has: string[], k: string, on: boolean) => (on ? [...has.filter((x) => x !== k), k] : has.filter((x) => x !== k));
   const held = ch.keys.hold || ch.busy;
   const failed = ch.error ? (
     <p role="alert" className="text-body text-ink">
@@ -369,7 +397,17 @@ export function ServiceSheet({
       <Dialog open={open} onClose={onClose} title={p.name} position={position}>
         <div className="grid gap-3" data-testid="svc-manage" data-service={p.id}>
           <SheetHead p={p} line={serviceChip(p, current)} />
-          <Abilities agentName={agentName} p={p} />
+          <Abilities
+            agentName={agentName}
+            p={p}
+            has={current.abilities}
+            disabled={held}
+            onSwitch={(k, on) => {
+              const g = grantOf(current.limit_minor, switched(current.abilities, k, on));
+              if (widens(current, g) && ch.phoneOnly) return;
+              ch.apply(g);
+            }}
+          />
           <LimitPick
             currency={current.currency}
             value={current.limit_minor}
@@ -405,7 +443,7 @@ export function ServiceSheet({
       <span data-edge="" aria-hidden="true" className="absolute inset-x-0 top-0 h-1.75 bg-tangerine" />
       <div className="grid gap-3" data-testid="svc-connect" data-service={p.id}>
         <SheetHead p={p} line={p.name} />
-        <Abilities agentName={agentName} p={p} />
+        <Abilities agentName={agentName} p={p} has={abilities} disabled={ch.busy} onSwitch={(k, on) => setAbilities((h) => switched(h, k, on))} />
         <LimitPick currency={currency} value={limit} disabled={ch.busy} onPick={setLimit} />
         <GetsNeverGets p={p} agentName={agentName} />
         {failed}

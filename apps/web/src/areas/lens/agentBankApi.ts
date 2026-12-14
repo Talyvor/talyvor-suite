@@ -908,6 +908,33 @@ export interface AgentApproval {
    *  their role, or "agent:<id>"; and the note they kept with it. Neither reaches an agent's own key. */
   decided_by?: string
   decision_note?: string
+  /** B69.32 — what a plan approval names (Lens B69.9): the plan, every item with its price, the total and their digest,
+   *  as the owner signs it; null for every other approval. */
+  plan?: PlanShown | null
+}
+
+/** B69.32 — Lens economy.PlanShownItem: one item a plan approval names, at the price signed for it (0: nothing to pay). */
+export interface PlanShownItem {
+  item_id: string
+  service: string
+  ref: string
+  kind: string
+  day?: string
+  from?: string | null
+  to?: string | null
+  title: string
+  amount_minor: number
+  currency?: string
+}
+
+/** B69.32 — Lens economy.PlanShown: a plan approval as the owner is shown it and signs it. */
+export interface PlanShown {
+  plan_id: string
+  title: string
+  items: PlanShownItem[] | null
+  currency: string
+  total_minor: number
+  digest: string
 }
 
 /** Lens economy.PaidFrom: the agent's LXC, one of its accounts, the monthly marketplace bill or its card. */
@@ -1069,7 +1096,8 @@ export interface PlanItem {
   /** The service's own name. */
   source: string
   test: boolean
-  state: 'option' | 'shortlisted' | 'chosen'
+  /** booked: its service booked it (Lens B69.8); it no longer changes. */
+  state: 'option' | 'shortlisted' | 'chosen' | 'booked'
   added_at: string
 }
 

@@ -289,7 +289,8 @@ describe('the chat list line (B69.27)', () => {
     expect(withPlans([row('message', at(9, 0))], [PLAN])[0]).toMatchObject({ line: 'plan', preview: 'Plan ready: Paris for two' })
     expect(withPlans([row('request', at(9, 0))], [PLAN])[0].preview).toBe('Lens’s words')
     expect(withPlans([row('message', at(11, 0))], [PLAN])[0].preview).toBe('Lens’s words')
-    expect(withPlans([row('message', at(9, 0))], [{ ...PLAN, status: 'booked' }])[0].preview).toBe('Lens’s words')
+    // B69.32: a booked plan says so.
+    expect(withPlans([row('message', at(9, 0))], [{ ...PLAN, status: 'booked' }])[0].preview).toBe('Booked: Paris for two')
     expect(withPlans([row('message', at(9, 0))], [{ ...PLAN, items: [] }])[0].preview).toBe('Lens’s words')
   })
 

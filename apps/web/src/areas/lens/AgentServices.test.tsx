@@ -89,9 +89,9 @@ function install(items: ThreadItem[], mine: AgentService[], extra: Record<string
         calls.push({ method, url, body })
         const challenged = mine.concat(held(TRAM, [], 0)).find((c) => url === `/api/agents/${ID}/services/${c.service.id}/challenge`)
         if (method === 'POST' && challenged) {
-          const g = JSON.parse(body!) as { limit_minor: number }
+          const g = JSON.parse(body!) as { limit_minor: number; abilities: string[] }
           const cur = mine.find((c) => c === challenged)
-          const wider = !cur || g.limit_minor > cur.limit_minor
+          const wider = !cur || g.limit_minor > cur.limit_minor || g.abilities.some((k) => !cur.abilities.includes(k))
           return Promise.resolve(Response.json({ widens: wider, challenge: b64u(bytes(challengeOf(body!))), allow_credentials: [CRED] }))
         }
         if (method === 'PUT') return Promise.resolve(Response.json({ ...held(TRAM, ['search'], 30000) }))
@@ -163,9 +163,9 @@ describe('a service to connect in the chat (B69.28)', () => {
     const sheet = await screen.findByTestId('svc-connect')
     expect(screen.getByRole('dialog', { name: 'Connect Tramline Rail?' })).toBeTruthy()
     expect(within(sheet).getByText('Juno can')).toBeTruthy()
-    // Search is always on; Lens gives no other ability yet (B69.1), so no switch for one is offered.
-    expect(within(sheet).getByTestId('svc-abilities').textContent).toBe('SearchFind places, times and pricesAlways')
-    expect(within(sheet).queryAllByRole('switch')).toHaveLength(0)
+    // Search is always on; Book is a switch since Lens gives it (B69.6, B69.32), off until the owner turns it on.
+    expect(within(sheet).getByTestId('svc-abilities').textContent).toBe('SearchFind places, times and pricesAlwaysBookInside the limit below, or after your yes')
+    expect(within(sheet).getAllByRole('switch').map((s) => [s.getAttribute('aria-label'), s.getAttribute('aria-checked')])).toEqual([['Book', 'false']])
     expect(within(within(sheet).getByTestId('svc-limit')).getAllByRole('radio').map((r) => r.textContent)).toEqual(['€100.00', '€300.00', '€600.00'])
     expect(within(sheet).getByRole('radio', { name: '€300.00' }).getAttribute('aria-checked')).toBe('true')
     expect(within(sheet).getByText('Tramline Rail gets')).toBeTruthy()
@@ -283,6 +283,38 @@ describe('"Its services" on the agent card (B69.28)', () => {
     await waitFor(() => expect(sent('PUT', `/api/agents/${ID}/services/sandbox/connection`)).toHaveLength(1))
     expect(get).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sent('PUT', `/api/agents/${ID}/services/sandbox/connection`)[0].body!).assertion.credential_id).toBe(CRED)
+  })
+
+  // B69.32 — the Book switch joins the sheet: on is more for the agent, so signed over Lens's challenge for exactly that
+  // grant; off is less, so it applies at once, unsigned.
+  it('turning Book on is signed for exactly that grant', async () => {
+    const get = authenticator()
+    const card = await openCard()
+    press(card, 'sandbox')
+    const sheet = await screen.findByTestId('svc-manage')
+    const book = within(sheet).getByRole('switch', { name: 'Book' })
+    await waitFor(() => expect(book).toBeEnabled())
+    fireEvent.click(book)
+    await waitFor(() => expect(sent('PUT', `/api/agents/${ID}/services/sandbox/connection`)).toHaveLength(1))
+    expect(JSON.parse(sent('POST', `/api/agents/${ID}/services/sandbox/challenge`)[0].body!)).toEqual({ abilities: ['search', 'book'], limit_minor: 30000, currency: 'EUR' })
+    const body = JSON.parse(sent('PUT', `/api/agents/${ID}/services/sandbox/connection`)[0].body!)
+    expect({ ...body, assertion: body.assertion.credential_id }).toEqual({ abilities: ['search', 'book'], limit_minor: 30000, currency: 'EUR', assertion: CRED })
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('turning Book off applies at once, unsigned, with no challenge', async () => {
+    const get = authenticator()
+    const card = await openCard()
+    press(card, 'lune')
+    const sheet = await screen.findByTestId('svc-manage')
+    const book = within(sheet).getByRole('switch', { name: 'Book' })
+    await waitFor(() => expect(book).toBeEnabled())
+    expect(book.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(book)
+    await waitFor(() => expect(sent('PUT', `/api/agents/${ID}/services/lune/connection`)).toHaveLength(1))
+    expect(JSON.parse(sent('PUT', `/api/agents/${ID}/services/lune/connection`)[0].body!)).toEqual({ abilities: ['search'], limit_minor: 10000, currency: 'EUR' })
+    expect(sent('POST', `/api/agents/${ID}/services/lune/challenge`)).toHaveLength(0)
+    expect(get).not.toHaveBeenCalled()
   })
 
   it('Disconnect sends at once, unsigned, once', async () => {
