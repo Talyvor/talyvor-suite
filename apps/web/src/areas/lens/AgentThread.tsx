@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -40,6 +40,18 @@ import { approvalSheetTo } from "./ApprovalSheet";
 import { CHATS_KEY } from "./ChatsPage";
 import { PlanShareSheet } from "./PlanShare";
 import {
+  TripProtectionCard,
+  bookings,
+  declineUnsigned,
+  needsProtection,
+  partOfApproval,
+  partVoided,
+  planAsked,
+  planLive,
+  planOfRequest,
+  planVoided,
+} from "./PlanBooking";
+import {
   ADDED_MAX,
   AddSheet,
   type Added,
@@ -47,8 +59,10 @@ import {
   Attachments,
   OptionPanel,
   OptionStrip,
+  PLANS_KEY,
   PlanCard,
   QuestionsBlock,
+  holdsUntil,
   stripRows,
 } from "./ThreadServices";
 import {
@@ -423,9 +437,27 @@ function RequestCard({
   const keys = useKeys();
   const sent = useRef(false);
   const expired = usePast(q?.expires_at ?? null);
+  // B69.32 — a plan's request (Lens B69.9) or a part's (B69.6): what it names is read from Lens's approvals and plans.
+  const planId = q ? planOfRequest(q) : null;
+  const approvals = useQuery({ queryKey: APPROVALS_KEY, queryFn: agentBankApi.approvals, enabled: !!q });
+  const plans = useQuery({ queryKey: PLANS_KEY, queryFn: agentBankApi.plans, enabled: !!q });
+  const approval = (approvals.data?.approvals ?? []).find((a) => a.id === q?.approval_id);
+  const shown = planId ? (approval?.plan ?? null) : null;
+  const part = approval && !planId ? partOfApproval(approval, plans.data?.plans ?? []) : null;
+  const plan = planId ? (plans.data?.plans ?? []).find((p) => p.id === planId) : part?.plan;
+  const booking = !!planId || !!part;
+  // Until both are read, a plan's card holds its buttons: it is never approved before it is known to stand.
+  const reading = !!planId && (approvals.isPending || plans.isPending);
+  const voided =
+    !!planId && !reading
+      ? !shown || planVoided(shown, plan)
+      : !!part && partVoided(part.item, q!.amount);
+  const holds = plan ? holdsUntil(planLive(plan).filter((i) => i.state === "chosen")) : null;
   const decide = useMutation({
     mutationFn: (decision: "approve" | "deny") =>
-      decideApproval(q!.approval_id, decision, keys.signed),
+      booking && decision === "deny"
+        ? declineUnsigned(q!.approval_id, keys.signed)
+        : decideApproval(q!.approval_id, decision, keys.signed),
     onSuccess: (_, decision) => {
       playSound(decision === "approve" ? "approved" : "declined");
       if (decision === "approve") moneyMoved("in");
@@ -457,11 +489,26 @@ function RequestCard({
       : "";
   const why = whyAsking(q);
   const decides = !keys.onlyThePhone && !keys.noLiveKey;
-  const held = keys.hold || decide.isPending || decide.isSuccess;
+  const held = keys.hold || reading || decide.isPending || decide.isSuccess;
+  const head = planId
+    ? `${agentName} wants to book this plan`
+    : part
+      ? `${agentName} wants to book part of this plan`
+      : `${agentName} wants to ${uses ? "use" : "pay"}`;
+  const what = planId
+    ? shown
+      ? `${shown.title} · ${bookings((shown.items ?? []).length)}`
+      : ""
+    : part
+      ? `${part.plan.title} · ${part.item.title} ${to}`
+      : to;
+  const only = planId ? "This approves this plan only." : part ? "This approves this part only." : "This approves this payment only.";
   return (
     <div
       data-testid="thread-request"
       data-solid="true"
+      data-plan={planId ?? undefined}
+      data-voided={voided ? "true" : undefined}
       data-expired={expired ? "true" : undefined}
       className="grid w-full max-w-85 justify-self-start rounded-solid bg-page shadow-pocket wide:max-w-95"
     >
@@ -485,7 +532,9 @@ function RequestCard({
             className="size-2 shrink-0 rounded-pill bg-tangerine"
           />
           <span className="flex-1">Needs your yes</span>
-          {q.expires_at ? (
+          {booking && holds ? (
+            <span className="font-figure" data-testid="request-holds">{`Prices hold until ${clock(holds)}`}</span>
+          ) : q.expires_at ? (
             <span className="font-figure">
               Expires{" "}
               {expiresText(q.expires_at).replace(/^[TY]/, (c) =>
@@ -496,13 +545,11 @@ function RequestCard({
         </span>
       )}
       <div className="grid gap-2 p-4">
-        <span className="font-semibold text-ink">
-          {agentName} wants to {uses ? "use" : "pay"}
-        </span>
+        <span className="font-semibold text-ink">{head}</span>
         <span className="font-display text-pocket-balance-sm font-bold leading-none text-ink">
           <Amount m={q.amount} />
         </span>
-        {to ? <span className="text-reading text-ink-2">{to}</span> : null}
+        {what ? <span className="text-reading text-ink-2" data-testid="request-what">{what}</span> : null}
         {why || q.left_this_month_after ? (
           <dl className="grid gap-1.5 border-t border-dashed border-line pt-2.5 text-body">
             {why ? (
@@ -528,6 +575,10 @@ function RequestCard({
           >
             This request expired, so nothing was sent. If {agentName} asks
             again, it waits for you again.
+          </p>
+        ) : voided ? (
+          <p className="text-body text-ink-2" data-testid="thread-request-voided">
+            {`The plan changed after ${agentName} asked, so this request no longer stands and nothing was booked. ${agentName} asks again with the new plan.`}
           </p>
         ) : !decides ? (
           <OnThePhone>
@@ -559,9 +610,7 @@ function RequestCard({
               </Button>
             </div>
             <p className="text-caption text-ink-3">
-              {keys.signed
-                ? "Your passkey confirms it. This approves this payment only."
-                : "This approves this payment only."}
+              {keys.signed ? `Your passkey confirms it. ${only}` : only}
             </p>
           </>
         )}
@@ -1154,12 +1203,24 @@ export function AgentThread({ id }: { id: string }) {
                 onAnswered={setAnswerSent}
               />
             ) : r.item.kind === "plan" && r.item.plan ? (
-              <PlanCard
-                key={r.key}
-                plan={r.item.plan}
-                onOpen={setFull}
-                onShare={setSharing}
-              />
+              <Fragment key={r.key}>
+                <PlanCard
+                  plan={r.item.plan}
+                  onOpen={setFull}
+                  onShare={setSharing}
+                />
+                {s &&
+                needsProtection(r.item.plan) &&
+                r.item.plan.status !== "cancelled" &&
+                r.item.plan.status !== "booked" &&
+                !planAsked(items, r.item.plan.id) ? (
+                  <TripProtectionCard
+                    plan={r.item.plan}
+                    agentName={s.agent.name}
+                    onAsk={setAsked}
+                  />
+                ) : null}
+              </Fragment>
             ) : r.item.kind === "message" && r.item.message ? (
               <Bubble key={r.key} m={r.item.message} agentId={id} />
             ) : r.item.kind === "receipt" ? (
