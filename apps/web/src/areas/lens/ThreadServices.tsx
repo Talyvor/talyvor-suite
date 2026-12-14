@@ -272,7 +272,15 @@ function OptionCard({
         <Source it={it} />
       </span>
       <span className="px-3 pt-1">
-        {chosen ? (
+        {it.state === "booked" ? (
+          <span
+            data-testid="option-booked"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-primary px-4 font-semibold text-on-primary"
+          >
+            <Icon name="check" size={16} />
+            Booked
+          </span>
+        ) : chosen ? (
           <InThePlan />
         ) : (
           <Button
@@ -496,14 +504,16 @@ export function PlanCard({
   /** B69.29 — opens "Share this plan". */
   onShare?: (plan: Plan) => void;
 }) {
-  const chosen = (plan.items ?? []).filter((i) => i.state === "chosen");
+  // B69.32 — a booked item stays on the card, saying so; with part of the plan booked, the rest is the owner's to book.
+  const chosen = (plan.items ?? []).filter((i) => i.state === "chosen" || i.state === "booked");
+  const inPart = plan.status !== "booked" && chosen.some((i) => i.state === "booked") && chosen.some((i) => i.state === "chosen");
   const byDay = new Map<string, PlanItem[]>();
   for (const it of chosen)
     byDay.set(it.day ?? "", [...(byDay.get(it.day ?? "") ?? []), it]);
   const days = [...byDay.keys()].sort((a, b) =>
     a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
   );
-  const holds = holdsUntil(chosen);
+  const holds = holdsUntil(chosen.filter((i) => i.state === "chosen"));
   const booked = plan.status === "booked";
   return (
     <div
@@ -519,6 +529,10 @@ export function PlanCard({
         {booked ? (
           <Chip tone="good" dot>
             Booked
+          </Chip>
+        ) : inPart ? (
+          <Chip tone="good" dot>
+            Booked in part
           </Chip>
         ) : plan.status === "cancelled" ? (
           <Chip tone="plain">Cancelled</Chip>
@@ -579,10 +593,18 @@ export function PlanCard({
                   >
                     {it.title}
                   </button>
-                  <span className="truncate text-caption font-normal text-ink-2">{`${it.source} · ${cancelLine(it)}`}</span>
+                  <span className="truncate text-caption font-normal text-ink-2">{`${it.source} · ${
+                    it.state === "booked" ? "Booked" : inPart ? "yours to book" : cancelLine(it)
+                  }`}</span>
                 </span>
-                <span className="shrink-0 font-figure text-reading font-semibold text-ink">
-                  {it.price ? <Price m={it.price} /> : "Pay there"}
+                <span className="shrink-0 font-figure text-reading font-semibold text-ink" data-testid="plan-item-price">
+                  {it.state === "booked" && !(it.price && it.price.amount_minor > 0) ? (
+                    "Booked · no deposit"
+                  ) : it.price ? (
+                    <Price m={it.price} />
+                  ) : (
+                    "Pay there"
+                  )}
                 </span>
               </div>
             ))}

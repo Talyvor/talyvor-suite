@@ -132,7 +132,8 @@ export function chatTime(at: string | null, now: Date = new Date()): string {
 
 /**
  * B69.27 — an agent's row with the plan it made since its last line: "Plan ready: [title]" with the plan's mark. A row with
- * a request waiting keeps "Needs your yes"; a plan with nothing in it, or booked or cancelled, changes nothing.
+ * a request waiting keeps "Needs your yes"; a plan with nothing in it, or cancelled, changes nothing. B69.32: a booked
+ * plan says "Booked: [title]" with the ticket mark, and one booked part by part "Booked in part: [title]".
  */
 export function withPlans(rows: ChatRow[], plans: Plan[]): ChatRow[] {
   const newest = new Map<string, Plan>()
@@ -142,8 +143,12 @@ export function withPlans(rows: ChatRow[], plans: Plan[]): ChatRow[] {
   }
   return rows.map((r) => {
     const p = r.kind === 'agent' ? newest.get(r.id) : undefined
-    if (!p || r.line === 'request' || !(p.items ?? []).length || (p.status !== 'draft' && p.status !== 'shared')) return r
+    if (!p || r.line === 'request' || !(p.items ?? []).length || p.status === 'cancelled') return r
     if (r.at && new Date(p.updated_at) < new Date(r.at)) return r
+    // B69.32 — booked, or booked one part at a time: "Booked: [title]", "Booked in part: [title]".
+    const booked = (p.items ?? []).some((i) => i.state === 'booked')
+    if (p.status === 'booked') return { ...r, line: 'booked', preview: `Booked: ${p.title}`, at: p.updated_at }
+    if (booked) return { ...r, line: 'booked', preview: `Booked in part: ${p.title}`, at: p.updated_at }
     return { ...r, line: 'plan', preview: `Plan ready: ${p.title}`, at: p.updated_at }
   })
 }
@@ -164,6 +169,8 @@ function lineIcon(r: ChatRow): IconName | null {
       return 'rooms'
     case 'plan':
       return 'doc'
+    case 'booked':
+      return 'sheet'
     case 'message':
       return r.author !== 'owner' ? null : r.kind === 'person' || r.kind === 'group' ? 'ticks' : 'send'
     case 'voice':
