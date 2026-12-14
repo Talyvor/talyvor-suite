@@ -1,0 +1,1182 @@
+[
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": null,
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-14T09:04:00Z",
+      "message": {
+       "id": "m1",
+       "author": "owner",
+       "body": "Book Paris for the two of us, Fri to Sun.",
+       "author_id": "user-owner",
+       "created_at": "2026-12-14T09:04:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-14T09:05:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "booked",
+       "created_at": "2026-12-14T09:05:00Z",
+       "updated_at": "2026-12-14T09:40:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris",
+         "where": "London Heathrow",
+         "from": "2026-12-18T07:40:00Z",
+         "to": "2026-12-18T09:55:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre, 2 nights",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-18T15:00:00Z",
+         "to": "2026-12-20T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_show",
+         "service": "sandbox",
+         "ref": "test_it_show",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Nova Quartet",
+         "where": "Salle Pleyel, Paris",
+         "from": "2026-12-19T20:00:00Z",
+         "to": null,
+         "price": {
+          "amount_minor": 8400,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Chez Lune",
+         "where": "Montmartre, Paris",
+         "from": "2026-12-20T13:00:00Z",
+         "to": null,
+         "price": null,
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Lune Tables",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_home",
+         "service": "sandbox",
+         "ref": "test_it_home",
+         "kind": "flights",
+         "day": "2026-12-20",
+         "title": "Paris to London",
+         "where": "Paris CDG",
+         "from": "2026-12-20T19:05:00Z",
+         "to": "2026-12-20T19:25:00Z",
+         "price": null,
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 56840,
+         "each_person_minor": 28420,
+         "items": 5
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-14T09:41:00Z",
+      "message": {
+       "id": "m2",
+       "author": "agent",
+       "body": "Everything is booked. Your tickets and booking codes are in the plan.",
+       "author_id": "agt_research",
+       "created_at": "2026-12-14T09:41:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "booked",
+      "created_at": "2026-12-14T09:05:00Z",
+      "updated_at": "2026-12-14T09:40:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris",
+        "where": "London Heathrow",
+        "from": "2026-12-18T07:40:00Z",
+        "to": "2026-12-18T09:55:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre, 2 nights",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-18T15:00:00Z",
+        "to": "2026-12-20T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_show",
+        "service": "sandbox",
+        "ref": "test_it_show",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Nova Quartet",
+        "where": "Salle Pleyel, Paris",
+        "from": "2026-12-19T20:00:00Z",
+        "to": null,
+        "price": {
+         "amount_minor": 8400,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Chez Lune",
+        "where": "Montmartre, Paris",
+        "from": "2026-12-20T13:00:00Z",
+        "to": null,
+        "price": null,
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Lune Tables",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_home",
+        "service": "sandbox",
+        "ref": "test_it_home",
+        "kind": "flights",
+        "day": "2026-12-20",
+        "title": "Paris to London",
+        "where": "Paris CDG",
+        "from": "2026-12-20T19:05:00Z",
+        "to": "2026-12-20T19:25:00Z",
+        "price": null,
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 56840,
+        "each_person_minor": 28420,
+        "items": 5
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/bookings": {
+    "bookings": [
+     {
+      "id": "bk_fly",
+      "item_id": "it_fly",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "flights",
+      "title": "London to Paris",
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      },
+      "booking_code": "HT-4K7Q2",
+      "tickets": [
+       {
+        "id": "bk_fly_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_fly_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_stay",
+      "item_id": "it_stay",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "stays",
+      "title": "Maison Verre, 2 nights",
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      },
+      "booking_code": "HT-4K7Q2",
+      "tickets": [],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_show",
+      "item_id": "it_show",
+      "service": "sandbox",
+      "service_name": "Orbit Tickets",
+      "kind": "events",
+      "title": "Nova Quartet",
+      "price": {
+       "amount_minor": 8400,
+       "currency": "EUR"
+      },
+      "booking_code": "OT-88213",
+      "tickets": [
+       {
+        "id": "bk_show_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_show_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_table",
+      "item_id": "it_table",
+      "service": "sandbox",
+      "service_name": "Lune Tables",
+      "kind": "tables",
+      "title": "Chez Lune",
+      "price": null,
+      "booking_code": "Under Lind",
+      "tickets": [],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_home",
+      "item_id": "it_home",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "flights",
+      "title": "Paris to London",
+      "price": null,
+      "booking_code": "HT-9P2LX",
+      "tickets": [
+       {
+        "id": "bk_home_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_home_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Tickets and booking codes"
+  ]
+ },
+ {
+  "route": "/settings/travellers",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/settings/travellers",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Maya"
+  ]
+ },
+ {
+  "route": "/settings",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": null,
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-14T09:04:00Z",
+      "message": {
+       "id": "m1",
+       "author": "owner",
+       "body": "Book Paris for the two of us, Fri to Sun.",
+       "author_id": "user-owner",
+       "created_at": "2026-12-14T09:04:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-14T09:05:00Z",
+      "about": "pl_1",
+      "plan": {
+       "id": "pl_1",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "booked",
+       "created_at": "2026-12-14T09:05:00Z",
+       "updated_at": "2026-12-14T09:40:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris",
+         "where": "London Heathrow",
+         "from": "2026-12-18T07:40:00Z",
+         "to": "2026-12-18T09:55:00Z",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre, 2 nights",
+         "where": "Le Marais, Paris",
+         "from": "2026-12-18T15:00:00Z",
+         "to": "2026-12-20T11:00:00Z",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_show",
+         "service": "sandbox",
+         "ref": "test_it_show",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Nova Quartet",
+         "where": "Salle Pleyel, Paris",
+         "from": "2026-12-19T20:00:00Z",
+         "to": null,
+         "price": {
+          "amount_minor": 8400,
+          "currency": "EUR"
+         },
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_table",
+         "service": "sandbox",
+         "ref": "test_it_table",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Chez Lune",
+         "where": "Montmartre, Paris",
+         "from": "2026-12-20T13:00:00Z",
+         "to": null,
+         "price": null,
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Lune Tables",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        },
+        {
+         "id": "it_home",
+         "service": "sandbox",
+         "ref": "test_it_home",
+         "kind": "flights",
+         "day": "2026-12-20",
+         "title": "Paris to London",
+         "where": "Paris CDG",
+         "from": "2026-12-20T19:05:00Z",
+         "to": "2026-12-20T19:25:00Z",
+         "price": null,
+         "cancellable_until": null,
+         "holds_until": null,
+         "source": "Harbour Trips",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-14T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 56840,
+         "each_person_minor": 28420,
+         "items": 5
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-14T09:41:00Z",
+      "message": {
+       "id": "m2",
+       "author": "agent",
+       "body": "Everything is booked. Your tickets and booking codes are in the plan.",
+       "author_id": "agt_research",
+       "created_at": "2026-12-14T09:41:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_1",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "booked",
+      "created_at": "2026-12-14T09:05:00Z",
+      "updated_at": "2026-12-14T09:40:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris",
+        "where": "London Heathrow",
+        "from": "2026-12-18T07:40:00Z",
+        "to": "2026-12-18T09:55:00Z",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre, 2 nights",
+        "where": "Le Marais, Paris",
+        "from": "2026-12-18T15:00:00Z",
+        "to": "2026-12-20T11:00:00Z",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_show",
+        "service": "sandbox",
+        "ref": "test_it_show",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Nova Quartet",
+        "where": "Salle Pleyel, Paris",
+        "from": "2026-12-19T20:00:00Z",
+        "to": null,
+        "price": {
+         "amount_minor": 8400,
+         "currency": "EUR"
+        },
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_table",
+        "service": "sandbox",
+        "ref": "test_it_table",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Chez Lune",
+        "where": "Montmartre, Paris",
+        "from": "2026-12-20T13:00:00Z",
+        "to": null,
+        "price": null,
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Lune Tables",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       },
+       {
+        "id": "it_home",
+        "service": "sandbox",
+        "ref": "test_it_home",
+        "kind": "flights",
+        "day": "2026-12-20",
+        "title": "Paris to London",
+        "where": "Paris CDG",
+        "from": "2026-12-20T19:05:00Z",
+        "to": "2026-12-20T19:25:00Z",
+        "price": null,
+        "cancellable_until": null,
+        "holds_until": null,
+        "source": "Harbour Trips",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-14T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 56840,
+        "each_person_minor": 28420,
+        "items": 5
+       }
+      ]
+     }
+    ]
+   },
+   "/api/plans/pl_1/bookings": {
+    "bookings": [
+     {
+      "id": "bk_fly",
+      "item_id": "it_fly",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "flights",
+      "title": "London to Paris",
+      "price": {
+       "amount_minor": 18640,
+       "currency": "EUR"
+      },
+      "booking_code": "HT-4K7Q2",
+      "tickets": [
+       {
+        "id": "bk_fly_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_fly_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_stay",
+      "item_id": "it_stay",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "stays",
+      "title": "Maison Verre, 2 nights",
+      "price": {
+       "amount_minor": 29800,
+       "currency": "EUR"
+      },
+      "booking_code": "HT-4K7Q2",
+      "tickets": [],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_show",
+      "item_id": "it_show",
+      "service": "sandbox",
+      "service_name": "Orbit Tickets",
+      "kind": "events",
+      "title": "Nova Quartet",
+      "price": {
+       "amount_minor": 8400,
+       "currency": "EUR"
+      },
+      "booking_code": "OT-88213",
+      "tickets": [
+       {
+        "id": "bk_show_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_show_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_table",
+      "item_id": "it_table",
+      "service": "sandbox",
+      "service_name": "Lune Tables",
+      "kind": "tables",
+      "title": "Chez Lune",
+      "price": null,
+      "booking_code": "Under Lind",
+      "tickets": [],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     },
+     {
+      "id": "bk_home",
+      "item_id": "it_home",
+      "service": "sandbox",
+      "service_name": "Harbour Trips",
+      "kind": "flights",
+      "title": "Paris to London",
+      "price": null,
+      "booking_code": "HT-9P2LX",
+      "tickets": [
+       {
+        "id": "bk_home_t0",
+        "holder": "Maya",
+        "file_name": "ticket-1.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       },
+       {
+        "id": "bk_home_t1",
+        "holder": "Dana",
+        "file_name": "ticket-2.pdf",
+        "content_type": "application/pdf",
+        "size": 1200,
+        "created_at": "2026-12-14T09:40:00Z"
+       }
+      ],
+      "test": true,
+      "booked_at": "2026-12-14T09:40:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Tickets and booking codes"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/settings/travellers",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/settings/travellers",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  },
+  "steps": [
+   "Maya"
+  ],
+  "dark": true
+ },
+ {
+  "route": "/settings",
+  "answers": {
+   "/api/travellers": {
+    "travellers": [
+     {
+      "id": "tr_maya",
+      "first_name": "Maya",
+      "passport": "Passport on file, ends 42",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file",
+       "date_of_birth": "On file",
+       "nationality": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     },
+     {
+      "id": "tr_dana",
+      "first_name": "Dana",
+      "passport": "Passport on file, ends 07",
+      "fields": {
+       "name": "On file",
+       "passport_number": "On file",
+       "passport_expiry": "On file"
+      },
+      "created_at": "2026-12-01T09:00:00Z"
+     }
+    ]
+   },
+   "/api/traveller-sends": {
+    "sends": [
+     {
+      "traveller_id": "tr_maya",
+      "traveller": "Maya",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     },
+     {
+      "traveller_id": "tr_dana",
+      "traveller": "Dana",
+      "service_id": "sandbox",
+      "service": "Harbour Trips",
+      "plan_id": "pl_1",
+      "plan": "Paris for two",
+      "sent_at": "2026-12-14T09:41:00Z"
+     }
+    ]
+   }
+  },
+  "dark": true
+ }
+]

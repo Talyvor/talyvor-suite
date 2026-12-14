@@ -644,6 +644,9 @@ const BY_PATH: Record<string, unknown> = {
   },
   // B69.27 — no agent has made a plan yet (Lens B69.3).
   '/api/plans': { plans: [] },
+  // B69.33 — traveller details in Settings: Lens keeps them masked; nobody has received them yet.
+  '/api/travellers': { travellers: [] },
+  '/api/traveller-sends': { sends: [] },
   // B69.28 — Lens's list of services as B69.1 seeds it, and the one this agent holds (search only, stage 1).
   '/api/services': {
     services: [

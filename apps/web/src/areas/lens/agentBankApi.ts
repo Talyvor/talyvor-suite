@@ -1151,6 +1151,65 @@ export interface PlanShare {
   updated_at: string
 }
 
+/** B69.33 — Lens economy.BookingTicket (B69.8): one ticket of a booked item, whose it is and its file. */
+export interface BookingTicket {
+  id: string
+  /** The traveller's first name the ticket is in. */
+  holder: string
+  file_name: string
+  content_type: string
+  size: number
+  created_at: string
+}
+
+/** B69.33 — Lens economy.PlanBooking (B69.8): a booked item of a plan with its booking code and its tickets, the
+ *  owner's only. */
+export interface PlanBooking {
+  id: string
+  item_id: string
+  service: string
+  service_name: string
+  kind: string
+  title: string
+  price: ServiceMoney | null
+  booking_code: string
+  tickets: BookingTicket[] | null
+  test: boolean
+  booked_at: string
+}
+
+/** B69.33 — Lens economy.Traveller (B69.7): a traveller as the owner reads them, masked. */
+export interface Traveller {
+  id: string
+  first_name: string
+  /** "Passport on file, ends 42", or absent when none is kept. */
+  passport?: string
+  /** Each detail kept, as "On file". */
+  fields: Record<string, string> | null
+  created_at: string
+}
+
+/** B69.33 — a traveller as the owner enters them (Lens partners.TravellerDetails): sent once, kept sealed by Lens. */
+export interface TravellerInput {
+  given_names: string
+  surname: string
+  date_of_birth?: string
+  nationality?: string
+  passport_number?: string
+  passport_expiry?: string
+}
+
+/** B69.33 — Lens economy.TravellerSend (B69.7): which service received whose details, for which plan, and when. */
+export interface TravellerSend {
+  traveller_id: string
+  traveller: string
+  service_id: string
+  service: string
+  plan_id: string
+  plan: string
+  sent_at: string
+}
+
 /** B69.29 — what the page outside Talyvor shows: prices and totals, and the sharer's name. */
 export interface PlanShareShows {
   prices: boolean
@@ -1869,6 +1928,19 @@ export const agentBankApi = {
   sharePlan: (plan: string, shows: PlanShareShows) => send<PlanShare>('POST', `/api/plans/${e(plan)}/shares`, shows),
   /** B69.29 — switches the link off: its page is gone. */
   unsharePlan: (plan: string) => send<void>('DELETE', `/api/plans/${e(plan)}/shares`),
+  /** B69.33 — a plan's booked items with their booking codes and tickets: the owner's only, never kept by the browser. */
+  planBookings: (plan: string) => getJSON<{ bookings: PlanBooking[] | null }>(`/api/plans/${e(plan)}/bookings`),
+  /** B69.33 — where one ticket's file is read from. */
+  ticketFile: (plan: string, booking: string, ticket: string) =>
+    `/api/plans/${e(plan)}/bookings/${e(booking)}/tickets/${e(ticket)}`,
+  /** B69.33 — the workspace's travellers, masked (Lens B69.7). */
+  travellers: () => getJSON<{ travellers: Traveller[] | null }>('/api/travellers'),
+  /** B69.33 — keeps a traveller; Lens answers them masked. */
+  addTraveller: (t: TravellerInput) => send<Traveller>('POST', '/api/travellers', t),
+  /** B69.33 — deletes a traveller and their details. */
+  removeTraveller: (id: string) => send<void>('DELETE', `/api/travellers/${e(id)}`),
+  /** B69.33 — "Who received them": each send of a traveller's details to a service. */
+  travellerSends: () => getJSON<{ sends: TravellerSend[] | null }>('/api/traveller-sends'),
   /** B69.28 — Lens's list of services (B69.1). */
   services: () => getJSON<{ services: ServiceProvider[] | null }>('/api/services'),
   /** B69.28 — an agent's connections in force. */

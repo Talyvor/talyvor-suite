@@ -621,6 +621,12 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/plans/{id}/shares", a.requireTenant(a.handlePlanShares))
 	a.mux.HandleFunc("/api/public/plans/{token}", a.publicPlanShare())
 	a.mux.Handle("/plan/{token}", a.planPage())
+	// B69.33 — a booked plan's tickets and booking codes, and traveller details (Lens B69.7, B69.8). See travel_details.go.
+	a.mux.HandleFunc("/api/plans/{id}/bookings", a.requireTenant(a.handlePlanBookings))
+	a.mux.HandleFunc("/api/plans/{id}/bookings/{bid}/tickets/{tid}", a.requireTenant(a.handleBookingTicket))
+	a.mux.HandleFunc("/api/travellers", a.requireTenant(a.handleTravellers))
+	a.mux.HandleFunc("/api/travellers/{tid}", a.requireTenant(a.handleTraveller))
+	a.mux.HandleFunc("/api/traveller-sends", a.requireTenant(a.handleTravellerSends))
 	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
 	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
 	// B69.28 — connect a service to an agent, and its services on the agent card (Lens B69.1).

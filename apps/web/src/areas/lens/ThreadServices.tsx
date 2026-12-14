@@ -494,16 +494,52 @@ export function planSub(plan: Plan): string {
  * is chosen for it, then the total with taxes and fees in, what each person pays, and how long the prices hold. Every
  * figure is Lens's.
  */
+/** B69.33 — "Tickets and booking codes · <n> items · kept in this plan", the row on a booked plan's card. */
+export const ticketsLine = (n: number) =>
+  `${n} item${n === 1 ? "" : "s"} · kept in this plan`;
+
+/** B69.33 — the row on a booked plan's card that opens its tickets (screen 18's way in). */
+export function TicketsRow({ plan, onOpen }: { plan: Plan; onOpen: (plan: Plan) => void }) {
+  const n = (plan.items ?? []).filter((i) => i.state === "booked").length;
+  if (!n) return null;
+  // The title is the button, stretched over the row; the line under it says what is inside.
+  return (
+    <div
+      data-testid="plan-tickets"
+      className="relative flex min-h-12 items-center gap-2.5 rounded-inset bg-cloud px-3 py-2 text-ink transition-colors duration-fast hover:bg-cloud-2"
+    >
+      <Icon name="invoices" size={18} />
+      <span className="grid min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={() => onOpen(plan)}
+          className={cn(
+            "block text-left text-reading font-semibold after:absolute after:inset-0 after:rounded-inset",
+            pocketFocusRing,
+          )}
+        >
+          Tickets and booking codes
+        </button>
+        <span className="text-caption text-ink-2">{ticketsLine(n)}</span>
+      </span>
+      <Icon name="chev" size={16} className="text-ink-3" />
+    </div>
+  );
+}
+
 export function PlanCard({
   plan,
   onOpen,
   onShare,
+  onTickets,
   agentName,
 }: {
   plan: Plan;
   onOpen: (o: ThreadPlanOption) => void;
   /** B69.29 — opens "Share this plan". */
   onShare?: (plan: Plan) => void;
+  /** B69.33 — opens the plan's tickets and booking codes, once something in it is booked. */
+  onTickets?: (plan: Plan) => void;
   /** B57.277 — whose plan it is: with part of it booked, the facts say what "<agent> books now". */
   agentName?: string;
 }) {
@@ -666,6 +702,7 @@ export function PlanCard({
           {`These prices hold until ${clock(holds)}.`}
         </p>
       ) : null}
+      {onTickets ? <TicketsRow plan={plan} onOpen={onTickets} /> : null}
       {onShare && plan.status !== "cancelled" ? (
         <Button
           variant="secondary"

@@ -39,6 +39,7 @@ import { decideApproval, expiresText, refusal } from "./ApprovalSheet";
 import { approvalSheetTo } from "./ApprovalSheet";
 import { CHATS_KEY } from "./ChatsPage";
 import { PlanShareSheet } from "./PlanShare";
+import { TicketsPanel } from "./TravelDetails";
 import {
   TripProtectionCard,
   bookings,
@@ -1067,6 +1068,8 @@ export function AgentThread({ id }: { id: string }) {
   const [full, setFull] = useState<ThreadPlanOption | null>(null);
   // B69.29 — "Share this plan", from the plan card or Share on an option.
   const [sharing, setSharing] = useState<Plan | null>(null);
+  // B69.33 — the booked plan whose tickets and booking codes are open.
+  const [tickets, setTickets] = useState<Plan | null>(null);
   const [asked, setAsked] = useState("");
   const clearAsked = useCallback(() => setAsked(""), []);
   // B68.10 — after a decision in the thread, it is read again until the decision, the agent's answer and (once it pays)
@@ -1220,6 +1223,7 @@ export function AgentThread({ id }: { id: string }) {
                   agentName={s?.agent.name}
                   onOpen={setFull}
                   onShare={setSharing}
+                  onTickets={setTickets}
                 />
                 {s &&
                 needsProtection(r.item.plan) &&
@@ -1284,6 +1288,13 @@ export function AgentThread({ id }: { id: string }) {
       ) : null}
       {sharing ? (
         <PlanShareSheet plan={sharing} onClose={() => setSharing(null)} />
+      ) : null}
+      {tickets ? (
+        <TicketsPanel
+          plan={tickets}
+          agentName={s?.agent.name ?? "Your agent"}
+          onClose={() => setTickets(null)}
+        />
       ) : null}
       {s ? (
         <MoneySheet

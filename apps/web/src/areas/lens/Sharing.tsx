@@ -11,6 +11,7 @@ import { OtherChatsCard } from './OtherChats'
 import { CompanyLine } from '../../components/CompanyLine'
 import { SettingsCards, SignedIn, useSettingsLinks } from '../../components/PageLinks'
 import { ChatSettingsCard } from './WhoCanRead'
+import { TravellerSettingsCard } from './TravelDetails'
 import { STORED_KEY, readStored } from './StoredAnswers'
 import { setFiat, type Fiat } from './money'
 import { useShownIn } from './shownIn'
@@ -337,6 +338,8 @@ export function Settings() {
         <div className="grid gap-3 wide:col-span-7">
           {/* B68.33 — Talyvor Chat's card, first, as wb settings draws it. */}
           <ChatSettingsCard />
+          {/* B69.33 — Traveller details, for the owner only: a role Lens refuses sees no row. */}
+          <TravellerSettingsCard />
           <SettingsCards links={links}>
             <LookAndSound />
           </SettingsCards>
