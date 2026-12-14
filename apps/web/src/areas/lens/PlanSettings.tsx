@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Chip, Crumb, Dialog, Eyebrow, Facts, Money, showSnack } from '@talyvor/ui/pocket'
+import { Bar, Button, Card, Chip, Crumb, Dialog, Eyebrow, Facts, Money, showSnack } from '@talyvor/ui/pocket'
 import { COMPANY_CONTACT } from '../../company'
 import { WorkspaceLabel, useWorkspaceLabels } from '../../labels/workspace'
 import { isSessionExpired } from '../../lib/productState'
 import { formatBPS, formatLimit, usePricing, type Fees, type LadderPlan, type PlanLadders } from '../marketing/pricingApi'
+import { NEAR_PERCENT } from './Budgets'
 import { PLAN_KEY, PlanChangeError, changeWorkspacePlan, readWorkspacePlan, useAccount, type WorkspacePlan } from './agentBankApi'
 import { useShownIn } from './shownIn'
 
@@ -30,6 +31,14 @@ const peopleOf = (n: number) => countOf(n, 'person', 'people')
 /** B68.95 — the agent answers a plan includes each month (Lens B68.94), "200 agent answers a month included". */
 const answersOf = (n: number) =>
   n < 0 ? 'Unlimited agent answers included' : `${formatLimit(n)} agent ${n === 1 ? 'answer' : 'answers'} a month included`
+
+/** B57.279 — the agent answers used this month, drawn as Pocket draws an allowance being used: the budget bar, ink to
+ *  80% and tangerine after (Budgets' NEAR_PERCENT). Both figures are Lens's; past the included answers the bar stays
+ *  full and the line under it says what happens next. */
+function AnswersBar({ used, included }: { used: number; included: number }) {
+  const pct = Math.round((used / included) * 100)
+  return <Bar value={used / included} near={pct >= NEAR_PERCENT} on="white" label={`${pct}% of this month’s agent answers used`} />
+}
 
 /** The currency the account's plan is priced in: a stablecoin account's is the one Lens names; otherwise the person's
  *  own, where Lens prices plans in it. */
@@ -264,9 +273,14 @@ export function PlanSettings() {
               ]}
             />
             {typeof served.answers_included === 'number' && served.answers_included >= 0 && typeof served.answers_used === 'number' ? (
-              <p data-testid="plan-answers-after" className="text-body text-ink-2">
-                After that, each answer is paid from the agent’s balance.
-              </p>
+              <div className="grid gap-2">
+                {served.answers_included > 0 ? (
+                  <AnswersBar used={served.answers_used} included={served.answers_included} />
+                ) : null}
+                <p data-testid="plan-answers-after" className="text-body text-ink-2">
+                  After that, each answer is paid from the agent’s balance.
+                </p>
+              </div>
             ) : null}
             {served.on_contract ? (
               <p className="text-body text-ink-2">This account is on a contract with Talyvor, which sets its plan.</p>
