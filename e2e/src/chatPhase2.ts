@@ -71,10 +71,10 @@ export const utf8 = (s: string) => new Uint8Array(Buffer.from(s, 'utf8'))
 export const u32 = (n: number) => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])
 const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 
-/** What the evidence may show of a call: never a session or media token, a link's token, a recovery code or a signature. */
+/** What the evidence may show of a call: never a session or media token, a link's token, a recovery code, a signature or an address. */
 export function redact(text: string): string {
   return text
-    .replace(/"(token|link|recovery_code|signature|challenge|key)"\s*:\s*"(?:[^"\\]|\\.)*("|$)/g, '"$1":"…"')
+    .replace(/"(token|link|recovery_code|signature|challenge|key|where)"\s*:\s*"(?:[^"\\]|\\.)*("|$)/g, '"$1":"…"')
     .replace(/(invites\/)[A-Za-z0-9_-]{16,}/g, '$1…')
 }
 
@@ -177,22 +177,28 @@ export class Tester {
   async turnOnChats(newDevice: () => Promise<Mls>) {
     // The passkey comes first: a person's first device is approved by one of the workspace's keys.
     await this.addPasskey()
-    this.mls = await newDevice()
-    await this.mls.call(Op.create, [randomBytes(16)])
-    const [identity, signatureKey, credential] = await this.mls.call(Op.who, [])
-    this.identity = identity
+    const mls = await newDevice()
+    await mls.call(Op.create, [randomBytes(16)])
+    const [, signatureKey, credential] = await mls.call(Op.who, [])
     const c = await this.must<{ challenge: string; first: boolean }>('POST', '/v1/chat/devices/challenge', { signature_key: b64(signatureKey) }, [200], `${this.name}'s device asks to be added`)
     if (!c.first) throw new Wrong(`${this.name} is new, so this device must be their first; Lens says it is not`)
     const added = await this.must<{ device: { id: string } }>('POST', '/v1/chat/devices', {
       name: 'Nightly headless device', ciphersuite: CIPHERSUITE, signature_key: b64(signatureKey), credential: b64(credential),
       challenge: c.challenge, assertion: this.signPasskey(c.challenge),
     }, [201], `${this.name} adds the device with the passkey`)
-    this.deviceID = added.device.id
+    await this.useDevice(mls, added.device.id)
+  }
+
+  /** B68.64 — `mls` is this tester's device, which Lens already lists as `deviceID`: opens its session and gives Lens key packages. */
+  async useDevice(mls: Mls, deviceID: string) {
+    this.mls = mls
+    this.deviceID = deviceID
+    this.identity = (await mls.call(Op.who, []))[0]
     const sc = await this.must<{ challenge: string }>('POST', `/v1/chat/devices/${this.deviceID}/session/challenge`, {}, [200, 201], `${this.name}'s device asks to open a session`)
-    const [signature] = await this.mls.call(Op.signSession, [utf8(sc.challenge), utf8(this.deviceID)])
+    const [signature] = await mls.call(Op.signSession, [utf8(sc.challenge), utf8(this.deviceID)])
     const s = await this.must<{ token: string }>('POST', `/v1/chat/devices/${this.deviceID}/session`, { challenge: sc.challenge, signature: b64(signature) }, [200, 201], `${this.name}'s device opens its session`)
     this.token = s.token
-    const packages = [...(await this.mls.call(Op.keyPackages, [u32(5)])), ...(await this.mls.call(Op.lastResortKeyPackage, []))]
+    const packages = [...(await mls.call(Op.keyPackages, [u32(5)])), ...(await mls.call(Op.lastResortKeyPackage, []))]
     await this.must('POST', `/v1/chat/devices/${this.deviceID}/key-packages`, { key_packages: packages.map(b64) }, [200, 201], `${this.name}'s device gives Lens its key packages`)
   }
 
