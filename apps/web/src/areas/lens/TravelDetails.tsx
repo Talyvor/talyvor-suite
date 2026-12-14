@@ -14,7 +14,7 @@ import {
   pocketFocusRing,
   showSnack,
 } from "@talyvor/ui/pocket";
-import { cn } from "@talyvor/ui";
+import { cn, inlineLink } from "@talyvor/ui";
 import { ApiError } from "../../lib/api";
 import { BOOK_KEY } from "./AgentBank";
 import { KIND_ICON } from "./ThreadServices";
@@ -24,9 +24,12 @@ import {
   type PlanItem,
   type Traveller,
   type TravellerInput,
+  type TravellerShown,
   AgentBankError,
   agentBankApi,
+  refusalText,
 } from "./agentBankApi";
+import { assertOver } from "./passkeys";
 
 // TravelDetails.tsx — B69.33: Services and Plans, stage 2, on the web (talyvor-chat CHAT-DESIGN.md section 10).
 //
@@ -40,6 +43,10 @@ import {
 // with every detail "On file"; "Add a traveller", whose details go once to Lens's locked store and nowhere else (the
 // fields ask the browser not to remember them); what an agent sees and never sees; and "Who received them". A role
 // that may not keep travellers gets nothing: Lens refuses it, and Settings then shows no row at all.
+//
+// B69.50: a traveller's sheet has "Show with your passkey". The passkey signs the challenge Lens issues for that one
+// traveller (B69.48) and Lens answers the details once; they live in the sheet's own state, never a query cache, the
+// URL or browser storage, and leave the page on "Hide" or when the sheet closes. With no key: a line and the way to add one.
 
 export const TRAVELLERS_PATH = "/settings/travellers";
 export const TRAVELLERS_KEY = ["travellers"] as const;
@@ -392,7 +399,20 @@ const FIELD_LABELS: [string, string][] = [
   ["loyalty", "Loyalty numbers"],
 ];
 
-/** One traveller: every detail "On file". */
+/** The details Lens answered for a signed show, as the sheet lists them. */
+function shownFacts(d: TravellerShown["details"]) {
+  const loyalty = (d.loyalty ?? []).map((l) => `${l.programme} ${l.number}`).join(", ");
+  return [
+    { label: "Name as on the passport", value: `${d.given_names} ${d.surname}`.trim() },
+    { label: "Passport number", value: d.passport_number },
+    { label: "Valid to", value: d.passport_expiry },
+    { label: "Date of birth", value: d.date_of_birth },
+    { label: "Nationality", value: d.nationality },
+    { label: "Loyalty numbers", value: loyalty },
+  ].filter((f): f is { label: string; value: string } => !!f.value);
+}
+
+/** One traveller: every detail "On file" until the passkey signs for them, then the details until Hide or closing. */
 function TravellerSheet({ t, onClose }: { t: Traveller; onClose: () => void }) {
   const qc = useQueryClient();
   const remove = useMutation({
@@ -403,6 +423,24 @@ function TravellerSheet({ t, onClose }: { t: Traveller; onClose: () => void }) {
       return qc.invalidateQueries({ queryKey: TRAVELLERS_KEY });
     },
   });
+  // The details live here only: not in react-query, whose caches outlive the sheet.
+  const [shown, setShown] = useState<TravellerShown["details"] | null>(null);
+  const [showing, setShowing] = useState(false);
+  const [showProblem, setShowProblem] = useState<"no-key" | string | null>(null);
+  const show = async () => {
+    setShowing(true);
+    setShowProblem(null);
+    try {
+      const assertion = await assertOver(await agentBankApi.travellerShowChallenge(t.id));
+      setShown((await agentBankApi.showTraveller(t.id, assertion)).details);
+    } catch (err) {
+      if (err instanceof AgentBankError && err.status === 409) setShowProblem("no-key");
+      else if (err instanceof DOMException && err.name === "NotAllowedError") setShowProblem("Cancelled. Nothing is shown.");
+      else setShowProblem(refusalText(err));
+    } finally {
+      setShowing(false);
+    }
+  };
   const ends = t.passport?.match(/ends (\S+)$/)?.[1];
   return (
     <Dialog
@@ -419,12 +457,41 @@ function TravellerSheet({ t, onClose }: { t: Traveller; onClose: () => void }) {
       }
     >
       <div data-testid="traveller-sheet" className="grid gap-3">
-        <Facts
-          facts={FIELD_LABELS.filter(([k]) => t.fields?.[k]).map(([k, label]) => ({
-            label,
-            value: k === "passport_number" && ends ? `On file, ends ${ends}` : (t.fields?.[k] ?? "On file"),
-          }))}
-        />
+        {shown ? (
+          <div data-testid="traveller-shown" className="grid gap-3">
+            <Facts facts={shownFacts(shown)} />
+            <Button variant="secondary" onClick={() => setShown(null)}>
+              Hide
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Facts
+              facts={FIELD_LABELS.filter(([k]) => t.fields?.[k]).map(([k, label]) => ({
+                label,
+                value: k === "passport_number" && ends ? `On file, ends ${ends}` : (t.fields?.[k] ?? "On file"),
+              }))}
+            />
+            {showProblem === "no-key" ? (
+              <div className="flex flex-wrap items-center gap-3" data-testid="traveller-show-no-key">
+                <p className="text-body font-semibold text-ink">Add a passkey to see a traveller&apos;s details</p>
+                <Link to="/settings/devices" className={cn(inlineLink, "text-body font-semibold text-ink")}>
+                  Approvals and devices
+                </Link>
+              </div>
+            ) : (
+              <Button variant="secondary" onClick={() => void show()} disabled={showing}>
+                <Icon name="lock" size={16} />
+                Show with your passkey
+              </Button>
+            )}
+            {showProblem && showProblem !== "no-key" ? (
+              <p role="alert" className="text-body text-ink">
+                {showProblem}
+              </p>
+            ) : null}
+          </>
+        )}
         {remove.isError ? (
           <p role="alert" className="text-body text-ink">
             Nothing changed. You can try again.

@@ -224,6 +224,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodDelete, path: "/api/plans/x1/shares"},                                                                                                                       // B69.29
 		{method: http.MethodPost, path: "/api/travellers", body: `{"given_names":"Maya","surname":"Lind"}`},                                                                             // B69.33
 		{method: http.MethodDelete, path: "/api/travellers/x1"},                                                                                                                         // B69.33
+		{method: http.MethodPost, path: "/api/travellers/x1/show/challenge"},                                                                                                            // B69.50
+		{method: http.MethodPost, path: "/api/travellers/x1/show", body: `{"assertion":{"signature":"c2ln"}}`},                                                                          // B69.50
 		{method: http.MethodPost, path: "/api/services/x1/tell-me-when", body: `{}`},                                                                                                    // B69.28
 		{method: http.MethodPost, path: "/api/agents/x1/services/x1/challenge", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28
 		{method: http.MethodPut, path: "/api/agents/x1/services/x1/connection", body: `{"abilities":["search"],"limit_minor":1,"currency":"EUR"}`},                                      // B69.28

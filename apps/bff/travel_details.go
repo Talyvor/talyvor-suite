@@ -9,6 +9,8 @@ package main
 //	POST   /api/travellers                                  → POST   /v1/workspaces/{ws}/travellers: kept sealed
 //	DELETE /api/travellers/{tid}                            → DELETE /v1/workspaces/{ws}/travellers/{tid}
 //	GET    /api/traveller-sends                             → GET    /v1/workspaces/{ws}/traveller-sends: "Who received them"
+//	POST   /api/travellers/{tid}/show/challenge             → POST   …/travellers/{tid}/show/challenge: B69.50, naming one traveller
+//	POST   /api/travellers/{tid}/show  {"assertion"}        → POST   …/travellers/{tid}/show: that traveller's details, once
 //
 // Each passes with the session's workspace token; Lens decides who reads them (the owner, signed in; every key and every
 // role that may not, 403), and that refusal is passed on with nothing else. Every answer is no-store, so no cache keeps
@@ -164,4 +166,45 @@ func (a *app) handleTravellerSends(w http.ResponseWriter, r *http.Request, t ten
 	}
 	noStore(w)
 	a.agentBankRelay(w, r, t, http.MethodGet, "/traveller-sends", nil)
+}
+
+// handleTravellerShowChallenge — POST /api/travellers/{tid}/show/challenge (B69.50, Lens B69.48): a challenge naming
+// this one traveller, for "Show with your passkey". Lens answers 409 when the workspace has no key.
+func (a *app) handleTravellerShowChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	noStore(w)
+	if id, ok := pathID(w, "traveller id", r.PathValue("tid")); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, "/travellers/"+url.PathEscape(id)+"/show/challenge", nil)
+	}
+}
+
+// handleTravellerShow — POST /api/travellers/{tid}/show {"assertion"} (B69.50, Lens B69.48): the passkey's assertion
+// over that challenge goes to Lens as it came, and Lens answers the traveller's details once. They are never logged: the
+// relay logs a route without its ids, and a refused body is answered with its shape.
+func (a *app) handleTravellerShow(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	noStore(w)
+	id, ok := pathID(w, "traveller id", r.PathValue("tid"))
+	if !ok {
+		return
+	}
+	// The only field Lens reads: the passkey's assertion over this traveller's show challenge.
+	var in struct {
+		Assertion *passkeyAssertion `json:"assertion"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil || in.Assertion == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": `body must be {"assertion": {...}}, signed over this traveller's show challenge`})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensTravellerShowBody: none
+	body, _ := json.Marshal(in)
+	a.agentBankRelay(w, r, t, http.MethodPost, "/travellers/"+url.PathEscape(id)+"/show", body)
 }
