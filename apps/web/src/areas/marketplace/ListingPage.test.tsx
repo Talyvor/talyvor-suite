@@ -279,6 +279,8 @@ describe('listing page 2', () => {
 
     const result = await useIt('Use it')
     expect(result.textContent).toContain('Covered by your licence: nothing new goes on your bill.')
+    // B54.49 — the page said nothing new goes on the bill, so the use may cost nothing more.
+    expect(JSON.parse(sent.find((s) => s.url.endsWith('/use'))!.body).max_price_usd_micros).toBe(0)
     expect(bill.map((l) => l.use_id)).toEqual(['use_rent'])
 
     await at('/marketplace/bill')
@@ -299,6 +301,100 @@ describe('listing page 2', () => {
     expect(result.textContent).toContain('Trial uses left: 2.')
     expect(bill).toEqual([])
     expect(screen.queryByTestId('new-version')).toBeNull()
+  })
+
+  // B54.49 — the per-use price the page showed goes to Lens as the use's ceiling (max_price_usd_micros), and Lens refuses a
+  // use that would cost more (B32.23, 409). A seller who raised the price after the page drew it is not paid the new
+  // price: the page says the price changed, redraws it, and asks again; nothing is retried on its own.
+  describe('the price a use was shown is its ceiling', () => {
+    // The listing's per-use price once the seller raises it, and what Lens answers a use whose ceiling is below it.
+    function priced(raise: { to: number }, held = false) {
+      const out = mockBff()
+      const rest = vi.mocked(globalThis.fetch).getMockImplementation()!
+      vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url === '/api/lxc/topup-options')
+          return Response.json({ allowed_usd_cents: [1000], billing_enabled: true, usd_per_lxc: 0.1 })
+        if (/^\/api\/marketplace\/listings\/lst_paid(\?|$)/.test(url)) {
+          const l = (await (await rest(input, init)).json()) as { offers: Array<Record<string, unknown>> }
+          return Response.json({
+            ...l,
+            price_per_use_ulxc: raise.to * 10,
+            offers: l.offers.map((o) => ({ ...o, price_usd_micros: raise.to, display: undefined })),
+          })
+        }
+        if (url === '/api/marketplace/listings/lst_paid/use') {
+          out.sent.push({ url, key: null, body: String(init?.body) })
+          if (held)
+            return Response.json(
+              { status: 'pending_approval', approval_id: 'apr_1', amount_ulxc: 5_000_000, message: 'This use waits for your approval in Approvals.' },
+              { status: 202 },
+            )
+          const most = (JSON.parse(String(init?.body)) as { max_price_usd_micros?: number }).max_price_usd_micros
+          if (most === undefined || most < raise.to)
+            return Response.json(
+              {
+                error: `market: this use costs more than its max_price_usd_micros: it costs $${(raise.to / 1e6).toFixed(2)} now, above your $${((most ?? 0) / 1e6).toFixed(2)}. Nothing ran and nothing was charged`,
+              },
+              { status: 409 },
+            )
+          return Response.json({
+            id: 'use_raised',
+            listing_id: 'lst_paid',
+            version: 2,
+            kind: 'agent',
+            model: 'gpt-4o',
+            output: 'Looks fine.',
+            used_at: '2026-10-08T10:00:00Z',
+            charge: 'billed',
+            price_ulxc: raise.to * 10,
+          })
+        }
+        return rest(input, init)
+      })
+      return out
+    }
+    const uses = (sent: Array<{ url: string; body: string }>) =>
+      sent.filter((s) => s.url.endsWith('/use')).map((s) => JSON.parse(s.body).max_price_usd_micros as number | undefined)
+
+    it('sends the per-use price it showed', async () => {
+      const { sent } = priced({ to: 500_000 })
+      await at('/marketplace/listings/lst_paid')
+      await screen.findByRole('button', { name: 'Use it · $0.50' })
+      await useIt('Use it · $0.50')
+      expect(uses(sent)).toEqual([500_000])
+    })
+
+    it('says the price changed when the seller raised it after the page drew it, shows the new one and asks again', async () => {
+      const raise = { to: 500_000 }
+      const { sent } = priced(raise)
+      await at('/marketplace/listings/lst_paid')
+      await screen.findByRole('button', { name: 'Use it · $0.50' })
+      raise.to = 700_000
+      fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Check clause 4.' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Use it · $0.50' }))
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'The price changed since this page showed it: it costs $0.70 now, above your $0.50. Nothing ran and nothing was charged. Use it again to pay the new price.',
+      )
+      await screen.findByRole('button', { name: 'Use it · $0.70' })
+      expect(uses(sent)).toEqual([500_000])
+      expect(screen.queryByTestId('market-use-result')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Use it · $0.70' }))
+      await screen.findByTestId('market-use-result')
+      expect(uses(sent)).toEqual([500_000, 700_000])
+    })
+
+    it('still shows a use Lens held for approval as waiting, with its ceiling sent', async () => {
+      const { sent } = priced({ to: 500_000 }, true)
+      await at('/marketplace/listings/lst_paid')
+      await screen.findByRole('button', { name: 'Use it · $0.50' })
+      fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Check clause 4.' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Use it · $0.50' }))
+      expect((await screen.findByRole('alert')).textContent).toBe('This use waits for your approval in Approvals.')
+      expect(uses(sent)).toEqual([500_000])
+      expect(screen.queryByTestId('market-use-result')).toBeNull()
+    })
   })
 
   it('offers a skill, and only a skill, to use in Chat: a new chat attached to it (B28.426)', async () => {
