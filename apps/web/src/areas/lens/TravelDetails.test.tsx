@@ -220,6 +220,17 @@ describe('B69.33 traveller details (screen 20)', () => {
     expect(values).toEqual(['On file', 'On file, ends 42', 'On file', 'On file', 'On file'])
   })
 
+  it('draws screen 20 in Pocket: the locked line on the panel, a face from each name, the agent\'s line with its label', async () => {
+    await boot('/settings/travellers', { '/api/agents': { workspace_balance_ulxc: 0, allocated_ulxc: 0, unallocated_ulxc: 0, spent_ulxc: 0, agents: [{ id: ID, name: 'Juno', balance_ulxc: 0, spent_ulxc: 0, keys: [], created_at: at(8) }] } })
+    const page = await screen.findByTestId('travellers')
+    expect(within(page).getByTestId('travellers-locked').closest('.pk-card')).toBeNull()
+    await within(page).findByText('Harbour Trips')
+    expect(within(page).getAllByTestId('initials').map((f) => f.textContent)).toEqual(['M', 'D', 'HT'])
+    const line = await within(page).findByTestId('agent-sees-line')
+    expect(within(line).getByText('AI agent')).toBeTruthy()
+    expect(line.textContent).toContain('Juno')
+  })
+
   it('sends typed details only to Lens\'s locked store: never a log, the URL, storage, a cookie or another request', async () => {
     watchLogs()
     await boot('/settings/travellers')

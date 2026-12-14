@@ -214,7 +214,7 @@
   "src/areas/lens/TopUp.test.tsx": 31,
   "src/areas/lens/TopUpLink.test.tsx": 4,
   "src/areas/lens/topupPeg.test.ts": 6,
-  "src/areas/lens/TravelDetails.test.tsx": 6,
+  "src/areas/lens/TravelDetails.test.tsx": 7,
   "src/areas/lens/TryIt.test.tsx": 4,
   "src/areas/lens/unpaidNotice.test.ts": 7,
   "src/areas/lens/Verification.test.tsx": 7,
