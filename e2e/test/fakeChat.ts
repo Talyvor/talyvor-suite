@@ -28,6 +28,7 @@ export function fakeDevice(defect: Defect): Mls {
         case Op.createGroup: { const g = randomBytes(16); groups.add(g.toString('hex')); return [g] }
         case Op.addMembers: return [B(`commit:${a[0].toString('hex')}`), B(`welcome:${a[0].toString('hex')}`)]
         case Op.mergePendingCommit: return [B([0, 0, 0, 0, 0, 0, 0, 1])]
+        case Op.discardPendingCommit: return []
         case Op.join: { const g = Buffer.from(a[0].toString().slice('welcome:'.length), 'hex'); groups.add(g.toString('hex')); return [g] }
         case Op.exportSecret: {
           if (!groups.has(a[0].toString('hex'))) throw new Error('not a member of this group')
@@ -53,8 +54,14 @@ interface Body {
   group_id: string; message: string; welcome?: string; amount_minor: number; account_id: string; to: string
 }
 
+/** What Lens's money holds, for the routes B68.47's group tests put on top: a posting, and a workspace's account. */
+export interface FakeLedger {
+  post(account: string, entry: string, kind: string, amount: number): void
+  accountOf(ws: string): string | undefined
+}
+
 /** Lens's chat, money and invite routes, in memory, as the scenarios call them. */
-export function fakeLens(defect: Defect): ChatDeps {
+export function fakeLens(defect: Defect): ChatDeps & { ledger: FakeLedger } {
   let n = 0
   const people = new Map<string, { id: string; handle: string; name: string; contacts: Set<string>; asked: Set<string> }>()
   const devices = new Map<string, { id: string; ws: string; key: string; cred: string; packages: string[]; welcomes: string[] }>()
@@ -158,6 +165,7 @@ export function fakeLens(defect: Defect): ChatDeps {
 
   let users = 0
   return {
+    ledger: { post, accountOf: (ws) => [...accounts].find(([, a]) => a.ws === ws)?.[0] },
     users: async (count) => Array.from({ length: count }, (): SyntheticUser => {
       const ws = `ws${++users}`
       return { index: users, workspaceID: ws, token: `tok-${ws}`, expiresAt: '' }
