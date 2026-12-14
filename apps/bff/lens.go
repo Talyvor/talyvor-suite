@@ -440,6 +440,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/signin/requests/{requestID}", a.requireChatPerson(a.chatGet("/v1/signin/requests/{requestID}"), http.MethodGet))
 	a.mux.HandleFunc("/api/signin/requests/{requestID}/approve", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/approve", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/signin/requests/{requestID}/refuse", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/refuse", chatSmallBodyMax), http.MethodPost))
+	// B68.89 — Sign in with Talyvor: the page a site sends the browser to waits here with no session, and a business's
+	// owner registers, lists and removes its sites (Lens B68.58). See signin_sites.go.
+	a.mux.HandleFunc("/api/public/signin/wait", a.publicSignInWait)
+	a.mux.HandleFunc("/api/signin-sites", a.requireTenant(a.handleSignInSites))
+	a.mux.HandleFunc("/api/signin-sites/{siteID}", a.requireTenant(a.handleSignInSite))
 	// B68.73 — Talyvor Chat's sealed backup for the phone, the person's own session only. See chat_backup.go.
 	a.mux.HandleFunc("/api/chat/backup", a.requireChatPerson(a.handleChatBackup, http.MethodPut, http.MethodGet, http.MethodDelete))
 	// B68.75 — Talyvor Chat's media store (see chat_media.go) and people (Lens B68.23: my handle, finding someone,

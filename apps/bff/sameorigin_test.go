@@ -295,6 +295,9 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodDelete, path: "/api/money/budgets/x1"},
 		{method: http.MethodPost, path: "/api/money/alerts/channels", body: `{"kind":"push"}`}, // B28.66
 		{method: http.MethodDelete, path: "/api/money/alerts/channels/x1"},
+		{method: http.MethodPost, path: "/api/public/signin/wait", body: `{"request_id":"sir_abcdefghijklmnopqrstuv","wait":"siw_abcdefghijklmnopqrstuv"}`}, // B68.89
+		{method: http.MethodPost, path: "/api/signin-sites", body: `{"name":"n","logo_url":"","redirect_uris":["https://app.test/cb"]}`},
+		{method: http.MethodDelete, path: "/api/signin-sites/x1"},
 		{method: http.MethodPost, path: "/api/money/event-webhooks", body: `{"url":"https://example.com/hook"}`}, // B28.74
 		{method: http.MethodPost, path: "/api/money/event-webhooks/x1/rotate"},
 		{method: http.MethodDelete, path: "/api/money/event-webhooks/x1"},
