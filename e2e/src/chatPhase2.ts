@@ -21,6 +21,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { fail } from './bank.ts'
 import type { SyntheticUser } from './lens.ts'
+import type { Plan } from './pricing.ts'
 import { headlessDevice, Op, type Mls } from './mlsHeadless.ts'
 import { softPasskey } from './payees.ts'
 import type { Scenario, ScenarioCtx, Verdict } from './scenarios.ts'
@@ -41,7 +42,8 @@ export interface ChatWire {
 /** Where the testers, their devices and Lens come from: the run's in the nightly, a fake one in the tests. */
 export interface ChatDeps {
   wire: ChatWire
-  users(count: number): Promise<SyntheticUser[]>
+  /** B68.47 — on `plan` when one is named: a group's pot is a private Room, which Studio does not allow. */
+  users(count: number, plan?: Plan): Promise<SyntheticUser[]>
   device(): Promise<Mls>
 }
 
@@ -52,7 +54,7 @@ export function runDeps(ctx: ScenarioCtx): ChatDeps {
       json: (u, method, path, body, headers) => lens.as(u.token, method, path.replace('{ws}', u.workspaceID), body, headers),
       bytes: (u, method, path, body, headers) => lens.asBytes(u.token, method, path, body, headers),
     },
-    users: (n) => lens.createUsers(n),
+    users: (n, plan) => lens.createUsers(n, plan),
     device: () => headlessDevice(),
   }
 }
@@ -223,8 +225,8 @@ export class Tester {
 }
 
 /** New testers, each with a handle and a name of its own, lettered from `from`. Names are plain and made up, never a real person's. */
-export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 0): Promise<Tester[]> {
-  const users = await deps.users(count)
+export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 0, plan?: Plan): Promise<Tester[]> {
+  const users = await deps.users(count, plan)
   const out: Tester[] = []
   for (const [i, u] of users.entries()) {
     const label = 'ABC'[from + i]
@@ -237,7 +239,7 @@ export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 
   return out
 }
 
-async function contactsOf(x: Tester): Promise<string[]> {
+export async function contactsOf(x: Tester): Promise<string[]> {
   const c = await x.must<{ contacts: { id: string }[] | null }>('GET', '/v1/chat/contacts', undefined, [200], `${x.name} reads their contacts`)
   return (c.contacts ?? []).map((p) => p.id)
 }
@@ -351,9 +353,9 @@ export async function personChatRun(ctx: ScenarioCtx, deps?: ChatDeps): Promise<
   })
 }
 
-interface Line { entry_id: string; kind: string; amount_minor: number; balance_after_minor: number }
+export interface Line { entry_id: string; kind: string; amount_minor: number; balance_after_minor: number }
 
-async function gbpAccount(x: Tester, fund: number): Promise<string> {
+export async function gbpAccount(x: Tester, fund: number): Promise<string> {
   const terms = await x.must<{ terms: { capability: string; version: number; accepted?: unknown }[] | null }>('GET', '/v1/workspaces/{ws}/terms', undefined, [200], `${x.name} reads the terms`)
   for (const term of (terms.terms ?? []).filter((y) => ['currency_accounts', 'payments_in', 'payments_out'].includes(y.capability) && y.accepted == null)) {
     await x.must('POST', `/v1/workspaces/{ws}/terms/${term.capability}/accept`, { version: term.version }, [200, 201], `${x.name} accepts ${term.capability}'s terms`)
@@ -363,7 +365,7 @@ async function gbpAccount(x: Tester, fund: number): Promise<string> {
   return acct.id
 }
 
-async function statement(x: Tester, account: string): Promise<{ lines: Line[]; holds: number | undefined }> {
+export async function statement(x: Tester, account: string): Promise<{ lines: Line[]; holds: number | undefined }> {
   const now = Date.now()
   const st = await x.must<{ lines: Line[] | null }>('GET', `/v1/money/accounts/${account}/statement?from=${day(now - 86_400_000)}&to=${day(now + 86_400_000)}`, undefined, [200], `${x.name}'s statement`)
   const listed = await x.must<{ accounts: { id: string; balance_minor: number }[] | null }>('GET', '/v1/money/accounts', undefined, [200], `${x.name}'s accounts`)
