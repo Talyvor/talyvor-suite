@@ -146,21 +146,20 @@ export function MyCodeScreen() {
         </p>
       ) : code.data ? (
         <>
-          <Card tone="white" className="grid justify-items-center gap-3 p-5">
-            <QrCode text={code.data.text} label="Your code" />
-          </Card>
-          <div className="grid justify-items-center gap-0.5 text-center">
+          {/* B57.291 — as talyvor-chat's WSH.code: the code, the name and the handle in one card, the line under it. */}
+          <Card data-testid="my-code-card" className="grid w-full justify-items-center gap-2 px-4 py-5.5 text-center">
+            <QrCode text={code.data.text} label="Your code" className="size-58" />
             <p className="font-display text-title text-ink">{code.data.me.name}</p>
             <p className="flex items-center gap-1.5 text-body text-ink-2">
               @{code.data.me.handle}
               {code.data.me.identity_checked ? (
                 <>
                   {' · '}
-                  <Icon name="check" size={14} /> Identity checked
+                  <Icon name="shield" size={14} /> Identity checked
                 </>
               ) : null}
             </p>
-          </div>
+          </Card>
           <p className="max-w-80 text-center text-body text-ink-2">People scan this to add you or to pay you.</p>
         </>
       ) : (

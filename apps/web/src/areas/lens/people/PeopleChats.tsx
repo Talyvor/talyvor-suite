@@ -147,12 +147,12 @@ export function LinkThisComputer({ heading = true }: { heading?: boolean }) {
     return () => clearInterval(tick)
   }, [id, qc])
   return (
-    <section data-design="pocket" data-testid="link-this-computer" className="mx-auto grid w-full max-w-110 content-start justify-items-center gap-4 pt-6">
-      {heading ? <h2 className="font-display text-title text-ink">Open on another computer</h2> : null}
-      <Card tone="white" className="grid justify-items-center gap-3 p-5">
-        <p className="text-reading font-semibold text-ink">Scan this with your phone</p>
+    // B57.291 — as talyvor-chat's WSH.linkWeb: the code over its line in one card, the steps as a card of rows, the foot.
+    <section data-design="pocket" data-testid="link-this-computer" className="mx-auto grid w-full max-w-110 content-start gap-4 pt-6">
+      {heading ? <h2 className="justify-self-center font-display text-title text-ink">Open on another computer</h2> : null}
+      <Card data-testid="link-code-card" className="grid justify-items-center gap-2 px-4 py-5.5 text-center">
         {pairing.isError ? (
-          <div role="alert" className="grid justify-items-center gap-2 text-center">
+          <div role="alert" className="grid justify-items-center gap-2">
             <p className="text-body text-ink-2">
               {pairing.error instanceof Error && 'status' in pairing.error && pairing.error.status === 409
                 ? 'Turn on encrypted chats on your phone first. Then this computer can be linked from it.'
@@ -162,28 +162,33 @@ export function LinkThisComputer({ heading = true }: { heading?: boolean }) {
               Try again
             </Button>
           </div>
-        ) : pairing.data ? (
+        ) : (
           <>
-            <QrCode text={webChat.linkCodeText(pairing.data)} label="The code your phone scans to link this computer" />
-            {left !== null ? (
+            {pairing.data ? (
+              <QrCode text={webChat.linkCodeText(pairing.data)} label="The code your phone scans to link this computer" className="size-58" />
+            ) : (
+              <Shapes rows={3} />
+            )}
+            <p className="text-reading font-semibold text-ink">Scan this with your phone</p>
+            {pairing.data && left !== null ? (
               <p data-testid="link-code-left" aria-live="off" className="text-body text-ink-2">
                 A new code in <span className="font-figure">{minutesAndSeconds(left)}</span>
               </p>
             ) : null}
           </>
-        ) : (
-          <Shapes rows={3} />
         )}
       </Card>
-      <ol className="grid w-full gap-2">
+      <ol aria-label="How to link this computer" className="rounded-card bg-cloud px-4 py-1.5">
         {['Open Talyvor on your phone', 'Press Scan on the chat list', 'Point it at this code and say yes'].map((step, i) => (
-          <li key={step} className="flex items-center gap-3 text-reading text-ink">
-            <span className="grid size-7 shrink-0 place-items-center rounded-pill bg-cloud-2 font-figure text-caption font-semibold">{i + 1}</span>
+          <li key={step} className="flex items-center gap-3 border-t border-line py-2.5 text-reading font-semibold text-ink first:border-t-0">
+            <span aria-hidden="true" className="grid size-10.5 shrink-0 place-items-center rounded-pill bg-cloud-2 font-figure text-body font-bold">
+              {i + 1}
+            </span>
             {step}
           </li>
         ))}
       </ol>
-      <p className="text-center text-body text-ink-2">Your phone approves every computer and can unlink it at any time.</p>
+      <p className="text-caption text-ink-3">Your phone approves every computer and can unlink it at any time.</p>
     </section>
   )
 }
