@@ -68,7 +68,7 @@ describe('the physical Talyvor Card (B53.12, in Pocket by B57.97)', () => {
     await waitFor(() => expect(screen.getByTestId('physical-card-pc_1').textContent).toContain('Ordered. The partner is making it, then posts it to you.'))
     expect(posts[0]).toEqual(['/api/money/physical-cards', { name_on_card: 'Ada Owner', address }])
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status').textContent).toContain('Ordered')
+    expect((await screen.findByRole('status')).textContent).toContain('Ordered')
     expect(screen.queryByRole('heading', { name: 'Order a card' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
 

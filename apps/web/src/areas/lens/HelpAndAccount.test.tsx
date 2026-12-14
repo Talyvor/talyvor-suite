@@ -52,7 +52,7 @@ describe('help and complaints, closing the account, your data (B59.28)', () => {
 
     await waitFor(() => expect(screen.getByTestId('request-1').textContent).toContain('Reference C-ABCD-EFGH'))
     expect(posts).toEqual([{ kind: 'complaint', message: 'A card payment was taken twice' }])
-    expect(screen.getByRole('status').textContent).toContain('Its reference is C-ABCD-EFGH.')
+    expect((await screen.findByRole('status')).textContent).toContain('Its reference is C-ABCD-EFGH.')
   })
 
   it('lists what was sent with its state and Talyvor’s answer', async () => {

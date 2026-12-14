@@ -83,7 +83,7 @@ describe('a limit boost', () => {
     const row = await screen.findByTestId('boost-daily_limit_ulxc')
     // B61.14 — the figures in dollars alone, at the fixture's peg of $0.10 a LXC: 50 LXC is $5.00, 10 LXC is $1.00.
     expect(row.textContent).toMatch(/^Daily limit raised to \$5\.00 until .+, then \$1\.00 again by itself\.In force/)
-    expect(screen.getByRole('status').textContent).toMatch(/^Researcher’s daily limit is \$5\.00 until .+, then \$1\.00 again by itself\.$/)
+    expect((await screen.findByRole('status')).textContent).toMatch(/^Researcher’s daily limit is \$5\.00 until .+, then \$1\.00 again by itself\.$/)
 
     fireEvent.click(screen.getByRole('button', { name: 'End the boost on Researcher’s daily limit now' }))
     await waitFor(() => expect(screen.queryByTestId('boost-daily_limit_ulxc')).toBeNull())
