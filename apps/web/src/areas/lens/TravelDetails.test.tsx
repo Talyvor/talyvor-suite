@@ -95,6 +95,31 @@ const TRAVELLERS: Traveller[] = [
 ]
 const SENDS = { sends: [{ traveller_id: 'tr_maya', traveller: 'Maya', service_id: 'sandbox', service: 'Harbour Trips', plan_id: 'pl_1', plan: 'Paris for two', sent_at: at(9, 41) }] }
 
+const SHOWN = { given_names: 'Maya', surname: 'Lindqvist', date_of_birth: '1990-05-14', nationality: 'SWE', passport_number: 'X7731042', passport_expiry: '2031-08-31' }
+const SIGNED = { rawId: new Uint8Array([1]).buffer, response: { clientDataJSON: new Uint8Array([2]).buffer, authenticatorData: new Uint8Array([3]).buffer, signature: new Uint8Array([4]).buffer } }
+
+function passkeySigns(get = vi.fn().mockResolvedValue(SIGNED)) {
+  Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+  return get
+}
+
+const showAnswers = (status: { challenge?: number; show?: number } = {}) => (url: string) => {
+  if (url === '/api/travellers/tr_maya/show/challenge')
+    return status.challenge
+      ? new Response(JSON.stringify({ error: status.challenge === 409 ? "add a passkey, or turn on Face ID on the phone, to see a traveller's details" : "only the workspace's owner, signed in, keeps its travellers" }), { status: status.challenge })
+      : new Response(JSON.stringify({ challenge: 'Y2gtbWF5YQ', allow_credentials: ['Y3JlZDE'], user_verification: 'required' }))
+  if (url === '/api/travellers/tr_maya/show') return new Response(JSON.stringify({ traveller_id: 'tr_maya', details: SHOWN }), { status: status.show ?? 200 })
+  return undefined
+}
+
+async function openMaya(answer: (url: string) => Response | undefined) {
+  await boot('/settings/travellers', {}, false, answer)
+  const page = await screen.findByTestId('travellers')
+  await within(page).findAllByTestId('traveller-row')
+  fireEvent.click(within(page).getByRole('button', { name: 'Maya' }))
+  return screen.findByTestId('traveller-sheet')
+}
+
 const TYPED = { given: 'Noor', surname: 'Haddad', born: '1991-03-02', nationality: 'JOR', passport: 'K9183746', expiry: '2032-08-30' }
 
 type Call = { method: string; url: string; body: string }
@@ -123,7 +148,7 @@ function expectNowhere(secrets: string[], allowed: (c: Call) => boolean) {
     for (const [where, text] of Object.entries(places)) expect(text.includes(s), `${s} reached ${where}`).toBe(false)
 }
 
-async function boot(path: string, more: Record<string, unknown> = {}, refuse = false) {
+async function boot(path: string, more: Record<string, unknown> = {}, refuse = false, answer?: (url: string) => Response | undefined) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   calls = []
   populatedBff(
@@ -131,6 +156,8 @@ async function boot(path: string, more: Record<string, unknown> = {}, refuse = f
       vi.spyOn(globalThis, 'fetch').mockImplementation(((input: unknown, init?: RequestInit) => {
         const url = String(input)
         calls.push({ method: init?.method ?? 'GET', url, body: String(init?.body ?? '') })
+        const answered = answer?.(url)
+        if (answered) return Promise.resolve(answered)
         if (refuse && (url === '/api/travellers' || url === '/api/traveller-sends'))
           return Promise.resolve(new Response('{"error":"only the workspace\'s owner, signed in, keeps its travellers"}', { status: 403 }))
         if (url === '/api/travellers' && init?.method === 'POST')
@@ -273,5 +300,64 @@ describe('B69.33 traveller details (screen 20)', () => {
     await boot('/settings')
     const row = await screen.findByTestId('travellers-settings')
     expect(row.textContent).toContain('Passports, kept locked · 2 travellers')
+  })
+})
+
+describe('B69.50 a traveller\'s details with the passkey, and Hide', () => {
+  it('signs exactly the challenge Lens named for that traveller, shows the details, and Hide takes them off the page', async () => {
+    watchLogs()
+    const get = passkeySigns()
+    const sheet = await openMaya(showAnswers())
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show with your passkey' }))
+    const shown = await within(sheet).findByTestId('traveller-shown')
+    expect([...shown.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['Maya Lindqvist', 'X7731042', '2031-08-31', '1990-05-14', 'SWE'])
+
+    const signed = get.mock.calls[0][0].publicKey
+    expect([...new Uint8Array(signed.challenge)]).toEqual([...new TextEncoder().encode('ch-maya')])
+    expect(signed.allowCredentials.map((c: { id: Uint8Array }) => [...c.id])).toEqual([[...new TextEncoder().encode('cred1')]])
+    const posts = calls.filter((c) => c.method === 'POST' && c.url.includes('tr_maya/show'))
+    expect(posts.map((c) => c.url)).toEqual(['/api/travellers/tr_maya/show/challenge', '/api/travellers/tr_maya/show'])
+    expect(JSON.parse(posts[1].body)).toEqual({ assertion: { credential_id: 'AQ', client_data_json: 'Ag', authenticator_data: 'Aw', signature: 'BA' } })
+
+    fireEvent.click(within(shown).getByRole('button', { name: 'Hide' }))
+    expect(within(sheet).queryByTestId('traveller-shown')).toBeNull()
+    expect(document.body.textContent).not.toContain('X7731042')
+    expect([...sheet.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['On file', 'On file, ends 42', 'On file', 'On file', 'On file'])
+    await settleQueries(queryClient, waitFor)
+    expectNowhere(['Lindqvist', 'X7731042', '1990-05-14', '2031-08-31', 'SWE'], () => true)
+    expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toContain('X7731042')
+    expect(JSON.stringify(queryClient.getMutationCache().getAll().map((m) => m.state.data))).not.toContain('X7731042')
+  })
+
+  it('takes the details off the page when the sheet closes, and opens again "On file"', async () => {
+    passkeySigns()
+    const sheet = await openMaya(showAnswers())
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show with your passkey' }))
+    await within(sheet).findByTestId('traveller-shown')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByTestId('traveller-sheet')).toBeNull())
+    expect(document.body.textContent).not.toContain('X7731042')
+    fireEvent.click(within(await screen.findByTestId('travellers')).getByRole('button', { name: 'Maya' }))
+    const again = await screen.findByTestId('traveller-sheet')
+    expect(within(again).queryByTestId('traveller-shown')).toBeNull()
+    expect(again.textContent).not.toContain('X7731042')
+  })
+
+  it('with no key, says to add a passkey and links to add one; nothing is signed', async () => {
+    const get = passkeySigns()
+    const sheet = await openMaya(showAnswers({ challenge: 409 }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show with your passkey' }))
+    const noKey = await within(sheet).findByTestId('traveller-show-no-key')
+    expect(noKey.textContent).toContain("Add a passkey to see a traveller's details")
+    expect(within(noKey).getByRole('link').getAttribute('href')).toBe('/settings/devices')
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('gives a role Lens refuses its refusal as text, and no details', async () => {
+    passkeySigns()
+    const sheet = await openMaya(showAnswers({ challenge: 403 }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show with your passkey' }))
+    expect((await within(sheet).findByRole('alert')).textContent).toBe("Only the workspace's owner, signed in, keeps its travellers.")
+    expect(within(sheet).queryByTestId('traveller-shown')).toBeNull()
   })
 })

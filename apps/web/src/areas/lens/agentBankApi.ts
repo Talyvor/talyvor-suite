@@ -1199,6 +1199,12 @@ export interface TravellerInput {
   passport_expiry?: string
 }
 
+/** B69.50 — Lens's answer to a signed show (B69.48): the traveller's details, in the clear, once. */
+export interface TravellerShown {
+  traveller_id: string
+  details: TravellerInput & { loyalty?: { programme: string; number: string }[] | null }
+}
+
 /** B69.33 — Lens economy.TravellerSend (B69.7): which service received whose details, for which plan, and when. */
 export interface TravellerSend {
   traveller_id: string
@@ -1941,6 +1947,12 @@ export const agentBankApi = {
   removeTraveller: (id: string) => send<void>('DELETE', `/api/travellers/${e(id)}`),
   /** B69.33 — "Who received them": each send of a traveller's details to a service. */
   travellerSends: () => getJSON<{ sends: TravellerSend[] | null }>('/api/traveller-sends'),
+  /** B69.50 — a challenge naming this one traveller, for "Show with your passkey" (Lens B69.48); 409 with no key. */
+  travellerShowChallenge: (id: string) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/travellers/${e(id)}/show/challenge`),
+  /** B69.50 — that traveller's details, once, for the passkey's assertion over the challenge. Kept by no cache. */
+  showTraveller: (id: string, assertion: PasskeyAssertion) =>
+    send<TravellerShown>('POST', `/api/travellers/${e(id)}/show`, { assertion }),
   /** B69.28 — Lens's list of services (B69.1). */
   services: () => getJSON<{ services: ServiceProvider[] | null }>('/api/services'),
   /** B69.28 — an agent's connections in force. */
