@@ -401,6 +401,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/groups/x1/messages", body: `{"device_id":"d1","message":"bQ"}`},                                   // B68.71
 		{method: http.MethodPost, path: "/api/chat/web-pairings", body: `{"ciphersuite":1,"signature_key":"c2s","credential":"Y3I"}`},                // B68.56
 		{method: http.MethodPost, path: "/api/chat/web-pairings/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                          // B68.56
+		{method: http.MethodPost, path: "/api/signin/requests/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                            // B68.98
+		{method: http.MethodPost, path: "/api/signin/requests/x1/refuse"},                                                                            // B68.98
 		{method: http.MethodPut, path: "/api/chat/backup", body: "sealed"},                                                                           // B68.73
 		{method: http.MethodDelete, path: "/api/chat/backup"},                                                                                        // B68.73
 		{method: http.MethodPost, path: "/api/chat/media", body: `sealed`},                                                                           // B68.75

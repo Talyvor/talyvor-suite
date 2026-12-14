@@ -435,6 +435,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/web-pairings", a.requireChatPerson(a.chatWebPairing, http.MethodPost))
 	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}", a.requireChatPerson(a.chatWebPairingRead, http.MethodGet))
 	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}/approve", a.requireChatPerson(a.chatWebPairingApprove, http.MethodPost))
+	// B68.98 — Sign in with Talyvor's asks for the phone that scanned one (Lens B68.58, cmd/lens/sign_in_handler.go): what
+	// the site asks for, the phone's chat device's signed yes byte for byte, and Cancel. The person's own session only.
+	a.mux.HandleFunc("/api/signin/requests/{requestID}", a.requireChatPerson(a.chatGet("/v1/signin/requests/{requestID}"), http.MethodGet))
+	a.mux.HandleFunc("/api/signin/requests/{requestID}/approve", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/approve", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/signin/requests/{requestID}/refuse", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/refuse", chatSmallBodyMax), http.MethodPost))
 	// B68.73 — Talyvor Chat's sealed backup for the phone, the person's own session only. See chat_backup.go.
 	a.mux.HandleFunc("/api/chat/backup", a.requireChatPerson(a.handleChatBackup, http.MethodPut, http.MethodGet, http.MethodDelete))
 	// B68.75 — Talyvor Chat's media store (see chat_media.go) and people (Lens B68.23: my handle, finding someone,
