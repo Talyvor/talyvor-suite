@@ -50,7 +50,7 @@ import { fundRequestLink } from './fundRequestLink.ts'
 import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { chatPhase1 } from './chatPhase1.ts'
 import { inviteLink, personChat, personSend } from './chatPhase2.ts'
-import { connectAgent, signInWithTalyvor } from './chatPhase5.ts'
+import { connectAgent, signInWithTalyvor, webLinked } from './chatPhase5.ts'
 import { includedAnswers } from './includedAnswers.ts'
 import { bookingTickets, memberRoutes, travellerDetails } from './travelTesters.ts'
 import { callEncrypted, callMissed, callToken } from './chatCalls.ts'
@@ -6340,6 +6340,8 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // person's headless phone device and swapped once for name and checked adult only; an agent's signed code connected once
   // with exactly its asks, and its key taken once by its builder.
   if (i === 9) list.push(signInWithTalyvor(), connectAgent())
+  // B68.64 — a computer linked to a person's chats by their headless phone reads a message, and once removed can't read the next.
+  if (i === 9) list.push(webLinked())
   // B68.47 — Talyvor Chat Phase 3, once a run each, on three testers of their own in an encrypted group as above: a member's add
   // is refused and an agent added by its owner shows as an AI agent; two testers add to the group's pot, each share theirs, and a
   // return pays each back their part rounded down; a gift of three equal shares is claimed once each and the rest stays with its
