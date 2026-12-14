@@ -488,6 +488,10 @@ func everyMutatingRoute() []mutatingRoute {
 		// B55.28 — a room's payout by its terms, and the workspace's payout details.
 		{method: http.MethodPost, path: "/api/rooms/x1/payouts", body: `{"amount_minor":1,"currency":"USD"}`},
 		{method: http.MethodPost, path: "/api/rooms/x1/payouts/challenge", body: `{"amount_minor":1,"currency":"USD"}`}, // B68.70
+		// B68.45 — a group's pot: the add, its challenge and the owner's return.
+		{method: http.MethodPost, path: "/api/rooms/x1/pot/add", body: `{"amount_minor":1,"currency":"EUR"}`},
+		{method: http.MethodPost, path: "/api/rooms/x1/pot/add/challenge", body: `{"amount_minor":1,"currency":"EUR"}`},
+		{method: http.MethodPost, path: "/api/rooms/x1/pot/return", body: `{}`},
 		{method: http.MethodPut, path: "/api/money/payout-details", body: `{"asset":"USD","holder":"x"}`},
 		// B41.48 — owner hand-over, the takeover notice, its answer, the vote for a lead and forking the room.
 		{method: http.MethodPost, path: "/api/rooms/x1/owner", body: `{"workspace_id":"x1"}`},

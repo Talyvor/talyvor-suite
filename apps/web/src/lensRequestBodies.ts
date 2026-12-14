@@ -1660,6 +1660,29 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/money/people/pay", func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensPersonPaymentBody",
   },
+  // B68.45 — an add to a group's pot, signed as a payment to a person is, and its owner's return (Lens B68.41).
+  {
+    route: "POST /v1/rooms/{roomID}/pot/add",
+    file: "apps/bff/room_pot.go",
+    kind: "anon-struct",
+    fn: "func (a *app) roomPotAdd(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/room_pots_handler.go",
+    upstreamAnchor:
+      'money.Post("/v1/rooms/{roomID}/pot/add", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensRoomPotAddBody",
+  },
+  {
+    route: "POST /v1/rooms/{roomID}/pot/return",
+    file: "apps/bff/room_pot.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleRoomPotReturn(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/room_pots_handler.go",
+    upstreamAnchor:
+      'money.Post("/v1/rooms/{roomID}/pot/return", roomActorOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensRoomPotReturnBody",
+  },
   // B61.84 — Add money and Take back between the company's account and an agent's (Lens B61.66).
   {
     route: "POST /v1/money/accounts/{id}/funding",

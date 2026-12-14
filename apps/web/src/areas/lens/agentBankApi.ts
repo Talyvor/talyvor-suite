@@ -2206,6 +2206,16 @@ export const agentBankApi = {
     send<{ agreement: string; payouts: EarningsPayout[] | null }>('POST', `/api/rooms/${e(roomID)}/payouts`, assertion ? { ...body, assertion } : body, {
       'Idempotency-Key': key,
     }),
+  /** B68.45 — a group's pot as one of the room's members reads it (Lens B68.41): what it holds and who added what, never a balance. */
+  roomPot: (roomID: string) => getSaid<RoomPotView>(`/api/rooms/${e(roomID)}/pot`),
+  /** B68.45 — the challenge an add to the pot is signed over: pay-a-person's, over the same fields (Lens B68.41). */
+  roomPotAddChallenge: (roomID: string, body: RoomPotAddRequest) =>
+    send<{ challenge: string; allow_credentials: string[] | null }>('POST', `/api/rooms/${e(roomID)}/pot/add/challenge`, body),
+  addToRoomPot: (roomID: string, body: RoomPotAddRequest, assertion?: PasskeyAssertion) =>
+    send<{ payment: PersonPayment; split_line: string }>('POST', `/api/rooms/${e(roomID)}/pot/add`, assertion ? { ...body, assertion } : body),
+  /** B68.45 — the pot's owner pays each payer back their part of what is left, once under key. */
+  returnRoomPot: (roomID: string, key: string) =>
+    send<RoomPotReturn>('POST', `/api/rooms/${e(roomID)}/pot/return`, { close: false }, { 'Idempotency-Key': key }),
   payouts: () => getJSON<{ payouts: PayoutBatch[] | null }>('/api/money/payouts', { payouts: 'list' }),
   payout: (id: string) => getSaid<PayoutBatch>(`/api/money/payouts/${e(id)}`),
   /** The CSV as the person chose it, under one Idempotency-Key: Lens parses and validates every row. */
@@ -2610,6 +2620,55 @@ export interface PersonPaymentRequest {
   account_id: string
   note: string
   idempotency_key: string
+}
+
+/** B68.45 — an add to a group's pot: pay-a-person's payment without its to, since Lens pays the pot's owner (Lens B68.41). */
+export type RoomPotAddRequest = Omit<PersonPaymentRequest, 'to'>
+
+/** B68.45 — what a pot holds (Lens economy.PotHeld). */
+export interface RoomPotHeld {
+  test_minor: number
+  live_minor: number
+}
+
+/** B68.45 — one add to a pot, or one return from it, as the group sees it: who, how much, when. Never a balance. */
+export interface RoomPotShare {
+  kind: 'add' | 'return'
+  /** the payer's shown name */
+  payer: string
+  mine: boolean
+  amount_minor: number
+  currency: string
+  funding: string
+  entry_id: string
+  returned?: boolean
+  created_at: string
+}
+
+/** B68.45 — GET /api/rooms/{id}/pot (Lens B68.41): the pot, what it holds and who added what. */
+export interface RoomPotView {
+  pot: {
+    room_id: string
+    currency: string
+    goal_minor: number
+    split: 'equal' | 'set'
+    split_line: string
+    /** the caller owns the pot: only they return it */
+    owner: boolean
+    closed_at?: string
+    created_at: string
+  }
+  held: RoomPotHeld
+  shares: RoomPotShare[] | null
+  /** what is no one's share; the owner's only */
+  remainder?: RoomPotHeld
+}
+
+/** B68.45 — what a return paid each payer, and what stayed in the room's wallet. */
+export interface RoomPotReturn {
+  returned: RoomPotShare[] | null
+  remainder: RoomPotHeld
+  replayed?: boolean
 }
 
 /** B61.33 — Lens economy.PersonPayment: one payment to a person, as the sender sees it. */

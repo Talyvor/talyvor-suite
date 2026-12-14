@@ -25,6 +25,7 @@ import {
   type PersonPayment,
   type PersonPaymentRequest,
   type RoomPayoutRequest,
+  type RoomPotAddRequest,
   type RecoveryPasskey,
   refusalText,
   type ScheduleEdit,
@@ -178,6 +179,15 @@ export async function approvePayoutSigned(batchID: string): Promise<PayoutBatch>
 export async function payOutRoomSigned(roomID: string, body: RoomPayoutRequest, key: string) {
   const c = await agentBankApi.roomPayoutChallenge(roomID, body, key)
   return agentBankApi.payOutRoom(roomID, body, key, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
+}
+
+/**
+ * B68.45 — an add to a group's pot is signed exactly as a payment to a person is (Lens B68.41): Lens's challenge over
+ * the same fields, then the same body with the assertion. With no passkey on the account it adds as pay-a-person pays.
+ */
+export async function addToRoomPotSigned(roomID: string, body: RoomPotAddRequest) {
+  const c = await agentBankApi.roomPotAddChallenge(roomID, body)
+  return agentBankApi.addToRoomPot(roomID, body, (c.allow_credentials ?? []).length > 0 ? await assertOver(c) : undefined)
 }
 
 /** B68.70 — why a Room's payout did not pay, said so: a cancelled passkey, Lens refusing it unsigned, or what Lens said. */

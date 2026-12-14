@@ -30,6 +30,7 @@ import {
   usdText,
 } from './roomsApi'
 import { HeldForYou, RoomBudget, RoomLive } from './Room'
+import { RoomPot, RoomPotHeader } from './RoomPot'
 import { RoomInvite } from './RoomInvite'
 import { RoomSettings } from './RoomSettings'
 
@@ -432,8 +433,11 @@ function RoomPage() {
           {r.visibility === 'private' ? 'Private' : 'Public'} · <span className="font-figure">{r.member_count}</span>{' '}
           {r.member_count === 1 ? 'member' : 'members'} · last active{' '}
           <span className="font-figure">{formatWhen(r.last_activity_at)}</span>
+          {inside ? <RoomPotHeader room={r} /> : null}
         </p>
         {inside && r.wallet ? <RoomBudget wallet={r.wallet} /> : null}
+        {/* B68.45 — the group's pot, when the room has one: under the header, as CHAT-DESIGN.md screen 6 draws it. */}
+        {inside ? <RoomPot room={r} /> : null}
         {r.me ? <HeldForYou room={r} /> : null}
         {inside && (r.me?.role === 'owner' || r.me?.role === 'editor') ? (
           <Link className={`text-body text-ink ${inlineLink}`} to={`${roomHref(r.id)}/settings`}>

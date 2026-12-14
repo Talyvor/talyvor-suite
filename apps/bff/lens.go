@@ -962,6 +962,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/money/earnings-payouts", a.requireTenant(a.handleMoneyEarningsPayouts))
 	a.mux.HandleFunc("/api/rooms/{id}/payouts", a.requireTenant(a.handleRoomPayouts(false)))
 	a.mux.HandleFunc("/api/rooms/{id}/payouts/challenge", a.requireTenant(a.handleRoomPayouts(true))) // B68.70
+	// B68.45 — a group's pot on its Room's page: read it, add to it signed as pay-a-person is, and its owner returns it.
+	a.mux.HandleFunc("/api/rooms/{id}/pot", a.requireTenant(a.handleRoomPot))
+	a.mux.HandleFunc("/api/rooms/{id}/pot/add", a.requireTenant(a.handleRoomPotAdd(false)))
+	a.mux.HandleFunc("/api/rooms/{id}/pot/add/challenge", a.requireTenant(a.handleRoomPotAdd(true)))
+	a.mux.HandleFunc("/api/rooms/{id}/pot/return", a.requireTenant(a.handleRoomPotReturn))
 	a.mux.HandleFunc("/api/room-invites/{token}", a.requireTenant(a.handleRoomInvitePreview))
 	a.mux.HandleFunc("/api/room-invites/{token}/join", a.requireTenant(a.handleRoomInviteJoin))
 	// B11.3 — the Try-it pages: Tare and document conversion run on the person's input through Lens's
