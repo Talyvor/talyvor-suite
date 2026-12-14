@@ -135,7 +135,7 @@ describe('an agent’s rules page', () => {
     // gone from the screen, and it is still there a moment later.
     await waitFor(() => expect(screen.queryByTestId('rules-page')).toBeNull())
     await new Promise((r) => setTimeout(r, 50))
-    expect(screen.getByRole('status')).toHaveTextContent('Research’s rules are saved as version 2')
+    expect(await screen.findByRole('status')).toHaveTextContent('Research’s rules are saved as version 2')
   })
 
   // B41.9 — quiet hours (Lens B41.109): every payment the agent starts in them waits for approval. Set, they are saved as
