@@ -408,6 +408,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/web-pairings/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                          // B68.56
 		{method: http.MethodPost, path: "/api/signin/requests/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                            // B68.98
 		{method: http.MethodPost, path: "/api/signin/requests/x1/refuse"},                                                                            // B68.98
+		{method: http.MethodPost, path: "/api/agent-connects/read", body: `{"code":"c"}`},                                                            // B68.107
+		{method: http.MethodPost, path: "/api/agent-connects", body: `{"code":"c","assertion":{"signature":"c2ln"}}`},                                // B68.107
 		{method: http.MethodPut, path: "/api/chat/backup", body: "sealed"},                                                                           // B68.73
 		{method: http.MethodDelete, path: "/api/chat/backup"},                                                                                        // B68.73
 		{method: http.MethodPost, path: "/api/chat/media", body: `sealed`},                                                                           // B68.75

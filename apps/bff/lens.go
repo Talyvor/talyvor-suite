@@ -440,6 +440,10 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/signin/requests/{requestID}", a.requireChatPerson(a.chatGet("/v1/signin/requests/{requestID}"), http.MethodGet))
 	a.mux.HandleFunc("/api/signin/requests/{requestID}/approve", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/approve", chatSmallBodyMax), http.MethodPost))
 	a.mux.HandleFunc("/api/signin/requests/{requestID}/refuse", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/refuse", chatSmallBodyMax), http.MethodPost))
+	// B68.107 — Connect an agent from the phone's scanned code (Lens B68.60): read it, then connect it signed. The person's
+	// own session and workspace only. See agent_connects.go.
+	a.mux.HandleFunc("/api/agent-connects/read", agentConnectNoStore(a.requireChatPerson(a.agentConnectRead, http.MethodPost)))
+	a.mux.HandleFunc("/api/agent-connects", agentConnectNoStore(a.requireChatPerson(a.agentConnect, http.MethodPost)))
 	// B68.89 — Sign in with Talyvor: the page a site sends the browser to waits here with no session, and a business's
 	// owner registers, lists and removes its sites (Lens B68.58). See signin_sites.go.
 	a.mux.HandleFunc("/api/public/signin/wait", a.publicSignInWait)
