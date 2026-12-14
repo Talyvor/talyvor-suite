@@ -128,11 +128,29 @@ describe('Settings, Plan', () => {
     expect(screen.getByTestId('ladder-personal_fleet')).toHaveTextContent('509 agent answers a month included')
   })
 
+  // B57.279 — in Pocket the answers used are drawn as an allowance is, on the budget bar: ink to 80%, tangerine after.
+  it('draws the agent answers used this month on Pocket’s bar', async () => {
+    mockBff({ ...PERSONAL, answers_included: 203, answers_used: 147 })
+    renderPlan()
+    await ladderNames()
+    const bar = within(screen.getByTestId('plan-current')).getByRole('img', { name: '72% of this month’s agent answers used' })
+    expect(bar).not.toHaveAttribute('data-tangerine')
+  })
+
+  it('turns the agent answers bar tangerine once most of them are used', async () => {
+    mockBff({ ...PERSONAL, answers_included: 203, answers_used: 190 })
+    renderPlan()
+    await ladderNames()
+    const bar = within(screen.getByTestId('plan-current')).getByRole('img', { name: '94% of this month’s agent answers used' })
+    expect(bar).toHaveAttribute('data-tangerine', 'your-move')
+  })
+
   it('says nothing about agent answers Lens did not count', async () => {
     mockBff(PERSONAL)
     renderPlan()
     await ladderNames()
     expect(screen.getByTestId('plan-current')).not.toHaveTextContent(/agent answers|After that/i)
+    expect(within(screen.getByTestId('plan-current')).queryByRole('img', { name: /agent answers/ })).toBeNull()
   })
 
   // B17.488 — LAUNCH-PACK.md section 4: "Nothing in the copy says real money is live". The e2e scenario
