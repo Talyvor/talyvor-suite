@@ -75,7 +75,7 @@ function AddSite({ realSites }: { realSites: boolean }) {
         </p>
       )}
       <div className="grid gap-1.5">
-        <Button type="submit" className="w-full" disabled={!ready || add.isPending} aria-describedby={ready ? undefined : waitId}>
+        <Button type="submit" className="justify-self-start" disabled={!ready || add.isPending} aria-describedby={ready ? undefined : waitId}>
           {add.isPending ? 'Adding…' : 'Add site'}
         </Button>
         {ready ? null : (
@@ -132,6 +132,8 @@ export function SignInSitesScreen() {
   const notOwner = sites.error instanceof ApiError && sites.error.status === 403
   const list = sites.data?.sites ?? []
 
+  // B57.282 — Pocket's w-docs-webhooks: the crumb and the line, the sites in a white card, adding one beside it (white too, so
+  // its fields keep their edge in dark).
   return (
     <div data-design="pocket" className="grid min-w-0 gap-5" data-testid="signin-sites">
       <Crumb trail={[{ label: 'Settings', href: '/settings' }, { label: 'Sign in with Talyvor' }]} />
@@ -149,7 +151,7 @@ export function SignInSitesScreen() {
         <p className="text-body text-ink-2">Reading your sites…</p>
       ) : (
         <div className="grid items-start gap-4 wide:grid-cols-12">
-          <Card tone="white" className="wide:col-span-7">
+          <Card tone="white" className="wide:col-span-8">
             <h2 className="font-display text-reading font-bold text-ink">Your sites</h2>
             {list.length === 0 ? (
               <p className="mt-1 text-body text-ink-2">No sites yet. Add one beside this.</p>
@@ -161,7 +163,7 @@ export function SignInSitesScreen() {
               </ul>
             )}
           </Card>
-          <Card tone="white" className="wide:col-span-5">
+          <Card tone="white" className="wide:col-span-4">
             <h2 className="font-display text-reading font-bold text-ink">Add a site</h2>
             <AddSite realSites={sites.data?.real_sites === true} />
           </Card>
