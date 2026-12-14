@@ -96,6 +96,7 @@ const SETTINGS_ICON: Record<string, IconName> = {
   '/billing': 'billing',
   '/settings/company': 'statements',
   '/settings/team': 'rooms',
+  '/settings/sites': 'key',
   '/settings/verification': 'shield',
   '/settings/payout-details': 'coin',
   '/settings/terms': 'check',
@@ -154,6 +155,8 @@ export function useSettingsLinks(): SettingsLink[] {
     { to: '/settings/data', title: 'Your data', line: 'A copy of your data, or ask for it to be deleted' },
     { to: '/settings/close', title: 'Close this account', line: 'What must be empty first, and asking to close' },
     ...(operator ? [{ to: '/operator', title: 'Talyvor operators', line: 'Workspaces, tax, compliance and the review queue. Shown only to Talyvor’s operators' }] : []),
+    // B68.89 — the business's sites people sign in to with Talyvor.
+    ...(business ? [{ to: '/settings/sites', title: 'Sign in with Talyvor', line: 'Your sites people sign in to with Talyvor' }] : []),
     // B61.3 — Connect an agent and API keys, as one row at the end, for a Business only. B57.171 — w-settings' words.
     ...(business ? [{ to: '/setup', title: 'Developer tools', line: 'API keys, connect an agent' }] : []),
   ]

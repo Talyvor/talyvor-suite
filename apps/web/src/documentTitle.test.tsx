@@ -177,6 +177,7 @@ const PINNED_CONSOLE: Readonly<Record<string, string>> = {
   '/settings/security': 'Security',
   '/settings/profile': 'Profile',
   '/settings/privacy': 'Who can read what',
+  '/settings/sites': 'Sign in with Talyvor',
   '/settings/verification': 'Verification',
   '/settings/payout-details': 'Payout details',
   '/settings/terms': 'Capability terms',

@@ -294,6 +294,9 @@ var publicWriteRoutes = map[string]string{
 	"/oauth/register": "B40.6 — RFC 7591 registration, called by an assistant's server before any person has signed in; " +
 		"it creates a public client that can do nothing until a person consents",
 	"/oauth/token": "B40.6 — called by an assistant's server; the PKCE verifier or the refresh token is the credential",
+	"/api/public/signin/wait": "B68.89 — the Sign in with Talyvor page a site sent the browser to, waiting while the person " +
+		"approves on their phone. The request id and its wait token are the credential, checked for shape before any dial, and " +
+		"Lens is called with no credential — signin_sites_test.go owns both",
 	"/oauth/revoke": "B40.6 — RFC 7009: holding a token is the proof needed to end it, and an unknown token is answered " +
 		"200 so the endpoint tells a caller nothing — oauth_test.go asserts a revoked token is refused",
 	"/": "the SPA fallback. There is no handler behind an unsafe method here — the router " +

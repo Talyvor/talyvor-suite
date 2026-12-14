@@ -41,6 +41,7 @@ func (a *app) robotsTxt(w http.ResponseWriter, r *http.Request) {
 		"Disallow: /board/\n" +
 		"Disallow: /share/\n" +
 		"Disallow: /plan/\n" +
+		"Disallow: /sign-in-with-talyvor\n" +
 		"Disallow: /pay/\n" +
 		"Disallow: /docs/s/\n" +
 		"\n" +
