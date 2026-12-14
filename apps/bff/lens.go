@@ -444,6 +444,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	// own session and workspace only. See agent_connects.go.
 	a.mux.HandleFunc("/api/agent-connects/read", agentConnectNoStore(a.requireChatPerson(a.agentConnectRead, http.MethodPost)))
 	a.mux.HandleFunc("/api/agent-connects", agentConnectNoStore(a.requireChatPerson(a.agentConnect, http.MethodPost)))
+	// B68.108 — a listing shared in a chat, its card and Hire (Lens B68.62). The person's own session and workspace
+	// only. See market_chat_shares.go.
+	a.mux.HandleFunc("/api/marketplace/shares", marketShareNoStore(a.requireChatPerson(a.marketShare, http.MethodPost)))
+	a.mux.HandleFunc("/api/marketplace/shares/{ref}", marketShareNoStore(a.requireChatPerson(a.marketShareCard, http.MethodGet)))
+	a.mux.HandleFunc("/api/marketplace/shares/{ref}/use", marketShareNoStore(a.requireChatPerson(a.marketShareUse, http.MethodPost)))
 	// B68.89 — Sign in with Talyvor: the page a site sends the browser to waits here with no session, and a business's
 	// owner registers, lists and removes its sites (Lens B68.58). See signin_sites.go.
 	a.mux.HandleFunc("/api/public/signin/wait", a.publicSignInWait)
