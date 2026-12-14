@@ -13,12 +13,19 @@
 //   sees (["account_name"]), and approves with the workspace's device key (its passkey where Lens refuses a test device
 //   key, said in the verdict); exactly one agent is made, its rules asking above 500 GBP. A code asking for the balance
 //   or other agents is refused whole; the used code is 410; the builder takes the agent's key once, and again 410.
+// B68.64 — web-linked: a computer is linked to a person's chats as B68.55 to B68.63 do it on the web. The computer's own
+//   headless device makes fresh keys and asks Lens for a pairing; the person's phone signs the pairing and the computer's
+//   key (native/mls op 30, as it does on scanning the code), and Lens lists the computer as the person's web device once.
+//   The phone adds it to a chat with a contact, and it reads the contact's message. Once the phone removes it (revoked at
+//   Lens and taken out of the chat by the phone's Commit), Lens refuses it the chat and the contact's next message does
+//   not open on it even as ciphertext. A pairing with no signature, one signed over another key and a second approval are
+//   refused.
 //
 // Nothing here asks a model or moves money.
 
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto'
 import { fail } from './bank.ts'
-import { b64, play, redact, runDeps as chatDeps, testers, utf8, type ChatDeps, type Tester, type Traffic } from './chatPhase2.ts'
+import { b64, play, redact, runDeps as chatDeps, Tester, testers, twoInAChat, unb64, utf8, type ChatDeps, type Traffic } from './chatPhase2.ts'
 import { softDevice } from './deviceKeyApproval.ts'
 import { Op } from './mlsHeadless.ts'
 import type { Scenario, ScenarioCtx, Verdict } from './scenarios.ts'
@@ -258,8 +265,104 @@ export async function connectAgentRun(ctx: ScenarioCtx, deps?: ChatDeps): Promis
   })
 }
 
-const scenario = (id: string, title: string, run: (ctx: ScenarioCtx) => Promise<Verdict>): Scenario => ({
-  id, owner: 'talyvor-lens', items: ITEMS, feature: 'Talyvor Chat', title, run,
+interface Pairing { pairing_id: string; signature_key: string; status: string; device_id?: string }
+interface ChatDeviceRow { id: string; kind: string; revoked_at?: string }
+
+export async function webLinkedRun(ctx: ScenarioCtx, deps?: ChatDeps): Promise<Verdict> {
+  return play(ctx, deps, async (d, t) => {
+    const { a: phone, b: friend, group } = await twoInAChat(d, t)
+    // The computer is the same person, signed in on the web, with a chat device of its own.
+    const web = new Tester(phone.user, phone.handle, `${phone.name}'s computer`, t)
+    const mls = await d.device()
+    try {
+      await mls.call(Op.create, [randomBytes(16)])
+      const [webIdentity, webKey, webCredential] = await mls.call(Op.who, [])
+      const pairing = await web.must<Pairing>('POST', '/v1/chat/web-pairings', { ciphersuite: 1, signature_key: b64(webKey), credential: b64(webCredential) },
+        [201], `${web.name} asks to be linked`)
+      if (pairing.status !== 'waiting' || pairing.signature_key !== b64(webKey)) return fail(`a new pairing must be waiting on the computer's own key; Lens answered ${JSON.stringify({ ...pairing, pairing_id: '…' })}`)
+      const approve = `/v1/chat/web-pairings/${pairing.pairing_id}/approve`
+
+      const none = await phone.ask('POST', approve, { device_id: phone.deviceID })
+      const [swapped] = await phone.device().call(Op.linkWeb, [utf8(pairing.pairing_id), randomBytes(32)])
+      const other = await phone.ask('POST', approve, { device_id: phone.deviceID, signature: b64(swapped) })
+      const still = await web.must<Pairing>('GET', `/v1/chat/web-pairings/${pairing.pairing_id}`, undefined, [200], `${web.name} waits`)
+      if (none.status !== 400 || other.status !== 403 || still.status !== 'waiting') {
+        return fail(`a pairing approved with no signature (400), or signed over another computer's key (403), must link nothing; Lens answered ${none.status} and ${other.status}, and the pairing reads ${still.status}`)
+      }
+
+      const [signature] = await phone.device().call(Op.linkWeb, [utf8(pairing.pairing_id), webKey])
+      const linked = await phone.must<{ device: ChatDeviceRow }>('POST', approve, { device_id: phone.deviceID, signature: b64(signature) }, [201], `${phone.name}'s phone links the computer`)
+      const webID = linked.device.id
+      const read = await web.must<Pairing>('GET', `/v1/chat/web-pairings/${pairing.pairing_id}`, undefined, [200], `${web.name} reads the pairing`)
+      const again = await phone.ask('POST', approve, { device_id: phone.deviceID, signature: b64(signature) })
+      if (linked.device.kind !== 'web' || read.status !== 'linked' || read.device_id !== webID || again.status !== 410) {
+        return fail(`a signed pairing must link the computer once, as a web device: Lens made a ${linked.device.kind} device, the pairing reads ${read.status}${read.device_id === webID ? '' : ' naming another device'}, and approving it again answered ${again.status}`)
+      }
+      await web.useDevice(mls, webID)
+
+      // The phone adds its computer to the chat, as it adds a new device of its own.
+      const mine = await phone.must<{ devices: { device_id: string; credential: string; signature_key: string; key_package?: string }[] | null }>('POST',
+        `/v1/chat/people/${phone.id}/key-packages/claim`, {}, [200], `${phone.name}'s phone claims the computer's key package`)
+      const computer = (mine.devices ?? []).find((x) => x.device_id === webID && x.key_package)
+      if (!computer) return fail(`once linked, the computer must be one of ${phone.name}'s devices with a key package; Lens listed ${(mine.devices ?? []).length} without it`)
+      await phone.device().call(Op.trust, [unb64(computer.credential), unb64(computer.signature_key)])
+      const [commit, welcome] = await phone.device().call(Op.addMembers, [group, unb64(computer.key_package!)])
+      await phone.must('POST', `/v1/chat/groups/${b64(group)}/messages`, { device_id: phone.deviceID, message: b64(commit), welcome: b64(welcome) }, [201], `${phone.name}'s phone adds the computer to the chat`)
+      await phone.device().call(Op.mergePendingCommit, [group])
+
+      const trustDevicesOf = async (x: Tester, of: Tester) => {
+        const list = await x.must<{ devices: { credential: string; signature_key: string }[] | null }>('GET', `/v1/chat/people/${of.id}/devices`, undefined, [200], `${x.name} reads ${of.name}'s devices`)
+        for (const y of list.devices ?? []) await x.device().call(Op.trust, [unb64(y.credential), unb64(y.signature_key)])
+      }
+      await trustDevicesOf(friend, phone)
+      await friend.read(group)
+      web.id = phone.id
+      await trustDevicesOf(web, phone)
+      await trustDevicesOf(web, friend)
+      const w = await web.must<{ welcomes: { welcome: string }[] | null }>('GET', `/v1/chat/devices/${webID}/welcomes?after=0`, undefined, [200], `${web.name} reads its invitations`)
+      let joined: Uint8Array | undefined
+      for (const x of w.welcomes ?? []) joined ??= (await mls.call(Op.join, [unb64(x.welcome)]).catch(() => null))?.[0]
+      if (!joined || b64(joined) !== b64(group)) return fail(`the computer must join the chat from the Welcome Lens kept for it; it joined ${joined ? 'another' : 'none'}`)
+
+      const hello = `Nightly hello to the computer ${randomBytes(8).toString('hex')}`
+      await friend.say(group, { t: 'text', words: hello })
+      if (!(await web.read(group)).some((m) => m.said.t === 'text' && m.said.words === hello && m.sender === b64(friend.identity))) {
+        return fail(`the linked computer must open ${friend.name}'s message from Lens`)
+      }
+
+      // Remove: revoked at Lens at once, and taken out of the chat by the phone's Commit.
+      const left = await phone.must<{ devices: ChatDeviceRow[] | null }>('POST', `/v1/chat/devices/${webID}/revoke`, {}, [200], `${phone.name}'s phone removes the computer`)
+      if (!left.devices?.find((x) => x.id === webID)?.revoked_at) return fail('a removed computer must be listed revoked at once')
+      const [removal] = await phone.device().call(Op.removeMembers, [group, webIdentity])
+      await phone.must('POST', `/v1/chat/groups/${b64(group)}/messages`, { device_id: phone.deviceID, message: b64(removal) }, [201], `${phone.name}'s phone takes the computer out of the chat`)
+      await phone.device().call(Op.mergePendingCommit, [group])
+      await friend.read(group)
+      const next = `Nightly next message ${randomBytes(8).toString('hex')}`
+      await friend.say(group, { t: 'text', words: next })
+
+      const refused = await web.ask('GET', `/v1/chat/groups/${b64(group)}/messages?device_id=${encodeURIComponent(webID)}&after=0&limit=100`)
+      if (refused.status < 400 || refused.status >= 500) return fail(`Lens must refuse a removed computer the chat; it answered ${refused.status}`)
+      const page = await phone.must<{ messages: { message: string }[] | null }>('GET',
+        `/v1/chat/groups/${b64(group)}/messages?device_id=${encodeURIComponent(phone.deviceID)}&after=0&limit=100`, undefined, [200], `${phone.name}'s phone reads the chat`)
+      for (const m of page.messages ?? []) {
+        const got = await mls.call(Op.receive, [unb64(m.message)]).catch(() => null)
+        if (got && Buffer.from(got[0]).toString() === 'application' && Buffer.from(got[2]).toString('utf8').includes(next)) {
+          return fail(`once removed, the computer must not open ${friend.name}'s next message, even given its ciphertext`)
+        }
+      }
+      const leaked = t.leaked({ 'the message the computer read': utf8(hello), 'the next message': utf8(next) })
+      if (leaked.length > 0) return fail(`Lens must hold ciphertext only; ${leaked.join(', ')} went to or came from Lens readable`)
+      return { pass: true, detail: `${phone.name}'s phone linked a computer once by signing its pairing (refused: no signature 400, another key 403, again 410); the computer joined the chat with ${friend.name} and read their message; removed, it was refused the chat (${refused.status}) and could not open the next message's ciphertext` }
+    } finally {
+      mls.close()
+      phone.close()
+      friend.close()
+    }
+  })
+}
+
+const scenario = (id: string, title: string, run: (ctx: ScenarioCtx) => Promise<Verdict>, items: readonly string[] = ITEMS): Scenario => ({
+  id, owner: 'talyvor-lens', items, feature: 'Talyvor Chat', title, run,
 })
 
 export const signInWithTalyvor = (): Scenario => scenario('sign-in-with-talyvor',
@@ -268,3 +371,6 @@ export const signInWithTalyvor = (): Scenario => scenario('sign-in-with-talyvor'
 export const connectAgent = (): Scenario => scenario('connect-agent',
   "an agent's signed code connects once with exactly its asks; asking for more is refused whole and its builder takes the key once",
   (ctx) => connectAgentRun(ctx))
+export const webLinked = (): Scenario => scenario('web-linked',
+  "a computer linked by the phone's signature reads the person's chat, and once removed it can't read the next message",
+  (ctx) => webLinkedRun(ctx), ['B68.55', 'B68.56', 'B68.63', 'B68.64'])

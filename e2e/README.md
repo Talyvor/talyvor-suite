@@ -274,6 +274,19 @@ whole with no agent made. The used code is 410, and the builder takes the key on
 `test/chatPhase5.test.ts` FAILs them on an unsigned approval accepted, a code swapped twice, an email in userinfo, a wider
 code accepted, a code connecting twice and a key taken twice.
 
+## A linked web device (B68.64)
+
+`web-linked`, also in `src/chatPhase5.ts` (user 9, launch area `home`), links a computer to a person's chats as the web does
+(B68.55, B68.56, B68.63). Two testers start an encrypted chat (as `person-chat`). A second headless device, the computer, makes
+fresh keys and asks for a pairing (`POST /v1/chat/web-pairings`). The person's phone device signs the pairing and the computer's
+key (native/mls op 30, as it does on scanning the code), and Lens links it once as a `web` device. Refused: an approval with no
+signature (400), one signed over another key (403), and the same approval again (410). The phone claims the computer's key
+package and adds it to the chat, and the computer reads the other tester's message. Then the phone removes it: revoked at Lens
+(`POST /v1/chat/devices/{id}/revoke`, listed revoked at once) and taken out of the chat by the phone's Commit (op 11). Lens must
+refuse it the chat, and the other tester's next message must not open on it, even given its ciphertext. Lens holds ciphertext
+only. The pairing's `where` address is redacted from the evidence. `test/chatWebLinked.test.ts` FAILs it on an unsigned
+approval linked, a pairing linked twice, and a removed computer still served the chat.
+
 ## Included agent answers, one per reply turn (B68.106)
 
 `src/includedAnswers.ts` plays `included-answers` on a Solo tester of its own (user 9, launch area `plans`). The tester funds
