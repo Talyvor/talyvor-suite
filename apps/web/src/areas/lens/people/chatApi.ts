@@ -49,6 +49,7 @@ export type ChatDevice = {
   kind: 'app' | 'web'
   signature_key: string
   credential: string
+  added_at?: string
   revoked_at?: string | null
   key_packages_held: number
   has_last_resort: boolean

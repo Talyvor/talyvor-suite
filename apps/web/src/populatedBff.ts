@@ -359,6 +359,14 @@ const BODIES: Record<string, unknown> = {
   '/api/ai/providers': { unconfigured: [] },
   // B28.99 — Chat reads the wallet tools on load: they are part of the price it shows before a question is sent.
   '/api/chat/tools': { tools: [] },
+  // B68.63 — the person's chat devices: their phone, and one computer linked from it (Settings › Open on another computer).
+  '/api/chat/devices': {
+    version: 2,
+    devices: [
+      { id: 'cd_phone', name: 'iPhone', kind: 'app', signature_key: 'a2V5MQ', credential: 'Y3JlZDE', added_at: '2026-12-01T09:00:00Z', key_packages_held: 20, has_last_resort: true },
+      { id: 'cd_web', name: 'MacBook, Safari', kind: 'web', signature_key: 'a2V5Mg', credential: 'Y3JlZDI', added_at: '2026-12-10T09:00:00Z', key_packages_held: 20, has_last_resort: true },
+    ],
+  },
   // B28.370 — and the workspace's prompt library, offered under the box.
   '/api/chat/prompts': { prompts: [{ name: 'support-tone', version: 2, description: 'Replies to customers', content: 'Answer as a calm support agent.' }] },
   // B28.380 — the files uploaded in Chat (/chat/files).

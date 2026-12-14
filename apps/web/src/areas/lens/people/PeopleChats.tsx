@@ -32,6 +32,9 @@ export const chatDevice = {
   isLinked: webChat.isLinked,
   startLink: webChat.startLink,
   checkLink: webChat.checkLink,
+  thisDevice: webChat.thisDevice,
+  unlink: webChat.unlink,
+  myCode: webChat.myCode,
   syncChats: webChat.syncChats,
   openPersonChat: webChat.openPersonChat,
   markRead: webChat.markRead,
@@ -98,12 +101,38 @@ export function initials(name: string): string {
     .join('')
 }
 
-/** The code the phone scans, its three steps, and the wait: a new code each time one runs out (Lens's 2 minutes). */
-export function LinkThisComputer() {
+/** B68.63 — the seconds a pairing has left, counted here from when it arrived for as long as Lens gave it (its expiry less
+ * when it was asked, both Lens's clock, so this computer's clock being off moves nothing); null when Lens named neither. */
+function useSecondsLeft(pairing: { asked_at: string; expires_at: string } | undefined): number | null {
+  const [left, setLeft] = useState<number | null>(null)
+  useEffect(() => {
+    const lasts = pairing ? Date.parse(pairing.expires_at) - Date.parse(pairing.asked_at) : NaN
+    if (!(lasts > 0)) {
+      setLeft(null)
+      return
+    }
+    const until = Date.now() + lasts
+    const tick = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)))
+    tick()
+    const every = setInterval(tick, 1000)
+    return () => clearInterval(every)
+  }, [pairing])
+  return left
+}
+
+const minutesAndSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+/** The code the phone scans, its three steps, and the wait: a new code each time one runs out (Lens's 2 minutes), when
+ * Lens says so or when its countdown here reaches 0. Settings' panel names it in its own title, so drops the heading. */
+export function LinkThisComputer({ heading = true }: { heading?: boolean }) {
   const qc = useQueryClient()
   const [round, setRound] = useState(0)
   const pairing = useQuery({ queryKey: ['chat-pairing', round], queryFn: () => chatDevice.startLink(), retry: false, staleTime: Infinity, gcTime: 0 })
   const id = pairing.data?.pairing_id
+  const left = useSecondsLeft(pairing.data)
+  useEffect(() => {
+    if (left === 0) setRound((r) => r + 1)
+  }, [left])
   useEffect(() => {
     if (!id) return
     const tick = setInterval(() => {
@@ -119,7 +148,7 @@ export function LinkThisComputer() {
   }, [id, qc])
   return (
     <section data-design="pocket" data-testid="link-this-computer" className="mx-auto grid w-full max-w-110 content-start justify-items-center gap-4 pt-6">
-      <h2 className="font-display text-title text-ink">Open on another computer</h2>
+      {heading ? <h2 className="font-display text-title text-ink">Open on another computer</h2> : null}
       <Card tone="white" className="grid justify-items-center gap-3 p-5">
         <p className="text-reading font-semibold text-ink">Scan this with your phone</p>
         {pairing.isError ? (
@@ -134,7 +163,14 @@ export function LinkThisComputer() {
             </Button>
           </div>
         ) : pairing.data ? (
-          <QrCode text={webChat.linkCodeText(pairing.data)} label="The code your phone scans to link this computer" />
+          <>
+            <QrCode text={webChat.linkCodeText(pairing.data)} label="The code your phone scans to link this computer" />
+            {left !== null ? (
+              <p data-testid="link-code-left" aria-live="off" className="text-body text-ink-2">
+                A new code in <span className="font-figure">{minutesAndSeconds(left)}</span>
+              </p>
+            ) : null}
+          </>
         ) : (
           <Shapes rows={3} />
         )}

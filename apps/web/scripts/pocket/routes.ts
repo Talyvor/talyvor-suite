@@ -60,6 +60,8 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/settings': '/settings',
   '/settings/profile': '/settings/profile',
   '/settings/privacy': '/settings/privacy',
+  '/settings/my-code': '/settings/my-code',
+  '/settings/another-computer': '/settings/another-computer',
   '/settings/sites': '/settings/sites',
   '/settings/travellers': '/settings/travellers',
   '/settings/devices': '/settings/devices',
