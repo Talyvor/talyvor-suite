@@ -412,6 +412,17 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type SignInSiteRequest struct",
     subject: "lensSignInSiteBody",
   },
+  // B69.33 — the owner keeps a traveller in Lens's locked store (Lens B69.7).
+  {
+    route: "POST /v1/workspaces/{wsID}/travellers",
+    file: "apps/bff/travel_details.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleTravellers(",
+    anchor: "var in struct {",
+    upstreamFile: "internal/partners/servicebook.go",
+    upstreamAnchor: "type TravellerDetails struct",
+    subject: "lensTravellerBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",
