@@ -500,7 +500,7 @@ function RequestCard({
       ? `${shown.title} · ${bookings((shown.items ?? []).length)}`
       : ""
     : part
-      ? `${part.plan.title} · ${part.item.title}`
+      ? `${part.plan.title} · ${part.item.title} ${to}`
       : to;
   const only = planId ? "This approves this plan only." : part ? "This approves this part only." : "This approves this payment only.";
   return (

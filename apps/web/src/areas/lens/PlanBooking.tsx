@@ -58,14 +58,18 @@ export function planVoided(shown: PlanShown, plan: Plan | undefined): boolean {
   return (shown.items ?? []).some((s) => !live.some((it) => it.id === s.item_id));
 }
 
-/** A part of a plan an approval is for (Lens B69.6's memo: "<amount> to book <title> at <service>"), or null. */
+/**
+ * A part of a plan an approval is for, or null: Lens B69.6 files it to the merchant "merchant:<service>" named <service>,
+ * with the memo "<amount> to book <title> at <service>". An agent's own payment can carry any memo, so the payee must be
+ * exactly that merchant as well, and the card still names the payee it pays.
+ */
 export function partOfApproval(
-  a: Pick<AgentApproval, "memo" | "plan" | "agent_id">,
+  a: Pick<AgentApproval, "memo" | "plan" | "agent_id" | "payee">,
   plans: Plan[],
 ): { plan: Plan; item: PlanItem } | null {
-  if (a.plan) return null;
-  const m = / to book (.+) at [^·]+$/.exec(a.memo ?? "");
-  if (!m) return null;
+  if (a.plan || a.payee?.kind !== "merchant" || !a.payee.name || a.payee.id !== `merchant:${a.payee.name}`) return null;
+  const m = /^\S+ \S+ to book (.+) at (.+)$/.exec(a.memo ?? "");
+  if (!m || m[2] !== a.payee.name) return null;
   const newest = [...plans].filter((p) => p.agent_id === a.agent_id).sort((x, y) => y.updated_at.localeCompare(x.updated_at));
   for (const plan of newest) {
     const item = planLive(plan).find((it) => it.title === m[1]);

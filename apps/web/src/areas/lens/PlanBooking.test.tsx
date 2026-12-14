@@ -281,8 +281,24 @@ describe('with no protected service: the three parts (B69.32)', () => {
     })
     const card = screen.getByTestId('thread-request')
     await waitFor(() => expect(card.textContent).toContain('Juno wants to book part of this plan'))
-    expect(within(card).getByTestId('request-what').textContent).toBe('Paris for two · Maison Verre')
+    expect(within(card).getByTestId('request-what').textContent).toBe('Paris for two · Maison Verre to Sandbox test service')
     expect(card.textContent).toContain('This approves this part only.')
+  })
+
+  it('an agent’s own payment with a memo like a part’s stays a payment to its payee', async () => {
+    const payee = { kind: 'merchant', id: 'merchant:Elsewhere Ltd', name: 'Elsewhere Ltd' }
+    const forged = {
+      id: 'apr_stay', agent_id: ID, amount_ulxc: 0, model: '', status: 'pending', created_at: at(9, 50), expires_at: ends,
+      payee, memo: 'EUR 298.00 to book Maison Verre at Sandbox test service',
+    }
+    const ask = { ...request('apr_stay', 29800), request: { ...request('apr_stay', 29800).request!, payee } } as ThreadItem
+    await open([{ kind: 'plan', at: at(9, 5), about: 'pl_trip', plan: TRIP } as ThreadItem, ask], [TRIP], {
+      '/api/agents/approvals': { approvals: [forged] },
+    })
+    const card = screen.getByTestId('thread-request')
+    await waitFor(() => expect(card.textContent).toContain('Juno wants to pay'))
+    expect(card.textContent).not.toContain('part of this plan')
+    expect(within(card).getByTestId('request-what').textContent).toBe('to Elsewhere Ltd')
   })
 
   it('once a part is booked, the plan says “Booked in part” and the rest is yours to book', async () => {
