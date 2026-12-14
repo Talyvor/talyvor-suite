@@ -274,6 +274,19 @@ whole with no agent made. The used code is 410, and the builder takes the key on
 `test/chatPhase5.test.ts` FAILs them on an unsigned approval accepted, a code swapped twice, an email in userinfo, a wider
 code accepted, a code connecting twice and a key taken twice.
 
+## A linked web device (B68.64)
+
+`web-linked`, also in `src/chatPhase5.ts` (user 9, launch area `home`), links a computer to a person's chats as the web does
+(B68.55, B68.56, B68.63). Two testers start an encrypted chat (as `person-chat`). A second headless device, the computer, makes
+fresh keys and asks for a pairing (`POST /v1/chat/web-pairings`). The person's phone device signs the pairing and the computer's
+key (native/mls op 30, as it does on scanning the code), and Lens links it once as a `web` device. Refused: an approval with no
+signature (400), one signed over another key (403), and the same approval again (410). The phone claims the computer's key
+package and adds it to the chat, and the computer reads the other tester's message. Then the phone removes it: revoked at Lens
+(`POST /v1/chat/devices/{id}/revoke`, listed revoked at once) and taken out of the chat by the phone's Commit (op 11). Lens must
+refuse it the chat, and the other tester's next message must not open on it, even given its ciphertext. Lens holds ciphertext
+only. The pairing's `where` address is redacted from the evidence. `test/chatWebLinked.test.ts` FAILs it on an unsigned
+approval linked, a pairing linked twice, and a removed computer still served the chat.
+
 ## Included agent answers, one per reply turn (B68.106)
 
 `src/includedAnswers.ts` plays `included-answers` on a Solo tester of its own (user 9, launch area `plans`). The tester funds
@@ -286,6 +299,29 @@ to the agent's statement. Paused, the agent's next turn is refused by its rules,
 so, and no answer is taken. It reads the ledger and the plan route only and never sets an allowance.
 `test/includedAnswers.test.ts` FAILs it on a second answer counted for a two-call turn, a refused turn counted and a turn
 that moves the balance.
+
+## Tickets, booking codes and traveller details, and a member's key (B69.49)
+
+`src/travelTesters.ts` plays three scenarios on testers of their own (user 8; `booking-tickets` and `traveller-details` in
+launch area `home`, `member-routes` in `settings`). No model is asked, and evidence holds each call's path, status and size,
+never a body.
+- `booking-tickets`: the owner gives an agent's GBP account £30.00 of test money, connects it to the Sandbox test service
+  with a passkey (search and book, up to £30.00) and keeps one traveller. The agent's own key makes a plan, adds the comedy
+  night (two weeks out, £22.00 for one) and a table the day after, both chosen, and books each for the traveller (an
+  approval it waits for is approved with the passkey). The owner's `GET …/plans/{id}/bookings` must be no-store with a
+  booking code on each; the next by the plan's times is the event, which holds a ticket. The ticket downloads as a PDF, PNG
+  or pkpass whose bytes are that type, with nosniff, attachment and no-store. The agent's statement holds one payment of
+  2200 and its account 800. Another workspace's tester gets 404 for the bookings and the ticket, the agent's own key 403.
+- `traveller-details`: the owner keeps a traveller with ICAO 9303's specimen passport (state UTO, number L898902C3), never a
+  real one. The answer and the list say "Passport on file, ends C3" with every detail "On file" and none of them typed. An
+  Approver's role session is refused 403 on the list, the sends, the add and the delete, with nothing of the traveller.
+  Removed, they leave the list. No typed detail is in any URL or response header the tester saw.
+- `member-routes`: the owner makes an invite link; the invited person gets a member's token (on `LENS_PROVISION_SECRET`
+  as the BFF does, else Lens's synthetic member door, B54.50) and must read the workspace's agents (its agent listed) and
+  approvals, and be refused 403 on `/v1/audit/export`, `/v1/sessions` and the key list. With neither it is a SKIP.
+`test/travelTesters.test.ts` FAILs them on a ticket without nosniff, a ticket sent as HTML, another workspace reading the
+booking, a booking paid twice, a booking with no code, an unmasked passport, a role reading the travellers, a traveller not
+removed, a typed detail in a response header, a member reading the key list and a member refused the agents.
 
 ## Every B28 feature with its own test (B28.293)
 

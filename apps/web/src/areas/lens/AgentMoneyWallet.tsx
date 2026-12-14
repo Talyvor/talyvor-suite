@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { tokens } from '@talyvor/ui'
+import { cn, tokens } from '@talyvor/ui'
 import { Button, Eyebrow, Facts, Field, Icon, Input, KindTile, Money, Select, pocketFocusRing, showToast, type IconName } from '@talyvor/ui/pocket'
 import { encode } from 'uqr'
 import { Note, PanelForm, readFailure } from './WalletMoney'
@@ -53,12 +53,12 @@ export const usdcText = (minor: number) => formatMinor(minor, 'USDC')
 
 const NETWORKS: Record<string, string> = { base: 'Base' }
 
-/** The QR code of text, dark on light whatever the theme, so every camera reads it. */
-export function QrCode({ text, label }: { text: string; label: string }) {
+/** The QR code of text, dark on light whatever the theme, so every camera reads it; 160 square unless className sizes it. */
+export function QrCode({ text, label, className }: { text: string; label: string; className?: string }) {
   const { data, size } = encode(text, { border: 2 })
   const path = data.flatMap((row, y) => row.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : []))).join('')
   return (
-    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} className="h-40 w-40 shrink-0 rounded-control" shapeRendering="crispEdges">
+    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} className={cn('shrink-0 rounded-control', className ?? 'h-40 w-40')} shapeRendering="crispEdges">
       <rect width={size} height={size} fill={tokens.light.surface} />
       <path d={path} fill={tokens.light.ink} />
     </svg>

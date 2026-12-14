@@ -72,7 +72,7 @@ export const MY_CODE_PATH = '/settings/my-code'
 export const ANOTHER_COMPUTER_PATH = '/settings/another-computer'
 
 const CHAT_ROWS: readonly (readonly [IconName, string, string, string])[] = [
-  ['scan', 'My code', 'People scan it to add you or pay you', MY_CODE_PATH],
+  ['qr', 'My code', 'People scan it to add you or pay you', MY_CODE_PATH],
   ['eye', 'Who can read what', 'Chats, calls, payments, agents', PRIVACY_PATH],
   ['link', 'Open on another computer', 'Scan a code with your phone', ANOTHER_COMPUTER_PATH],
 ]

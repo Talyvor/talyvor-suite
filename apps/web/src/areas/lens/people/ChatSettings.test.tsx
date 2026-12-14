@@ -143,3 +143,38 @@ describe('Settings’ chat card and its panels (B68.63)', () => {
     expect(panel).toHaveTextContent('People scan this to add you or to pay you.')
   })
 })
+
+// B57.291 — the same card and panels in Pocket, as talyvor-chat's src/chat2.js draws them on the web (WSH.code,
+// WSH.linkWeb, chatYouRows): My code's row wears the code mark, each code sits with its words in one card, and the
+// three steps are a card of rows.
+describe('Settings’ chat card and its panels, in Pocket (B57.291)', () => {
+  it('draws My code’s row with the code mark, not the sidebar’s chart', async () => {
+    await open('/settings')
+    const card = await screen.findByRole('navigation', { name: 'Chats' })
+    expect(within(card).getByRole('link', { name: /^My code/ }).querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('qr')
+  })
+
+  it('Open on another computer: the code over “Scan this with your phone” in one card, then the steps as rows of a card', async () => {
+    await open('/settings/another-computer')
+    const panel = await screen.findByRole('dialog', { name: 'Open on another computer' })
+    const code = within(panel).getByTestId('link-code-card')
+    const img = await within(code).findByRole('img', { name: 'The code your phone scans to link this computer' })
+    const line = within(code).getByText('Scan this with your phone')
+    expect(img.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const steps = within(panel).getByRole('list', { name: 'How to link this computer' })
+    expect(steps.className).toContain('bg-cloud')
+    expect(within(steps).getAllByRole('listitem').map((l) => l.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['1', '2', '3'])
+  })
+
+  it('My code: the code, the name and the handle with its shield in one card', async () => {
+    lens.linked = true
+    vi.spyOn(chatDevice, 'myCode').mockResolvedValue({ me: { id: 'cp_me', name: 'Maya Lind', handle: 'maya', identity_checked: true }, text: 'talyvor-chat-code-v1:maya:f:s' })
+    await open('/settings/my-code')
+    const panel = await screen.findByRole('dialog', { name: 'My code' })
+    const card = await within(panel).findByTestId('my-code-card')
+    expect(within(card).getByRole('img', { name: 'Your code' })).toBeTruthy()
+    expect(card).toHaveTextContent('Maya Lind')
+    expect(card).toHaveTextContent('@maya · Identity checked')
+    expect(card.querySelector('[data-icon="shield"]')).toBeTruthy()
+  })
+})

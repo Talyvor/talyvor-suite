@@ -269,6 +269,15 @@ const ICONS = {
   repeat: <path d="M4.5 11V9.5a3 3 0 0 1 3-3h10L15 4M19.5 13v1.5a3 3 0 0 1-3 3h-10L9 20" />,
   // End in a call: the call mark turned 135° to hang up, as the phone turns it.
   hangup: <path transform="rotate(135 12 12)" d="M6.5 4h3L11 8 9 9.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4z" />,
+  // B57.291 — a code to scan: talyvor-chat's scan mark (src/chat.js), on Settings' My code row. `scan` stays the sidebar's.
+  qr: (
+    <>
+      <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2" />
+      <rect x="8.5" y="8.5" width="3" height="3" rx=".6" />
+      <rect x="12.8" y="12.8" width="2.7" height="2.7" rx=".6" />
+      <path d="M14 8.8h1.5M8.8 13.5v1.7" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof ICONS

@@ -20,6 +20,8 @@ export const Op = {
   trust: 7,
   createGroup: 9,
   addMembers: 10,
+  /** `[group id, identity…]` → `[commit]` or `[commit, welcome]`. */
+  removeMembers: 11,
   mergePendingCommit: 12,
   discardPendingCommit: 13,
   join: 14,
@@ -28,6 +30,8 @@ export const Op = {
   exportSecret: 17,
   members: 18,
   signSession: 26,
+  /** B68.55 — `[pairing id, the computer's signature key]` → `[signature]`: the phone links a computer to its chats. */
+  linkWeb: 30,
   /** B68.59 — `[request id, site id, redirect address]` → `[signature]`: the phone signs its person in to a site. */
   signIn: 31,
 } as const

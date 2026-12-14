@@ -50,8 +50,9 @@ import { fundRequestLink } from './fundRequestLink.ts'
 import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { chatPhase1 } from './chatPhase1.ts'
 import { inviteLink, personChat, personSend } from './chatPhase2.ts'
-import { connectAgent, signInWithTalyvor } from './chatPhase5.ts'
+import { connectAgent, signInWithTalyvor, webLinked } from './chatPhase5.ts'
 import { includedAnswers } from './includedAnswers.ts'
+import { bookingTickets, memberRoutes, travellerDetails } from './travelTesters.ts'
 import { callEncrypted, callMissed, callToken } from './chatCalls.ts'
 import { giftDrop, groupChat, groupPot } from './chatPhase3.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
@@ -6339,6 +6340,8 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // person's headless phone device and swapped once for name and checked adult only; an agent's signed code connected once
   // with exactly its asks, and its key taken once by its builder.
   if (i === 9) list.push(signInWithTalyvor(), connectAgent())
+  // B68.64 — a computer linked to a person's chats by their headless phone reads a message, and once removed can't read the next.
+  if (i === 9) list.push(webLinked())
   // B68.47 — Talyvor Chat Phase 3, once a run each, on three testers of their own in an encrypted group as above: a member's add
   // is refused and an agent added by its owner shows as an AI agent; two testers add to the group's pot, each share theirs, and a
   // return pays each back their part rounded down; a gift of three equal shares is claimed once each and the rest stays with its
@@ -6353,6 +6356,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // only its owner and itself; each turn takes one of the plan's included answers and its balance moves by 0, and a turn
   // its rules refuse takes none.
   if (i === 9) list.push(includedAnswers())
+  // B69.49 — once a run, on testers of their own: an agent books a Sandbox event and table and the owner reads the codes and
+  // downloads the ticket; a traveller kept with specimen details stays masked, refused to a role and removed on asking; a
+  // member's token reads only the member routes (B54.15).
+  if (i === 8) list.push(bookingTickets(), travellerDetails(), memberRoutes())
   return list
 }
 

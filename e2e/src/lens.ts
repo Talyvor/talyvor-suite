@@ -2243,6 +2243,11 @@ export class LensClient {
     return this.as('', 'POST', `/v1/synthetic/workspaces/${user.workspaceID}/role-session`, { email, role, ttl_hours: 1 }, { [SYNTHETIC_KEY_HEADER]: this.key })
   }
 
+  /** B69.49 — `identity` accepts invite `token` to a test workspace on the synthetic key and gets its member's token (talyvor-lens B54.50). */
+  async syntheticMemberSession(user: SyntheticUser, identity: string, token: string): Promise<{ status: number; text: string }> {
+    return this.as('', 'POST', `/v1/synthetic/workspaces/${user.workspaceID}/member-session`, { identity, token, ttl_hours: 1 }, { [SYNTHETIC_KEY_HEADER]: this.key })
+  }
+
   private async synthetic<T>(method: string, path: string, body?: unknown): Promise<Answered<T>> {
     const res = await this.send(method, path, {
       headers: { [SYNTHETIC_KEY_HEADER]: this.key, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
