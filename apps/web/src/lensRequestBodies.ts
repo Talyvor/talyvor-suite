@@ -423,6 +423,18 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type TravellerDetails struct",
     subject: "lensTravellerBody",
   },
+  // B69.50 — the owner's passkey assertion over one traveller's show challenge (Lens B69.48).
+  {
+    route: "POST /v1/workspaces/{wsID}/travellers/{travellerID}/show",
+    file: "apps/bff/travel_details.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleTravellerShow(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/travellers_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/travellers/{travellerID}/show", travellerOwnerOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensTravellerShowBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",

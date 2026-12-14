@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -110,5 +111,73 @@ func TestARoleThatMayNotReadTravellersGetsNothing(t *testing.T) {
 		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "Maya") {
 			t.Fatalf("GET %s refused by Lens = %d %s, want 403 with Lens's sentence only", p, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+// B69.50 — "Show with your passkey": the challenge and the signed show reach Lens's B69.48 routes on the session's
+// workspace exactly, no-store; the details Lens answers come back once and are never logged; a role Lens refuses gets
+// its refusal as text; a body that is not one assertion never leaves the BFF.
+func TestATravellersDetailsAreShownOnlyOverTheSignedChallenge(t *testing.T) {
+	var logged bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	a, calls := threadStub(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/show/challenge") {
+			_, _ = io.WriteString(w, `{"challenge":"Y2gtdHItMQ","allow_credentials":["Y3JlZC0x"],"user_verification":"required"}`)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = io.WriteString(w, `{"traveller_id":"tr-1","details":{"given_names":"Maya","surname":"Lind","passport_number":"X0000042","date_of_birth":"1990-05-14"}}`)
+	})
+	assertion := `{"assertion":{"credential_id":"Y3JlZC0x","client_data_json":"e30","authenticator_data":"AA","signature":"c2ln"}}`
+	ch := doJSON(a, http.MethodPost, "/api/travellers/tr-1/show/challenge", "")
+	show := doJSON(a, http.MethodPost, "/api/travellers/tr-1/show", assertion)
+	for _, rec := range []*httptest.ResponseRecorder{ch, show} {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Cache-Control"), "no-store") {
+			t.Fatalf("show route = %d, Cache-Control %q; want Lens's answer, no-store", rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
+	if !strings.Contains(ch.Body.String(), `"challenge":"Y2gtdHItMQ"`) || !strings.Contains(show.Body.String(), "X0000042") {
+		t.Fatalf("challenge %s, show %s: want Lens's challenge and the details as Lens answered them", ch.Body.String(), show.Body.String())
+	}
+	got := calls()
+	base := "/v1/workspaces/" + sessionWorkspace(t, got[0])
+	want := []threadLensCall{
+		{method: http.MethodPost, path: base + "/travellers/tr-1/show/challenge"},
+		{method: http.MethodPost, path: base + "/travellers/tr-1/show", body: assertion},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("Lens received %d calls, want %d", len(got), len(want))
+	}
+	for i, w := range want {
+		if got[i].method != w.method || got[i].path != w.path || got[i].body != w.body {
+			t.Fatalf("Lens call %d = %+v, want %s %s with %q", i, got[i], w.method, w.path, w.body)
+		}
+	}
+	for _, secret := range []string{"X0000042", "1990-05-14", "Lind"} {
+		if strings.Contains(logged.String(), secret) {
+			t.Fatalf("the BFF logged %q:\n%s", secret, logged.String())
+		}
+	}
+	for _, body := range []string{"", `{}`, `{"assertion":{"signature":"c2ln"},"traveller_id":"tr-2"}`} {
+		if rec := doJSON(a, http.MethodPost, "/api/travellers/tr-1/show", body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("show with %q = %d, want 400 and nothing sent to Lens", body, rec.Code)
+		}
+	}
+	if n := len(calls()); n != 2 {
+		t.Fatalf("Lens received %d calls after refused bodies, want still 2", n)
+	}
+}
+
+func TestARoleLensRefusesTheShowGetsItsRefusalAsText(t *testing.T) {
+	a, _ := threadStub(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":"only the workspace's owner, signed in, keeps its travellers","details":{"passport_number":"X0000042"}}`)
+	})
+	rec := doJSON(a, http.MethodPost, "/api/travellers/tr-1/show/challenge", "")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "only the workspace's owner") || strings.Contains(rec.Body.String(), "X0000042") {
+		t.Fatalf("a refused show = %d %s, want 403 with Lens's sentence only", rec.Code, rec.Body.String())
 	}
 }

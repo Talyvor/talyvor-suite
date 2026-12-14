@@ -642,6 +642,9 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/travellers", a.requireTenant(a.handleTravellers))
 	a.mux.HandleFunc("/api/travellers/{tid}", a.requireTenant(a.handleTraveller))
 	a.mux.HandleFunc("/api/traveller-sends", a.requireTenant(a.handleTravellerSends))
+	// B69.50 — "Show with your passkey" on a traveller (Lens B69.48).
+	a.mux.HandleFunc("/api/travellers/{tid}/show/challenge", a.requireTenant(a.handleTravellerShowChallenge))
+	a.mux.HandleFunc("/api/travellers/{tid}/show", a.requireTenant(a.handleTravellerShow))
 	a.mux.HandleFunc("/api/agents/{id}/attachments", a.requireTenant(a.handleAgentAttachments))
 	a.mux.HandleFunc("/api/agents/{id}/attachments/{aid}/file", a.requireTenant(a.handleAgentAttachment))
 	// B69.28 — connect a service to an agent, and its services on the agent card (Lens B69.1).
