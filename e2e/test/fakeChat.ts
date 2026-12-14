@@ -70,6 +70,8 @@ export function fakeLens(defect: Defect): ChatDeps & { ledger: FakeLedger } {
   const accounts = new Map<string, { ws: string; holds: number; lines: { entry_id: string; kind: string; amount_minor: number; balance_after_minor: number }[] }>()
   const invites = new Map<string, { from: string; used: boolean }>()
   let claimed: string[] = []
+  // B68.81 — only a tester made with {"person": true} is found by pay-a-person, as on Lens.
+  const persons = new Set<string>()
   const byID = (id: string) => [...people.values()].find((p) => p.id === id)
   const post = (account: string, entry: string, kind: string, amount: number) => {
     const a = accounts.get(account)!
@@ -140,6 +142,7 @@ export function fakeLens(defect: Defect): ChatDeps & { ledger: FakeLedger } {
     if ((x = m(/^\/v1\/money\/accounts\/(.+)\/statement$/))) return [200, { lines: accounts.get(x[1])!.lines }]
     if (path === '/v1/money/people/pay/challenge') return [200, { challenge: 'pay' }]
     if (path === '/v1/money/people/pay') {
+      if (!persons.has(body.to.replace(/^cp_/, ''))) return [404, { error: 'Nobody found' }]
       const entry = `me_${++n}`
       post(body.account_id, entry, 'person_payment', -body.amount_minor)
       const into = [...accounts].find(([, a]) => `cp_${a.ws}` === body.to)![0]
@@ -166,8 +169,9 @@ export function fakeLens(defect: Defect): ChatDeps & { ledger: FakeLedger } {
   let users = 0
   return {
     ledger: { post, accountOf: (ws) => [...accounts].find(([, a]) => a.ws === ws)?.[0] },
-    users: async (count) => Array.from({ length: count }, (): SyntheticUser => {
+    users: async (count, _plan, person) => Array.from({ length: count }, (): SyntheticUser => {
       const ws = `ws${++users}`
+      if (person) persons.add(ws)
       return { index: users, workspaceID: ws, token: `tok-${ws}`, expiresAt: '' }
     }),
     device: async () => fakeDevice(defect),
