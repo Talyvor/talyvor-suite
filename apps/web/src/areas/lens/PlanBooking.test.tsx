@@ -160,7 +160,9 @@ describe('the request to book a plan (B69.32)', () => {
     expect(within(card).getByTestId('request-holds').textContent).toBe(holdsLine)
     expect(card.textContent).toContain('Juno wants to book this plan')
     expect(card.textContent).toContain('€45.00')
-    expect(within(card).getByTestId('request-what').textContent).toBe('Night out · 2 bookings')
+    expect(within(card).getByTestId('request-what').textContent).toBe('to Night out · 2 bookings')
+    // B57.277 — as screen 12 draws it: "to" and the plan's name in ink.
+    expect(within(card).getByTestId('request-what').querySelector('b')?.textContent).toBe('Night out')
     expect(card.textContent).toContain('Why it’s asking')
     expect(card.textContent).toContain('Left this month after€455.00')
     expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Decline', 'Approve'])
@@ -256,11 +258,18 @@ describe('with no protected service: the three parts (B69.32)', () => {
     expect(card.textContent).toContain('Not connected yet')
     expect(card.textContent).toContain('Flights and a stay together wait for a protected service.')
     expect(card.querySelector('[data-tangerine]')).toBeNull()
+    // B57.277 — the chip carries its dot, and each part is one row to press, its price on the right, as screen 12 draws it.
+    expect(within(card).getByText('Not connected yet').querySelector('[aria-hidden="true"]')).not.toBeNull()
     const parts = within(card).getAllByTestId('plan-part')
     expect(parts.map((p) => p.textContent)).toEqual([
-      'The stayMaison Verre€298.00Choose',
-      'The flightsLondon to Paris and back€186.40Choose',
-      'The tickets and the tableQuartet at the Salle · Chez Lune€45.00Choose',
+      'The stayMaison Verre€298.00',
+      'The flightsLondon to Paris and back€186.40',
+      'The tickets and the tableQuartet at the Salle · Chez Lune€45.00',
+    ])
+    expect(parts.map((p) => within(p).getByRole('button').getAttribute('aria-label'))).toEqual([
+      'Choose the stay',
+      'Choose the flights',
+      'Choose the tickets and the table',
     ])
     const choose = within(card).getByRole('button', { name: 'Choose the stay' })
     fireEvent.click(choose)
@@ -281,7 +290,7 @@ describe('with no protected service: the three parts (B69.32)', () => {
     })
     const card = screen.getByTestId('thread-request')
     await waitFor(() => expect(card.textContent).toContain('Juno wants to book part of this plan'))
-    expect(within(card).getByTestId('request-what').textContent).toBe('Paris for two · Maison Verre to Sandbox test service')
+    expect(within(card).getByTestId('request-what').textContent).toBe('to Paris for two · Maison Verre at Sandbox test service')
     expect(card.textContent).toContain('This approves this part only.')
   })
 
@@ -306,8 +315,11 @@ describe('with no protected service: the three parts (B69.32)', () => {
     await open([{ kind: 'plan', at: at(9, 5), about: 'pl_trip', plan: inPart } as ThreadItem], [inPart], {})
     const plan = screen.getByTestId('plan-card')
     expect(plan.textContent).toContain('Booked in part')
-    expect(plan.textContent).toContain('Skyline Air · Booked')
+    // B57.277 — as screen 12 draws it: a booked item keeps its own line, the rest are yours to book, and the facts say
+    // what Juno books now.
+    expect(plan.textContent).toContain('Skyline Air · No refund')
     expect(plan.textContent).toContain('Harbour Stays · yours to book')
+    expect(within(plan).getByTestId('plan-books-now').textContent).toBe('Juno books now€186.40')
     const parts = within(screen.getByTestId('trip-protection')).getAllByTestId('plan-part')
     expect(parts.map((p) => p.getAttribute('data-state'))).toEqual(['yours', 'booked', 'yours'])
     expect(within(screen.getByTestId('trip-protection')).queryAllByRole('button')).toHaveLength(0)
@@ -318,7 +330,10 @@ describe('with no protected service: the three parts (B69.32)', () => {
     await open([{ kind: 'plan', at: at(9, 5), about: 'pl_night', plan: booked } as ThreadItem], [booked], {})
     const plan = screen.getByTestId('plan-card')
     expect(plan.textContent).toContain('Booked')
-    expect(within(plan).getAllByTestId('plan-item-price').map((p) => p.textContent)).toEqual(['€45.00', 'Booked · no deposit'])
+    // B57.277 — as screen 12 draws it: "Booked · no deposit" is the table's line, and its price says "Pay there".
+    expect(within(plan).getAllByTestId('plan-item-price').map((p) => p.textContent)).toEqual(['€45.00', 'Pay there'])
+    expect(plan.textContent).toContain('Booked · no deposit')
+    expect(within(plan).queryByTestId('plan-books-now')).toBeNull()
     expect(screen.queryByTestId('trip-protection')).toBeNull()
   })
 })

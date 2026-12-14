@@ -1,0 +1,1423 @@
+[
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "A concert on Saturday and a table on Sunday, for two.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_night",
+      "plan": {
+       "id": "pl_night",
+       "agent_id": "agt_research",
+       "title": "Night out in Paris",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 4500,
+         "each_person_minor": 2250,
+         "items": 2
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Both are in the plan. The concert is above my limit, so the plan needs your yes.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     },
+     {
+      "kind": "request",
+      "at": "2026-12-10T09:40:00Z",
+      "request": {
+       "approval_id": "apr_plan",
+       "amount": {
+        "minor": 4500,
+        "currency": "EUR"
+       },
+       "payee": {
+        "kind": "merchant",
+        "id": "plan:pl_night",
+        "name": "Sandbox test service"
+       },
+       "rule": "approval_above",
+       "asks_above": {
+        "minor": 2000,
+        "currency": "EUR"
+       },
+       "left_this_month_after": {
+        "minor": 45500,
+        "currency": "EUR"
+       },
+       "expires_at": "2027-01-11T09:40:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_night",
+      "agent_id": "agt_research",
+      "title": "Night out in Paris",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 4500,
+        "each_person_minor": 2250,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": [
+     {
+      "id": "apr_plan",
+      "agent_id": "agt_research",
+      "amount_ulxc": 0,
+      "model": "",
+      "status": "pending",
+      "created_at": "2026-12-10T09:40:00Z",
+      "expires_at": "2027-01-11T09:40:00Z",
+      "payee": {
+       "kind": "merchant",
+       "id": "plan:pl_night",
+       "name": "Sandbox test service"
+      },
+      "memo": "EUR 45.00 to book Night out in Paris · 2 bookings",
+      "plan": {
+       "plan_id": "pl_night",
+       "title": "Night out in Paris",
+       "items": [
+        {
+         "item_id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        {
+         "item_id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "amount_minor": 0
+        }
+       ],
+       "currency": "EUR",
+       "total_minor": 4500,
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "301",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "A concert on Saturday and a table on Sunday, for two.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_night",
+      "plan": {
+       "id": "pl_night",
+       "agent_id": "agt_research",
+       "title": "Night out in Paris",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 4500,
+         "each_person_minor": 2250,
+         "items": 2
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "302",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "Both are in the plan. The concert is above my limit, so the plan needs your yes.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     },
+     {
+      "kind": "request",
+      "at": "2026-12-10T09:40:00Z",
+      "request": {
+       "approval_id": "apr_plan",
+       "amount": {
+        "minor": 4500,
+        "currency": "EUR"
+       },
+       "payee": {
+        "kind": "merchant",
+        "id": "plan:pl_night",
+        "name": "Sandbox test service"
+       },
+       "rule": "approval_above",
+       "asks_above": {
+        "minor": 2000,
+        "currency": "EUR"
+       },
+       "left_this_month_after": {
+        "minor": 45500,
+        "currency": "EUR"
+       },
+       "expires_at": "2027-01-11T09:40:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_night",
+      "agent_id": "agt_research",
+      "title": "Night out in Paris",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 4500,
+        "each_person_minor": 2250,
+        "items": 2
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": [
+     {
+      "id": "apr_plan",
+      "agent_id": "agt_research",
+      "amount_ulxc": 0,
+      "model": "",
+      "status": "pending",
+      "created_at": "2026-12-10T09:40:00Z",
+      "expires_at": "2027-01-11T09:40:00Z",
+      "payee": {
+       "kind": "merchant",
+       "id": "plan:pl_night",
+       "name": "Sandbox test service"
+      },
+      "memo": "EUR 45.00 to book Night out in Paris · 2 bookings",
+      "plan": {
+       "plan_id": "pl_night",
+       "title": "Night out in Paris",
+       "items": [
+        {
+         "item_id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        {
+         "item_id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "amount_minor": 0
+        }
+       ],
+       "currency": "EUR",
+       "total_minor": 4500,
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+     }
+    ]
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research&plan=pl_trip",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "401",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend: a stay, flights, the concert and a table.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_trip",
+      "plan": {
+       "id": "pl_trip",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris and back",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 52940,
+         "each_person_minor": 26470,
+         "items": 4
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "402",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "I can't book flights and a stay together yet. Here is what I can book now.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_trip",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris and back",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 52940,
+        "each_person_minor": 26470,
+        "items": 4
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": []
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research&plan=pl_trip",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "401",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend: a stay, flights, the concert and a table.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_trip",
+      "plan": {
+       "id": "pl_trip",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris and back",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 52940,
+         "each_person_minor": 26470,
+         "items": 4
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "402",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "I can't book flights and a stay together yet. Here is what I can book now.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_trip",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris and back",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 52940,
+        "each_person_minor": 26470,
+        "items": 4
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": []
+   }
+  },
+  "dark": true
+ },
+ {
+  "route": "/chats?chat=agt_research&plan=pl_trip&part=flights",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "401",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend: a stay, flights, the concert and a table.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_trip",
+      "plan": {
+       "id": "pl_trip",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris and back",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 52940,
+         "each_person_minor": 26470,
+         "items": 4
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "402",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "I can't book flights and a stay together yet. Here is what I can book now.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_trip",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris and back",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 52940,
+        "each_person_minor": 26470,
+        "items": 4
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": []
+   }
+  }
+ },
+ {
+  "route": "/chats?chat=agt_research&plan=pl_trip&part=flights",
+  "answers": {
+   "/api/agents/agt_research/thread": {
+    "agent_id": "agt_research",
+    "read_at": "2026-12-10T09:45:00Z",
+    "items": [
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:01:00Z",
+      "message": {
+       "id": "401",
+       "author": "owner",
+       "author_id": "usr_nick",
+       "body": "Paris for two this weekend: a stay, flights, the concert and a table.",
+       "created_at": "2026-12-10T09:01:00Z"
+      }
+     },
+     {
+      "kind": "plan",
+      "at": "2026-12-10T09:05:00Z",
+      "about": "pl_trip",
+      "plan": {
+       "id": "pl_trip",
+       "agent_id": "agt_research",
+       "title": "Paris for two",
+       "people": 2,
+       "status": "draft",
+       "created_at": "2026-12-10T09:05:00Z",
+       "updated_at": "2026-12-10T09:30:00Z",
+       "days": [
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+       ],
+       "items": [
+        {
+         "id": "it_stay",
+         "service": "sandbox",
+         "ref": "test_it_stay",
+         "kind": "stays",
+         "day": "2026-12-18",
+         "title": "Maison Verre",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 29800,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Harbour Stays",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_fly",
+         "service": "sandbox",
+         "ref": "test_it_fly",
+         "kind": "flights",
+         "day": "2026-12-18",
+         "title": "London to Paris and back",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 18640,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Skyline Air",
+         "test": true,
+         "state": "booked",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_quartet",
+         "service": "sandbox",
+         "ref": "test_it_quartet",
+         "kind": "events",
+         "day": "2026-12-19",
+         "title": "Quartet at the Salle",
+         "where": "Paris",
+         "price": {
+          "amount_minor": 4500,
+          "currency": "EUR"
+         },
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Orbit Tickets",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        },
+        {
+         "id": "it_bistro",
+         "service": "sandbox",
+         "ref": "test_it_bistro",
+         "kind": "tables",
+         "day": "2026-12-20",
+         "title": "Bistro Lune",
+         "where": "Paris",
+         "price": null,
+         "cancellable_until": "2026-12-17T18:00:00Z",
+         "holds_until": "2027-01-10T10:01:00Z",
+         "source": "Lune Tables",
+         "test": true,
+         "state": "chosen",
+         "added_at": "2026-12-10T09:10:00Z"
+        }
+       ],
+       "totals": [
+        {
+         "currency": "EUR",
+         "total_minor": 52940,
+         "each_person_minor": 26470,
+         "items": 4
+        }
+       ]
+      }
+     },
+     {
+      "kind": "message",
+      "at": "2026-12-10T09:39:00Z",
+      "message": {
+       "id": "402",
+       "author": "agent",
+       "author_id": "agt_research",
+       "body": "I can't book flights and a stay together yet. Here is what I can book now.",
+       "created_at": "2026-12-10T09:39:00Z"
+      }
+     }
+    ]
+   },
+   "/api/plans": {
+    "plans": [
+     {
+      "id": "pl_trip",
+      "agent_id": "agt_research",
+      "title": "Paris for two",
+      "people": 2,
+      "status": "draft",
+      "created_at": "2026-12-10T09:05:00Z",
+      "updated_at": "2026-12-10T09:30:00Z",
+      "days": [
+       "2026-12-18",
+       "2026-12-19",
+       "2026-12-20"
+      ],
+      "items": [
+       {
+        "id": "it_stay",
+        "service": "sandbox",
+        "ref": "test_it_stay",
+        "kind": "stays",
+        "day": "2026-12-18",
+        "title": "Maison Verre",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 29800,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Harbour Stays",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_fly",
+        "service": "sandbox",
+        "ref": "test_it_fly",
+        "kind": "flights",
+        "day": "2026-12-18",
+        "title": "London to Paris and back",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 18640,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Skyline Air",
+        "test": true,
+        "state": "booked",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_quartet",
+        "service": "sandbox",
+        "ref": "test_it_quartet",
+        "kind": "events",
+        "day": "2026-12-19",
+        "title": "Quartet at the Salle",
+        "where": "Paris",
+        "price": {
+         "amount_minor": 4500,
+         "currency": "EUR"
+        },
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Orbit Tickets",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       },
+       {
+        "id": "it_bistro",
+        "service": "sandbox",
+        "ref": "test_it_bistro",
+        "kind": "tables",
+        "day": "2026-12-20",
+        "title": "Bistro Lune",
+        "where": "Paris",
+        "price": null,
+        "cancellable_until": "2026-12-17T18:00:00Z",
+        "holds_until": "2027-01-10T10:01:00Z",
+        "source": "Lune Tables",
+        "test": true,
+        "state": "chosen",
+        "added_at": "2026-12-10T09:10:00Z"
+       }
+      ],
+      "totals": [
+       {
+        "currency": "EUR",
+        "total_minor": 52940,
+        "each_person_minor": 26470,
+        "items": 4
+       }
+      ]
+     }
+    ]
+   },
+   "/api/agents/approvals": {
+    "approvals": []
+   }
+  },
+  "dark": true
+ }
+]
