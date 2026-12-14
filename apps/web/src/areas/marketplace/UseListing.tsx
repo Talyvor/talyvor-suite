@@ -117,9 +117,10 @@ export function UseListing({ listing, own, held }: { listing: Listing; own: bool
   const [values, setValues] = useState<Record<string, string>>({})
   const qc = useQueryClient()
   const paid = listing.price_per_use_ulxc > 0 && !own && !held
-  // The per-use offer Lens bills a use by (its commercial one); a page that says a use costs nothing asks for 0.
+  // The per-use offer Lens bills a use by (its commercial one); a page that says a use costs nothing asks for 0. Lens
+  // prices every paid listing from that offer, so a read without it asks for 0 too: never a use with no ceiling.
   const ceiling = paid
-    ? listing.offers?.find((o) => o.kind === 'per_use' && o.licence === 'commercial')?.price_usd_micros
+    ? (listing.offers?.find((o) => o.kind === 'per_use' && o.licence === 'commercial')?.price_usd_micros ?? 0)
     : 0
   const use = useMutation({
     mutationFn: () =>
