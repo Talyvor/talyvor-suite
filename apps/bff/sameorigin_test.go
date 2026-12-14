@@ -426,6 +426,7 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/groups/x1/roles", body: `{"device_id":"d1","person":"cp_1","role":"admin"}`},                      // B68.84
 		{method: http.MethodPut, path: "/api/chat/groups/x1/profile", body: `{"device_id":"d1","name":"bg"}`},                                        // B68.84
 		{method: http.MethodPost, path: "/api/chat/groups/x1/agents", body: `{"device_id":"d1","agent_id":"a1"}`},                                    // B68.84
+		{method: http.MethodPut, path: "/api/chat/groups/x1/agents/x1", body: `{"device_id":"d1","who_may_ask":"everyone"}`},                         // B68.103
 		{method: http.MethodPost, path: "/api/chat/groups/x1/invites", body: `{"device_id":"d1","days":7,"uses":1}`},                                 // B68.84
 		{method: http.MethodDelete, path: "/api/chat/groups/x1/invites/x1"},                                                                          // B68.84
 		{method: http.MethodPost, path: "/api/chat/groups/x1/join-requests/x1/decline", body: `{"device_id":"d1"}`},                                  // B68.84

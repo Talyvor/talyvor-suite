@@ -19,6 +19,7 @@ var chatGroupRoutes = []struct{ method, path, body, lens string }{
 	{"POST", "/api/chat/groups/Z3I-_x/roles", `{"device_id":"dev_1",  "person":"cp_2","role":"admin"}`, "/v1/chat/groups/Z3I-_x/roles"},
 	{"PUT", "/api/chat/groups/Z3I-_x/profile", `{"device_id":"dev_1","name":"bmFtZQ","picture":"` + strings.Repeat("p", 100<<10) + `"}`, "/v1/chat/groups/Z3I-_x/profile"},
 	{"POST", "/api/chat/groups/Z3I-_x/agents", `{"device_id":"dev_1","agent_id":"ag_1"}`, "/v1/chat/groups/Z3I-_x/agents"},
+	{"PUT", "/api/chat/groups/Z3I-_x/agents/ag_1", `{"device_id":"dev_1",  "who_may_ask":"owner"}`, "/v1/chat/groups/Z3I-_x/agents/ag_1"}, // B68.103
 	{"POST", "/api/chat/groups/Z3I-_x/invites", `{"device_id":"dev_1","days":7,"uses":10}`, "/v1/chat/groups/Z3I-_x/invites"},
 	{"GET", "/api/chat/groups/Z3I-_x/invites?device_id=dev_1", ``, "/v1/chat/groups/Z3I-_x/invites?device_id=dev_1"},
 	{"DELETE", "/api/chat/groups/Z3I-_x/invites/42?device_id=dev_1", ``, "/v1/chat/groups/Z3I-_x/invites/42?device_id=dev_1"},
