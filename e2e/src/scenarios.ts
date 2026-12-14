@@ -52,6 +52,7 @@ import { chatPhase1 } from './chatPhase1.ts'
 import { inviteLink, personChat, personSend } from './chatPhase2.ts'
 import { connectAgent, signInWithTalyvor } from './chatPhase5.ts'
 import { includedAnswers } from './includedAnswers.ts'
+import { bookingTickets, memberRoutes, travellerDetails } from './travelTesters.ts'
 import { callEncrypted, callMissed, callToken } from './chatCalls.ts'
 import { giftDrop, groupChat, groupPot } from './chatPhase3.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
@@ -6353,6 +6354,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // only its owner and itself; each turn takes one of the plan's included answers and its balance moves by 0, and a turn
   // its rules refuse takes none.
   if (i === 9) list.push(includedAnswers())
+  // B69.49 — once a run, on testers of their own: an agent books a Sandbox event and table and the owner reads the codes and
+  // downloads the ticket; a traveller kept with specimen details stays masked, refused to a role and removed on asking; a
+  // member's token reads only the member routes (B54.15).
+  if (i === 8) list.push(bookingTickets(), travellerDetails(), memberRoutes())
   return list
 }
 
