@@ -971,6 +971,7 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/rooms/{id}/pot", a.requireTenant(a.handleRoomPot))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/add", a.requireTenant(a.handleRoomPotAdd(false)))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/add/challenge", a.requireTenant(a.handleRoomPotAdd(true)))
+	a.mux.HandleFunc("/api/rooms/{id}/pot/pay", a.requireTenant(a.handleRoomPotPay))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/return", a.requireTenant(a.handleRoomPotReturn))
 	a.mux.HandleFunc("/api/room-invites/{token}", a.requireTenant(a.handleRoomInvitePreview))
 	a.mux.HandleFunc("/api/room-invites/{token}/join", a.requireTenant(a.handleRoomInviteJoin))
