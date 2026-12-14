@@ -136,6 +136,8 @@ function fakeGroups(defect: Defect): ChatDeps {
         may_claim: g.ws !== ws && !g.claimed.has(ws) && g.claims < g.shares })
       if (!x[2]) return [200, card()]
       if (g.ws === ws) return [403, { error: 'This gift is yours: the people in the chat claim it' }]
+      // B68.81 — a share pays its claimer as pay-a-person finds them (Lens giftRecipient): a tester who is no person is refused.
+      if (!chat.ledger.isPerson(ws)) return [403, { error: 'Confirm who you are before you claim' }]
       if (g.claimed.has(ws) && defect !== 'claim-twice') return [409, { error: 'You claimed your share' }]
       g.claimed.add(ws)
       g.claims++

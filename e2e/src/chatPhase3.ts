@@ -17,6 +17,7 @@
 // gift-drop: the admin drops £1.00 as three equal shares, signed once (B68.42); nothing moves on the drop. The second
 //   and third testers each claim one share once (a second claim is 409, the sender's own claim 403), each a 33p
 //   person_payment line on both sides, and the third share with the penny over stays with the sender.
+//   A share pays its claimer as pay-a-person finds them (B68.81), so this group's testers are made as people.
 //
 // Nothing here asks a model; the money is £10.00 of Sandbox money, £4.00 added to a pot and returned, and 66p claimed.
 
@@ -104,8 +105,8 @@ interface Group { a: Tester; b: Tester; c: Tester; group: Uint8Array; memberAdd?
  * Three testers, each other's contacts, each with a device, in a group `a` made and is the admin of. With `memberTries`,
  * `b` (a member by then) first commits an add of `c` and Lens's answer to it is kept.
  */
-async function threeInAGroup(deps: ChatDeps, t: Traffic, memberTries: boolean, plan?: Plan): Promise<Group> {
-  const [a, b, c] = await testers(deps, t, 3, 0, plan)
+async function threeInAGroup(deps: ChatDeps, t: Traffic, memberTries: boolean, plan?: Plan, person?: boolean): Promise<Group> {
+  const [a, b, c] = await testers(deps, t, 3, 0, plan, person)
   await befriend(a, b)
   await befriend(a, c)
   await befriend(b, c)
@@ -122,9 +123,9 @@ async function threeInAGroup(deps: ChatDeps, t: Traffic, memberTries: boolean, p
   return { a, b, c, group, memberAdd }
 }
 
-async function inAGroup(ctx: ScenarioCtx, deps: ChatDeps | undefined, memberTries: boolean, go: (g: Group, t: Traffic, d: ChatDeps) => Promise<Verdict>, plan?: Plan) {
+async function inAGroup(ctx: ScenarioCtx, deps: ChatDeps | undefined, memberTries: boolean, go: (g: Group, t: Traffic, d: ChatDeps) => Promise<Verdict>, plan?: Plan, person?: boolean) {
   return play(ctx, deps, async (d, t) => {
-    const g = await threeInAGroup(d, t, memberTries, plan)
+    const g = await threeInAGroup(d, t, memberTries, plan, person)
     try {
       return await go(g, t, d)
     } finally {
@@ -300,7 +301,7 @@ export async function giftDropRun(ctx: ScenarioCtx, deps?: ChatDeps): Promise<Ve
       return fail(`the share no one claimed, and the penny over, stay with ${a.name}: their account must hold ${kept} after two claims, with one share left; it holds ${sender.holds}, ${after.shares_left} left`)
     }
     return { pass: true, detail: `${a.name} dropped ${GIFT_MINOR} in ${GIFT_SHARES} shares of ${share}, signed, with nothing moved; ${b.name} and ${c.name} each claimed once (again 409, the sender's own 403), each one person_payment line on both sides; ${a.name} keeps ${kept} with one share left` }
-  })
+  }, undefined, true)
 }
 
 const scenario = (id: string, title: string, run: (ctx: ScenarioCtx) => Promise<Verdict>): Scenario => ({

@@ -58,6 +58,8 @@ interface Body {
 export interface FakeLedger {
   post(account: string, entry: string, kind: string, amount: number): void
   accountOf(ws: string): string | undefined
+  /** B68.81 — whether the tester was made with {"person": true}, so Lens finds them as a person. */
+  isPerson(ws: string): boolean
 }
 
 /** Lens's chat, money and invite routes, in memory, as the scenarios call them. */
@@ -168,7 +170,7 @@ export function fakeLens(defect: Defect): ChatDeps & { ledger: FakeLedger } {
 
   let users = 0
   return {
-    ledger: { post, accountOf: (ws) => [...accounts].find(([, a]) => a.ws === ws)?.[0] },
+    ledger: { post, accountOf: (ws) => [...accounts].find(([, a]) => a.ws === ws)?.[0], isPerson: (ws) => persons.has(ws) },
     users: async (count, _plan, person) => Array.from({ length: count }, (): SyntheticUser => {
       const ws = `ws${++users}`
       if (person) persons.add(ws)
