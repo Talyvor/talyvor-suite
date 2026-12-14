@@ -23,7 +23,7 @@ import (
 //	GET  /api/marketplace/listings/{id}/trust      B32.57: its trust panel — verified publisher, reviews, eval score, claims and its originals
 //	POST /api/marketplace/listings/{id}/remix      B32.58: {version} accept its remix licence and open its artifact to build on
 //	POST /api/marketplace/listings/{id}/versions   B28.162: {artifact, changelog, parents} a new version; the earlier ones stay usable
-//	POST /api/marketplace/listings/{id}/use        {version, model, input, variables}
+//	POST /api/marketplace/listings/{id}/use        {version, model, input, variables, max_price_usd_micros}
 //	GET  /api/marketplace/mine                     this workspace's own listings, whatever their visibility
 //	GET  /api/marketplace/earnings                 the seller's pending, payable, in holdback and available
 //	GET  /api/marketplace/bill?month=YYYY-MM       the buyer's billed uses in a month (B20.10), this month by default
@@ -286,9 +286,16 @@ func (a *app) handleMarketUse(w http.ResponseWriter, r *http.Request, t tenant) 
 		Model     string            `json:"model"`
 		Input     string            `json:"input"`
 		Variables map[string]string `json:"variables"`
+		// B54.49: the most this use may cost, in µUSD — the price the page showed. Lens refuses a use that would cost
+		// more (B32.23). None sent is no ceiling; 0 is only a use that costs nothing.
+		MaxPriceUSDMicros *int64 `json:"max_price_usd_micros,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	if in.MaxPriceUSDMicros != nil && *in.MaxPriceUSDMicros < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "max_price_usd_micros cannot be negative"})
 		return
 	}
 	key, err := a.sessionKeyFor(r.Context(), t)
