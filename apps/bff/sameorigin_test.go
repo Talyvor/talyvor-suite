@@ -412,6 +412,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/signin/requests/x1/refuse"},                                                                            // B68.98
 		{method: http.MethodPost, path: "/api/agent-connects/read", body: `{"code":"c"}`},                                                            // B68.107
 		{method: http.MethodPost, path: "/api/agent-connects", body: `{"code":"c","assertion":{"signature":"c2ln"}}`},                                // B68.107
+		{method: http.MethodPost, path: "/api/marketplace/shares", body: `{"listing_id":"lst_1"}`},                                                   // B68.108
+		{method: http.MethodPost, path: "/api/marketplace/shares/mls_0123456789abcdef0123456789abcdef/use", body: `{"input":"hi"}`},                  // B68.108
 		{method: http.MethodPut, path: "/api/chat/backup", body: "sealed"},                                                                           // B68.73
 		{method: http.MethodDelete, path: "/api/chat/backup"},                                                                                        // B68.73
 		{method: http.MethodPost, path: "/api/chat/media", body: `sealed`},                                                                           // B68.75

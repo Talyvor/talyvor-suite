@@ -648,6 +648,29 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type UseRequest struct {",
     subject: "lensMarketUseBody",
   },
+  // B68.108 — a listing shared in a chat (Lens B68.62), and Hire from its card: the marketplace's use, as above.
+  {
+    route: "POST /v1/workspaces/{wsID}/marketplace/shares",
+    file: "apps/bff/market_chat_shares.go",
+    kind: "anon-struct",
+    fn: "func (a *app) marketShare(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/market_chat_share_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/marketplace/shares", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensMarketShareBody",
+  },
+  {
+    route: "POST /v1/workspaces/{wsID}/marketplace/shares/{ref}/use",
+    file: "apps/bff/market_chat_shares.go",
+    kind: "anon-struct",
+    fn: "func (a *app) marketShareUse(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/market_chat_share_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/marketplace/shares/{ref}/use", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensMarketShareUseBody",
+  },
   // B20.11 — reporting a listing to Talyvor's review.
   {
     route: "POST /v1/marketplace/listings/{listingID}/reports",
