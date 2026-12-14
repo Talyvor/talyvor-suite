@@ -903,6 +903,12 @@ const BY_PATH: Record<string, unknown> = {
         body: 'Your spending is at 50% of this month’s budget: £250.00 of £500.00.', status: 'sent', attempts: 1, created_at: '2026-09-27T12:10:05Z', sent_at: '2026-09-27T12:10:38Z' },
     ],
   },
+  // B68.89 — the Sign in with Talyvor page's wait, still waiting for the phone.
+  '/api/public/signin/wait': { status: 'waiting' },
+  '/api/signin-sites': {
+    sites: [{ client_id: 'sis_1', name: 'Shop', logo_url: 'https://shop.test/logo.png', redirect_uris: ['https://shop.test/callback'], test: true, created_at: '2026-12-01T09:00:00Z' }],
+    real_sites: false,
+  },
   '/api/money/event-webhooks': {
     webhooks: [{ id: 'wwh_1', url: 'https://ops.example.com/talyvor', events: [], added_by: 'u1', created_at: '2026-09-20T09:00:00Z' }],
     event_types: ['transfer.created', 'approval.requested', 'approval.decided', 'alert.limit', 'alert.unusual_spend', 'balance.low'],

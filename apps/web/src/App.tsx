@@ -71,6 +71,8 @@ import { MarketplaceArea } from './areas/marketplace/Marketplace'
 import { TryConversion, TryTare } from './areas/lens/TryIt'
 import { PlanSettings } from './areas/lens/PlanSettings'
 import { WhoCanReadScreen } from './areas/lens/WhoCanRead'
+import { SignInSitesScreen } from './areas/lens/SignInSites'
+import { SignInWithTalyvor } from './areas/auth/SignInWithTalyvor'
 import { BillingCancel, BillingSuccess } from './areas/lens/BillingReturn'
 import { Chat } from './areas/chat/Chat'
 import { ChatHelp } from './areas/chat/ChatHelp'
@@ -314,6 +316,8 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   { path: '/settings/company', title: 'Company details', element: <CompanyDetailsScreen />, panel: '/settings' },
   // B28.70 — a Business owner's roles (Viewer, Finance, Approver, Admin), and opening an account someone gave you one in.
   { path: '/settings/team', title: 'Team and roles', element: <TeamRolesScreen />, panel: '/settings' },
+  // B68.89 — a Business owner's sites for Sign in with Talyvor: register, list and remove.
+  { path: '/settings/sites', title: 'Sign in with Talyvor', element: <SignInSitesScreen />, panel: '/settings' },
   // B30.97 — invoices from an agent's currency account, each with its public pay link.
   { path: '/money/invoices', title: 'Invoices', element: <InvoicesScreen /> },
   // B59.53 — Wallets: each side the kind shows, a tile per currency and each account, with Top up, Withdraw and Convert.
@@ -959,7 +963,7 @@ function ConsoleShell() {
  */
 const PUBLIC_PATHS = [
   '/marketing/*', '/pricing', '/your-money', DOCUMENTATION_PATH, CLAUDE_CONNECTOR_PATH, '/privacy', '/terms', '/signup', '/signup/key', '/signup/confirm', '/accounts/new', '/accounts/new/confirm', '/signin',
-  '/board/:token', '/share/:token', '/pay/:token', '/docs/s/:token', '/plan/:token',
+  '/board/:token', '/share/:token', '/pay/:token', '/docs/s/:token', '/plan/:token', '/sign-in-with-talyvor',
 ]
 
 /** Every path the app routes, public and console, and the retired /earnings address. */
@@ -1086,6 +1090,9 @@ export function App() {
             {/* B69.29 — a plan its owner shared as a link, opened by anyone holding it until it is switched off. Outside
                 the gate: the reader has no account. Read-only — see areas/share/SharedPlan.tsx. */}
             <Route path="/plan/:token" element={<SharedPlan />} />
+            {/* B68.89 — the page a site sends the browser to for Sign in with Talyvor: the code the phone scans, and the
+                wait. Outside the gate: the person may have no session in this browser. See areas/auth/SignInWithTalyvor.tsx. */}
+            <Route path="/sign-in-with-talyvor" element={<SignInWithTalyvor />} />
             <Route
               path="/*"
               element={
