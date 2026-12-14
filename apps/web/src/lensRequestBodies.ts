@@ -393,6 +393,25 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type PlanShareFields struct",
     subject: "lensPlanShareBody",
   },
+  // B68.89 — the Sign in with Talyvor page's wait, and a business registering a site (Lens B68.58).
+  {
+    route: "POST /signin/requests/{requestID}/wait",
+    file: "apps/bff/signin_sites.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]string{"wait": in.Wait})',
+    upstreamFile: "cmd/lens/sign_in_handler.go",
+    upstreamAnchor: 'r.Post("/signin/requests/{requestID}/wait", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensSignInWaitBody",
+  },
+  {
+    route: "POST /v1/workspaces/{wsID}/signin-sites",
+    file: "apps/bff/signin_sites.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]any{"name": in.Name, "logo_url": in.LogoURL, "redirect_uris": in.RedirectURIs})',
+    upstreamFile: "internal/economy/sign_in.go",
+    upstreamAnchor: "type SignInSiteRequest struct",
+    subject: "lensSignInSiteBody",
+  },
   {
     route: "PUT /v1/workspaces/{wsID}/agents/{agentID}/rules",
     file: "apps/bff/agent_bank.go",

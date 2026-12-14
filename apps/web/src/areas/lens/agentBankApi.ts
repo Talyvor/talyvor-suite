@@ -541,6 +541,17 @@ export interface WalletWebhook {
   rotated_at?: string
 }
 
+/** B68.89 — a site a business registered for Sign in with Talyvor (Lens economy.SignInSite, B68.58). */
+export interface SignInSite {
+  client_id: string
+  name: string
+  logo_url: string
+  redirect_uris: string[] | null
+  /** every address is on localhost or a test domain */
+  test: boolean
+  created_at: string
+}
+
 /** B28.74 — one wallet event queued, delivered or failed to one endpoint. */
 export interface WalletWebhookEvent {
   id: string
@@ -1951,6 +1962,11 @@ export const agentBankApi = {
   rotateWalletWebhook: (id: string) => send<WalletWebhook>('POST', `/api/money/event-webhooks/${e(id)}/rotate`),
   removeWalletWebhook: (id: string) => send<{ deleted: string }>('DELETE', `/api/money/event-webhooks/${e(id)}`),
   walletWebhookEvents: () => getJSON<{ events: WalletWebhookEvent[] | null }>('/api/money/event-webhooks/events', { events: 'list' }),
+  // B68.89 — the business's sites for Sign in with Talyvor (Lens B68.58): real_sites false takes test addresses only.
+  signInSites: () => getJSON<{ sites: SignInSite[] | null; real_sites: boolean }>('/api/signin-sites', { sites: 'list', real_sites: 'boolean' }),
+  addSignInSite: (name: string, logoURL: string, redirectURIs: string[]) =>
+    send<SignInSite>('POST', '/api/signin-sites', { name, logo_url: logoURL, redirect_uris: redirectURIs }),
+  removeSignInSite: (id: string) => send<undefined>('DELETE', `/api/signin-sites/${e(id)}`),
   // B28.61 — a low-balance alert for an agent's balance in a currency (Lens B28.334).
   lowBalance: () => getJSON<{ thresholds: BalanceThreshold[] | null }>('/api/money/low-balance', { thresholds: 'list' }),
   setLowBalance: (agent_id: string, currency: string, threshold_minor: number) =>
