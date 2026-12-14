@@ -1714,6 +1714,18 @@ export const LENS_BODIES: LensBody[] = [
       'money.Post("/v1/rooms/{roomID}/pot/return", roomActorOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensRoomPotReturnBody",
   },
+  // B68.101 — the phone's gift drop in a group and its challenge (Lens B68.42): the draft field by field, never funding.
+  {
+    route: "POST /v1/chat/groups/{groupID}/gifts",
+    file: "apps/bff/chat_gift_drops.go",
+    kind: "anon-struct",
+    fn: "func (a *app) chatGiftDrop(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/chat_gift_drops_handler.go",
+    upstreamAnchor:
+      'money.Post("/v1/chat/groups/{groupID}/gifts", chatPerson(func(w http.ResponseWriter, req *http.Request, ws, user string) {',
+    subject: "lensChatGiftDropBody",
+  },
   // B61.84 — Add money and Take back between the company's account and an agent's (Lens B61.66).
   {
     route: "POST /v1/money/accounts/{id}/funding",
