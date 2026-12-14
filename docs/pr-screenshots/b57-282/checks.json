@@ -1,0 +1,6 @@
+[
+ { "route": "/sign-in-with-talyvor#request=sir_sample_request_000000&wait=siw_sample_wait_0000000000000000" },
+ { "route": "/sign-in-with-talyvor#request=sir_sample_request_000000&wait=siw_sample_wait_0000000000000000", "dark": true },
+ { "route": "/settings/sites" },
+ { "route": "/settings/sites", "dark": true }
+]

@@ -406,6 +406,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/groups/x1/messages", body: `{"device_id":"d1","message":"bQ"}`},                                   // B68.71
 		{method: http.MethodPost, path: "/api/chat/web-pairings", body: `{"ciphersuite":1,"signature_key":"c2s","credential":"Y3I"}`},                // B68.56
 		{method: http.MethodPost, path: "/api/chat/web-pairings/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                          // B68.56
+		{method: http.MethodPost, path: "/api/signin/requests/x1/approve", body: `{"device_id":"d1","signature":"c2ln"}`},                            // B68.98
+		{method: http.MethodPost, path: "/api/signin/requests/x1/refuse"},                                                                            // B68.98
 		{method: http.MethodPut, path: "/api/chat/backup", body: "sealed"},                                                                           // B68.73
 		{method: http.MethodDelete, path: "/api/chat/backup"},                                                                                        // B68.73
 		{method: http.MethodPost, path: "/api/chat/media", body: `sealed`},                                                                           // B68.75
@@ -497,6 +499,7 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/add", body: `{"amount_minor":1,"currency":"EUR"}`},
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/add/challenge", body: `{"amount_minor":1,"currency":"EUR"}`},
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/return", body: `{}`},
+		{method: http.MethodPost, path: "/api/rooms/x1/pot/pay", body: `{"to":"x","amount_minor":1,"currency":"EUR"}`}, // B68.99
 		{method: http.MethodPut, path: "/api/money/payout-details", body: `{"asset":"USD","holder":"x"}`},
 		// B41.48 — owner hand-over, the takeover notice, its answer, the vote for a lead and forking the room.
 		{method: http.MethodPost, path: "/api/rooms/x1/owner", body: `{"workspace_id":"x1"}`},

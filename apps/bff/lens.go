@@ -435,6 +435,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/web-pairings", a.requireChatPerson(a.chatWebPairing, http.MethodPost))
 	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}", a.requireChatPerson(a.chatWebPairingRead, http.MethodGet))
 	a.mux.HandleFunc("/api/chat/web-pairings/{pairingID}/approve", a.requireChatPerson(a.chatWebPairingApprove, http.MethodPost))
+	// B68.98 — Sign in with Talyvor's asks for the phone that scanned one (Lens B68.58, cmd/lens/sign_in_handler.go): what
+	// the site asks for, the phone's chat device's signed yes byte for byte, and Cancel. The person's own session only.
+	a.mux.HandleFunc("/api/signin/requests/{requestID}", a.requireChatPerson(a.chatGet("/v1/signin/requests/{requestID}"), http.MethodGet))
+	a.mux.HandleFunc("/api/signin/requests/{requestID}/approve", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/approve", chatSmallBodyMax), http.MethodPost))
+	a.mux.HandleFunc("/api/signin/requests/{requestID}/refuse", a.requireChatPerson(a.chatPost("/v1/signin/requests/{requestID}/refuse", chatSmallBodyMax), http.MethodPost))
 	// B68.89 — Sign in with Talyvor: the page a site sends the browser to waits here with no session, and a business's
 	// owner registers, lists and removes its sites (Lens B68.58). See signin_sites.go.
 	a.mux.HandleFunc("/api/public/signin/wait", a.publicSignInWait)
@@ -977,6 +982,7 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/rooms/{id}/pot", a.requireTenant(a.handleRoomPot))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/add", a.requireTenant(a.handleRoomPotAdd(false)))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/add/challenge", a.requireTenant(a.handleRoomPotAdd(true)))
+	a.mux.HandleFunc("/api/rooms/{id}/pot/pay", a.requireTenant(a.handleRoomPotPay))
 	a.mux.HandleFunc("/api/rooms/{id}/pot/return", a.requireTenant(a.handleRoomPotReturn))
 	a.mux.HandleFunc("/api/room-invites/{token}", a.requireTenant(a.handleRoomInvitePreview))
 	a.mux.HandleFunc("/api/room-invites/{token}/join", a.requireTenant(a.handleRoomInviteJoin))

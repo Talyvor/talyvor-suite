@@ -51,6 +51,7 @@ import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { chatPhase1 } from './chatPhase1.ts'
 import { inviteLink, personChat, personSend } from './chatPhase2.ts'
 import { callEncrypted, callMissed, callToken } from './chatCalls.ts'
+import { giftDrop, groupChat, groupPot } from './chatPhase3.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
 import { decisionRecord } from './decisionRecord.ts'
 import { agentKeyOwnApprovals } from './agentKeyOwnApprovals.ts'
@@ -6332,6 +6333,11 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // holding ciphertext only; one pays the other in the chat and both cards are Lens's person_payment lines; an invite link
   // joins once.
   if (i === 9) list.push(personChat(), personSend(), inviteLink())
+  // B68.47 — Talyvor Chat Phase 3, once a run each, on three testers of their own in an encrypted group as above: a member's add
+  // is refused and an agent added by its owner shows as an AI agent; two testers add to the group's pot, each share theirs, and a
+  // return pays each back their part rounded down; a gift of three equal shares is claimed once each and the rest stays with its
+  // sender.
+  if (i === 9) list.push(groupChat(), groupPot(), giftDrop())
   // B68.54 — Talyvor Chat Phase 4, once a run each, on testers of their own in a chat as above: a member's call token is for
   // one room, 60 seconds, audio, video and data only, a non-member is refused and the token expires; two members join with
   // the key from the chat's MLS exporter and read each other while a third with a token and no key reads nothing; an

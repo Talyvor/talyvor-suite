@@ -241,6 +241,22 @@ three SKIP. `call-encrypted` also SKIPs without `E2E_LIVEKIT_API_KEY` and `E2E_L
 server's, which sign the keyless participant's token. `test/chatCalls.test.ts` plays all three on a Lens and a media server
 kept in memory and FAILs them on their planted defects.
 
+## Groups, the pot and a gift drop (B68.47)
+
+`src/chatPhase3.ts` plays three scenarios on three testers who are each other's contacts, in an encrypted group the first
+makes and is the admin of, with the headless devices above; each device trusts the group's devices as Lens lists them
+before it joins or reads. `group-chat` (the second tester, a member, commits an add of the third and Lens refuses it 403;
+the admin adds the third; all three read each other with no body to or from Lens holding the words; the admin's agent is
+refused to the second tester and added by its owner, and the third tester's view of the group, and the credential their
+device trusts for it, show it as an `AI agent` with its owner's name), `group-pot` (on Company, since a group's pot is a
+private Room: the admin opens the pot, two testers add £1.50 and £2.50 signed with their passkey, each reads their own add
+as theirs, no read holds a balance, and the return pays each back their part rounded down as one `pot_return` line on
+their own statement) and `gift-drop` (£1.00 in three equal shares, signed once, nothing moved on the drop; two testers each
+claim one 33p share once, each one `person_payment` line on both sides, a second claim 409 and the sender's own 403, and
+the third share with the penny over stays with the sender). `test/chatPhase3.test.ts` plays all three on a Lens kept in
+memory and FAILs them on a member's add taken, an unlabelled agent, pooled shares, a short return, a share claimed twice
+and a drop that takes the total at once.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its
