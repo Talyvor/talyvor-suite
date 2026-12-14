@@ -188,10 +188,10 @@ export function TicketsPanel({
                 </span>
                 <span className="flex items-start gap-3.5">
                   <span className="grid min-w-0 flex-1 gap-1">
-                    <span className="font-display text-pocket-dialog font-bold leading-tight text-ink">
+                    <span className="font-display text-title font-bold leading-tight text-ink">
                       {next.title}
                     </span>
-                    <span className="text-body text-ink-2">
+                    <span className="text-reading text-ink-2">
                       {[
                         items.get(next.item_id)?.from ? clock(items.get(next.item_id)?.from ?? "") : "",
                         items.get(next.item_id)?.where ?? "",
@@ -203,7 +203,7 @@ export function TicketsPanel({
                       <span className="mt-1.5 text-reading font-semibold text-ink">{holders(next)}</span>
                     ) : null}
                     {next.booking_code ? (
-                      <span className="text-caption text-ink-2">
+                      <span className="text-body text-ink-2">
                         Booking <span className="font-figure">{next.booking_code}</span>
                       </span>
                     ) : null}
@@ -299,11 +299,21 @@ function useTravellers() {
   return { q, refused };
 }
 
-const initials = (name: string) => name.slice(0, 2).toUpperCase();
+/** A letter from each of the first two words, as a person's face is drawn in Chats ("Harbour Trips" is HT). */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
 
 function Initials({ name }: { name: string }) {
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-cloud-2 text-caption font-semibold text-ink">
+    <span
+      data-testid="initials"
+      className="grid size-10 shrink-0 place-items-center rounded-pill bg-cloud-2 text-caption font-semibold text-ink"
+    >
       {initials(name)}
     </span>
   );
@@ -533,16 +543,16 @@ export function TravellersScreen() {
     firsts.length < 2 ? (firsts[0] ?? "") : `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}`;
   return (
     <div data-design="pocket" className="grid content-start gap-4.5" data-testid="travellers">
-      <Card className="grid gap-2">
+      <section className="grid gap-2 px-1" data-testid="travellers-locked">
         <span className="grid size-12 place-items-center rounded-pill bg-ink text-on-primary">
           <Icon name="lock" size={20} />
         </span>
-        <p className="font-display text-title text-ink">Kept locked in Talyvor.</p>
+        <p className="font-display text-title font-bold text-ink">Kept locked in Talyvor.</p>
         <p className="text-reading text-ink-2">
           Sent straight to the service when you book. Never through a chat, and never to the company that runs an
           agent’s AI.
         </p>
-      </Card>
+      </section>
       <section className="grid gap-2">
         <h3 className="text-head text-ink">Travellers</h3>
         <Card tone="white" className="grid py-2">
@@ -578,10 +588,16 @@ export function TravellersScreen() {
         <h3 className="text-head text-ink">{agent ? `What ${agent} sees` : "What your agents see"}</h3>
         <Card tone="white" className="grid gap-3">
           {travellers.length ? (
-            <p className="max-w-85 justify-self-start rounded-card-tight bg-cloud px-3.5 py-2.5 text-reading text-ink">
-              <span className="mb-0.5 block text-caption font-semibold text-ink-2">{agent || "Your agent"}</span>
-              {`Traveller details are on file for ${names}, so I can book.`}
-            </p>
+            <div data-testid="agent-sees-line" className="grid gap-1 rounded-card-tight bg-cloud px-3.5 py-2.5 text-ink">
+              <span className="flex items-center gap-1.5 text-body text-ink">
+                {agent || "Your agent"}
+                <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-pill px-1.5 text-caption text-ink-2 shadow-edge">
+                  <Icon name="agents" size={13} />
+                  AI agent
+                </span>
+              </span>
+              <p className="text-reading">{`Traveller details are on file for ${names}, so I can book.`}</p>
+            </div>
           ) : null}
           <Facts
             facts={[
