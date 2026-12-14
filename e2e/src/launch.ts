@@ -89,6 +89,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
   settings: [
     'api-key-revoke', 'console-screens-draw', 'keys-unlisted', 'operator-compliance-boundary', 'seats-company', 'seats-studio', 'workspace-roles', 'workspace-roles-lens',
     'phone-team-roles', 'second-approver-picker',
+    // B69.49 — a member's token reads only the member routes (B54.15).
+    'member-routes',
   ],
   support: ['help-complaint', 'help-no-dead-control', 'help-request', 'your-data-request'],
   legal: ['legal-pages-whole'],
@@ -106,6 +108,8 @@ export const SCENARIO_AREAS: Record<Area, readonly string[]> = {
     'call-token', 'call-encrypted', 'call-missed',
     // B68.47 — groups with admins and agents (B68.37, B68.39), a group's pot (B68.41) and a gift drop (B68.42).
     'group-chat', 'group-pot', 'gift-drop',
+    // B69.49 — tickets and booking codes (B69.8) and traveller details (B69.7) kept for a booked plan.
+    'booking-tickets', 'traveller-details',
   ],
   website: [
     'brand-icons', 'brand-logo', 'brand-visual', 'chat-tour', 'company-line', 'hero-fade', 'honest-pages', 'how-to-film', 'marketing-board', 'penny-chat', 'pricing-approved',

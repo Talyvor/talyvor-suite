@@ -287,6 +287,29 @@ so, and no answer is taken. It reads the ledger and the plan route only and neve
 `test/includedAnswers.test.ts` FAILs it on a second answer counted for a two-call turn, a refused turn counted and a turn
 that moves the balance.
 
+## Tickets, booking codes and traveller details, and a member's key (B69.49)
+
+`src/travelTesters.ts` plays three scenarios on testers of their own (user 8; `booking-tickets` and `traveller-details` in
+launch area `home`, `member-routes` in `settings`). No model is asked, and evidence holds each call's path, status and size,
+never a body.
+- `booking-tickets`: the owner gives an agent's GBP account £30.00 of test money, connects it to the Sandbox test service
+  with a passkey (search and book, up to £30.00) and keeps one traveller. The agent's own key makes a plan, adds the comedy
+  night (two weeks out, £22.00 for one) and a table the day after, both chosen, and books each for the traveller (an
+  approval it waits for is approved with the passkey). The owner's `GET …/plans/{id}/bookings` must be no-store with a
+  booking code on each; the next by the plan's times is the event, which holds a ticket. The ticket downloads as a PDF, PNG
+  or pkpass whose bytes are that type, with nosniff, attachment and no-store. The agent's statement holds one payment of
+  2200 and its account 800. Another workspace's tester gets 404 for the bookings and the ticket, the agent's own key 403.
+- `traveller-details`: the owner keeps a traveller with ICAO 9303's specimen passport (state UTO, number L898902C3), never a
+  real one. The answer and the list say "Passport on file, ends C3" with every detail "On file" and none of them typed. An
+  Approver's role session is refused 403 on the list, the sends, the add and the delete, with nothing of the traveller.
+  Removed, they leave the list. No typed detail is in any URL or response header the tester saw.
+- `member-routes`: the owner makes an invite link; the invited person gets a member's token (on `LENS_PROVISION_SECRET`
+  as the BFF does, else Lens's synthetic member door, B54.50) and must read the workspace's agents (its agent listed) and
+  approvals, and be refused 403 on `/v1/audit/export`, `/v1/sessions` and the key list. With neither it is a SKIP.
+`test/travelTesters.test.ts` FAILs them on a ticket without nosniff, a ticket sent as HTML, another workspace reading the
+booking, a booking paid twice, a booking with no code, an unmasked passport, a role reading the travellers, a traveller not
+removed, a typed detail in a response header, a member reading the key list and a member refused the agents.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its
