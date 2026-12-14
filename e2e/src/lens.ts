@@ -1188,15 +1188,20 @@ export class LensClient {
    * each then confirms who it is (confirmIdentity.ts) unless `confirm` is false, as the verification scenarios' own users
    * start: one that cannot is named in the run's incidents, and is still returned.
    */
-  async createUsers(count: number, plan?: Plan, { confirm = true }: { confirm?: boolean } = {}): Promise<SyntheticUser[]> {
-    const body = (await this.call('POST', '/v1/synthetic/workspaces', { [SYNTHETIC_KEY_HEADER]: this.key },
+  async createUsers(count: number, plan?: Plan, { confirm = true, person = false }: { confirm?: boolean; person?: boolean } = {}): Promise<SyntheticUser[]> {
+    const body = (await this.call('POST', '/v1/synthetic/workspaces', { [SYNTHETIC_KEY_HEADER]: this.key }, {
       // B17.555 — a plan of the person's ladder makes a Personal account (Lens B61.92); Lens refuses it for a Business.
-      plan === undefined ? { count } : plan.startsWith('personal_') ? { count, account_type: 'personal', plan } : { count, plan })) as {
+      ...(plan === undefined ? { count } : plan.startsWith('personal_') ? { count, account_type: 'personal', plan } : { count, plan }),
+      // B68.81 — each a person too, whom pay-a-person finds by their chat id.
+      ...(person ? { person: true } : {}),
+    })) as {
       plan?: string
+      person?: boolean
       workspaces?: { workspace_id: string; token: string; expires_at: string }[]
     }
     const list = body.workspaces ?? []
     if (list.length !== count) throw new Error(`asked Lens for ${count} synthetic users, got ${list.length}`)
+    if (person && body.person !== true) throw new Error(`asked Lens for ${count} synthetic users who are people, and it made them without saying so`)
     if (plan !== undefined && body.plan !== plan) throw new Error(`asked Lens for ${count} synthetic users on ${plan}, and it made them on ${body.plan ?? 'no plan it names'}`)
     const users: SyntheticUser[] = list.map((w, index) => ({ index, workspaceID: w.workspace_id, token: w.token, expiresAt: w.expires_at, plan: plan ?? 'business_studio' }))
     if (confirm) {

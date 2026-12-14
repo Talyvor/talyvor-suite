@@ -42,8 +42,11 @@ export interface ChatWire {
 /** Where the testers, their devices and Lens come from: the run's in the nightly, a fake one in the tests. */
 export interface ChatDeps {
   wire: ChatWire
-  /** B68.47 — on `plan` when one is named: a group's pot is a private Room, which Studio does not allow. */
-  users(count: number, plan?: Plan): Promise<SyntheticUser[]>
+  /**
+   * B68.47 — on `plan` when one is named: a group's pot is a private Room, which Studio does not allow. B68.81 — each
+   * a person too when `person` is set, so pay-a-person finds them by their chat id.
+   */
+  users(count: number, plan?: Plan, person?: boolean): Promise<SyntheticUser[]>
   device(): Promise<Mls>
 }
 
@@ -54,7 +57,7 @@ export function runDeps(ctx: ScenarioCtx): ChatDeps {
       json: (u, method, path, body, headers) => lens.as(u.token, method, path.replace('{ws}', u.workspaceID), body, headers),
       bytes: (u, method, path, body, headers) => lens.asBytes(u.token, method, path, body, headers),
     },
-    users: (n, plan) => lens.createUsers(n, plan),
+    users: (n, plan, person) => lens.createUsers(n, plan, { person }),
     device: () => headlessDevice(),
   }
 }
@@ -225,8 +228,8 @@ export class Tester {
 }
 
 /** New testers, each with a handle and a name of its own, lettered from `from`. Names are plain and made up, never a real person's. */
-export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 0, plan?: Plan): Promise<Tester[]> {
-  const users = await deps.users(count, plan)
+export async function testers(deps: ChatDeps, t: Traffic, count: number, from = 0, plan?: Plan, person?: boolean): Promise<Tester[]> {
+  const users = await deps.users(count, plan, person)
   const out: Tester[] = []
   for (const [i, u] of users.entries()) {
     const label = 'ABC'[from + i]
@@ -244,9 +247,12 @@ export async function contactsOf(x: Tester): Promise<string[]> {
   return (c.contacts ?? []).map((p) => p.id)
 }
 
-/** Two testers who found each other by handle and are each other's contacts, in a chat `a` started and `b` joined. */
-export async function twoInAChat(deps: ChatDeps, t: Traffic): Promise<{ a: Tester; b: Tester; group: Uint8Array }> {
-  const [a, b] = await testers(deps, t, 2)
+/**
+ * Two testers who found each other by handle and are each other's contacts, in a chat `a` started and `b` joined;
+ * people pay-a-person can find (B68.81) when `person` is set.
+ */
+export async function twoInAChat(deps: ChatDeps, t: Traffic, person = false): Promise<{ a: Tester; b: Tester; group: Uint8Array }> {
+  const [a, b] = await testers(deps, t, 2, 0, undefined, person)
   const found = await a.must<{ people: { id: string; name: string }[] | null }>('POST', '/v1/chat/people/find', { handle: b.handle }, [200], `${a.name} looks for @${b.handle}`)
   const them = found.people?.[0]
   if (them?.id !== b.id || them.name !== b.name) throw new Wrong(`finding @${b.handle} must answer ${b.name} (${b.id}); Lens answered ${JSON.stringify(found.people)}`)
@@ -374,7 +380,7 @@ export async function statement(x: Tester, account: string): Promise<{ lines: Li
 
 export async function personSendRun(ctx: ScenarioCtx, deps?: ChatDeps): Promise<Verdict> {
   return play(ctx, deps, async (d, t) => {
-    const { a, b, group } = await twoInAChat(d, t)
+    const { a, b, group } = await twoInAChat(d, t, true)
     try {
       const from = await gbpAccount(a, FUND_MINOR)
       const into = await gbpAccount(b, 0)
