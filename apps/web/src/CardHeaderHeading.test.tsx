@@ -196,6 +196,8 @@ const CARD_HEADER_CENSUS: Readonly<Record<string, number>> = {
   '/settings/security': 0, // B61.106: drawn in Pocket
   '/settings/profile': 0, // B57.196: drawn in Pocket
   '/settings/privacy': 0, // B68.33: drawn in Pocket
+  '/settings/my-code': 0, // B68.63: drawn in Pocket
+  '/settings/another-computer': 0, // B68.63: drawn in Pocket
   '/settings/sites': 0, // B68.89: drawn in Pocket
   '/settings/travellers': 0, // B69.33: drawn in Pocket
   '/settings/verification': 0, // B57.42: drawn in Pocket

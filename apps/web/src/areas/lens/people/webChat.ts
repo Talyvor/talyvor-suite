@@ -194,6 +194,25 @@ export async function isLinked(): Promise<boolean> {
   return true
 }
 
+/** B68.63 — what a person's code begins with (talyvor-mobile src/chat-code.ts, B68.32): the phone's scanner reads it. */
+export const PERSON_CODE = 'talyvor-chat-code-v1:'
+
+/** The fingerprint of a person's device keys as the phone takes it: SHA-256 over their Ed25519 keys, sorted, base64url. */
+export async function keysFingerprint(signatureKeys: string[]): Promise<string> {
+  const listed = ['talyvor-chat-keys-v1', ...[...signatureKeys].sort()].join('\n')
+  return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(listed))))
+}
+
+/** B68.63 — the person and the text of their code, as the phone's My code makes it, signed here by this browser's own
+ * device key (one of the keys the code names, so the phone that scans it checks it the same way). */
+export async function myCode(): Promise<{ me: ChatPerson; text: string }> {
+  const me = await chatApi.me()
+  const live = (await chatApi.devices()).filter((d) => !d.revoked_at).map((d) => d.signature_key)
+  const fingerprint = await keysFingerprint(live)
+  const signature = await peekDevice((mls) => mls.call(Op.signCode, [utf8(me.handle), unb64(fingerprint)])[0])
+  return { me, text: `${PERSON_CODE}${me.handle}:${fingerprint}:${b64(signature)}` }
+}
+
 /** The text of the code the phone scans to link this browser. */
 export const linkCodeText = (pairing: { pairing_id: string; signature_key: string }) =>
   LINK_CODE + b64(utf8(JSON.stringify({ p: pairing.pairing_id, k: pairing.signature_key })))
@@ -239,6 +258,9 @@ export async function checkLink(pairingId: string): Promise<'waiting' | 'linked'
   })
   return 'linked'
 }
+
+/** B68.63 — this browser's chat device id, or null while it isn't linked. */
+export const thisDevice = async (): Promise<string | null> => (await kept(DEVICE)) ?? null
 
 /** Removes this browser from the person's chats at once, and forgets its keys and history here. */
 export async function unlink() {
