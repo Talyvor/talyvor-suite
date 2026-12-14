@@ -51,6 +51,7 @@ import { fundRequestPasskey } from './fundRequestPasskey.ts'
 import { chatPhase1 } from './chatPhase1.ts'
 import { inviteLink, personChat, personSend } from './chatPhase2.ts'
 import { connectAgent, signInWithTalyvor } from './chatPhase5.ts'
+import { includedAnswers } from './includedAnswers.ts'
 import { callEncrypted, callMissed, callToken } from './chatCalls.ts'
 import { giftDrop, groupChat, groupPot } from './chatPhase3.ts'
 import { approvalExpiry } from './approvalExpiry.ts'
@@ -6348,6 +6349,10 @@ export function journeyFor(i: number, users: number, streamable: readonly string
   // the key from the chat's MLS exporter and read each other while a third with a token and no key reads nothing; an
   // unanswered call leaves a missed record. All three SKIP while Lens says calls are off.
   if (i === 9) list.push(callToken(), callEncrypted(), callMissed())
+  // B68.106 — once a run, on a Solo tester of its own: its agent answers in its thread and, with a tool step, in a chat of
+  // only its owner and itself; each turn takes one of the plan's included answers and its balance moves by 0, and a turn
+  // its rules refuse takes none.
+  if (i === 9) list.push(includedAnswers())
   return list
 }
 
