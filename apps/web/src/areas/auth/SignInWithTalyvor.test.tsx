@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { EXPIRED, SignInWithTalyvor, WAIT_EVERY_MS, signInCodeText } from './SignInWithTalyvor'
@@ -101,5 +101,17 @@ describe('Sign in with Talyvor page', () => {
     await tick()
     expect(screen.getByRole('alert')).toHaveTextContent(EXPIRED)
     expect(go).not.toHaveBeenCalled()
+  })
+
+  it('is drawn as the sign-in page: the logo, and Privacy and Terms on the card (B57.282)', async () => {
+    window.history.replaceState(null, '', `/sign-in-with-talyvor#request=${REQUEST}&wait=${WAIT}`)
+    mockWait([[200, { status: 'waiting' }]])
+    render(<SignInWithTalyvor go={vi.fn()} />)
+    await tick()
+    const page = screen.getByTestId('sign-in-with-talyvor')
+    expect(within(page).getByRole('link', { name: 'Talyvor website' })).toHaveAttribute('href', '/marketing')
+    expect(within(page).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
+    expect(within(page).getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('main')).toContainElement(page)
   })
 })

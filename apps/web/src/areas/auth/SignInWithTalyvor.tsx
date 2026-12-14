@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Logo, cn } from '@talyvor/ui'
-import { Card, PageBackground, personalHues, pocketFocusRing } from '@talyvor/ui/pocket'
+import { Card, pocketFocusRing } from '@talyvor/ui/pocket'
 
 import { useDocumentTitle } from '../../documentTitle'
-import { CompanyLine } from '../../components/CompanyLine'
 import { QrCode } from '../lens/AgentMoneyWallet'
+import { EntryFrame, PrivacyTerms } from './Entry'
 
 // B68.89 — Sign in with Talyvor: the page a site sends the browser to (Lens B68.58's /signin/authorize), OUTSIDE the
 // AuthGate (App.tsx): whoever opens it may have no Talyvor session in this browser. Lens puts the sign-in's request id
@@ -126,17 +126,17 @@ export function SignInWithTalyvor({ go = backToTheSite }: { go?: (to: string) =>
     return () => done.abort()
   }, [asked, go])
 
+  // B57.282 — drawn as Pocket's sign-in page (w-signin): the card on the cloud page with the streams behind it, the logo,
+  // the page's one line, and Privacy · Terms at its foot; inside it, the web's code pane ("Open on another computer").
+  // The marker is App's own (pocketPending.ts), set here too so the page's unit tests hold it to Pocket's rules.
   return (
-    <div data-design="pocket" className="relative flex min-h-screen flex-col bg-page text-ink">
-      <PageBackground hues={personalHues} />
-      <main className="relative mx-auto grid w-full max-w-110 flex-1 content-start gap-5 px-gutter pb-16 pt-6">
-        <header className="flex items-center">
-          <a href="/marketing" aria-label="Talyvor website" className={cn('rounded-control', pocketFocusRing)}>
-            <Logo width={128} />
+    <div data-design="pocket" className="contents">
+      <EntryFrame>
+        <div data-testid="sign-in-with-talyvor" className="grid w-full content-start justify-items-center gap-4">
+          <a href="/marketing" aria-label="Talyvor website" className={cn('justify-self-start rounded-control', pocketFocusRing)}>
+            <Logo width={144} />
           </a>
-        </header>
-        <section data-testid="sign-in-with-talyvor" className="grid content-start justify-items-center gap-4">
-          <h1 className="font-display text-title text-ink">Sign in with Talyvor</h1>
+          <h1 className="mt-2 justify-self-start font-display text-pocket-question text-ink">Sign in with Talyvor</h1>
           {state === 'expired' || !asked ? (
             <Card tone="white" className="grid w-full justify-items-center gap-2 p-5 text-center" role="alert">
               <p className="text-reading text-ink">{EXPIRED}</p>
@@ -160,9 +160,11 @@ export function SignInWithTalyvor({ go = backToTheSite }: { go?: (to: string) =>
               </p>
             </>
           )}
-        </section>
-        <CompanyLine onBackground className="mt-6" />
-      </main>
+          <div className="justify-self-start">
+            <PrivacyTerms />
+          </div>
+        </div>
+      </EntryFrame>
     </div>
   )
 }

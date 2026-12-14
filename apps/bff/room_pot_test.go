@@ -61,3 +61,63 @@ func TestRoomPotRelaysReachLensAsPayAPersonDoes(t *testing.T) {
 		t.Fatalf("Lens saw:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
 }
+
+// B68.99 — Pay from the pot reaches Lens's /pot/pay with exactly to, amount_minor, currency, note and idempotency_key,
+// on the session's own token: never funding, the account or an assertion, whatever the phone sends. Lens decides who
+// may spend, so another workspace's room is Lens's 404, passed through as it is.
+func TestRoomPotPayRelaysFiveFieldsOnTheSessionsToken(t *testing.T) {
+	var mu sync.Mutex
+	got := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == provisionPath {
+			serveFakeProvision(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, r.Method+"|"+r.URL.Path+"|"+r.Header.Get("Authorization")+"|"+string(raw))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v1/rooms/room_other/pot/pay" {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"room not found"}`))
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"pp_1"}`))
+	}))
+	t.Cleanup(srv.Close)
+	a := newApp(config{addr: "127.0.0.1:0", lensBaseURL: srv.URL, provisionSecret: testProvisionSecret, webDist: t.TempDir(), authMode: authModeDisabled}, nil)
+
+	pay := `"to":"cp_ana","amount_minor":2500,"currency":"EUR","note":"tickets","idempotency_key":"k1"`
+	sent := `{` + pay + `,"funding":"live","account_id":"acct_1","assertion":{"credential_id":"c1"},"workspace_id":"ws_x"}`
+	if rec := doJSON(a, http.MethodPost, "/api/rooms/room_1/pot/pay", sent); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"pp_1"`) {
+		t.Fatalf("pay = %d %s, want Lens's 201", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodPost, "/api/rooms/room_other/pot/pay", `{`+pay+`}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("another workspace's room = %d %s, want Lens's 404", rec.Code, rec.Body.String())
+	}
+	if rec := doJSON(a, http.MethodGet, "/api/rooms/room_1/pot/pay", ``); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET pay = %d, want 405 before Lens", rec.Code)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 {
+		t.Fatalf("Lens saw %d calls, want 2:\n  %s", len(got), strings.Join(got, "\n  "))
+	}
+	for i, room := range []string{"room_1", "room_other"} {
+		method, rest, _ := strings.Cut(got[i], "|")
+		path, rest, _ := strings.Cut(rest, "|")
+		auth, body, _ := strings.Cut(rest, "|")
+		if method != http.MethodPost || path != "/v1/rooms/"+room+"/pot/pay" {
+			t.Errorf("call %d = %s %s, want POST /v1/rooms/%s/pot/pay", i, method, path, room)
+		}
+		if !strings.HasPrefix(auth, "Bearer jwt-for-") {
+			t.Errorf("call %d went up on %q, want the session's own token", i, auth)
+		}
+		if body != `{`+pay+`}` {
+			t.Errorf("call %d body = %s, want {%s}", i, body, pay)
+		}
+	}
+}

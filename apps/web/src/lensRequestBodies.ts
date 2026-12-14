@@ -1691,6 +1691,18 @@ export const LENS_BODIES: LensBody[] = [
       'money.Post("/v1/rooms/{roomID}/pot/add", func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensRoomPotAddBody",
   },
+  // B68.99 — the phone's Pay from the pot (Lens B68.41): pay-a-person's body from the room's wallet, never signed here.
+  {
+    route: "POST /v1/rooms/{roomID}/pot/pay",
+    file: "apps/bff/room_pot.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleRoomPotPay(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/room_pots_handler.go",
+    upstreamAnchor:
+      'money.Post("/v1/rooms/{roomID}/pot/pay", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensRoomPotPayBody",
+  },
   {
     route: "POST /v1/rooms/{roomID}/pot/return",
     file: "apps/bff/room_pot.go",

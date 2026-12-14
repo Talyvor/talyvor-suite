@@ -497,6 +497,7 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/add", body: `{"amount_minor":1,"currency":"EUR"}`},
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/add/challenge", body: `{"amount_minor":1,"currency":"EUR"}`},
 		{method: http.MethodPost, path: "/api/rooms/x1/pot/return", body: `{}`},
+		{method: http.MethodPost, path: "/api/rooms/x1/pot/pay", body: `{"to":"x","amount_minor":1,"currency":"EUR"}`}, // B68.99
 		{method: http.MethodPut, path: "/api/money/payout-details", body: `{"asset":"USD","holder":"x"}`},
 		// B41.48 — owner hand-over, the takeover notice, its answer, the vote for a lead and forking the room.
 		{method: http.MethodPost, path: "/api/rooms/x1/owner", body: `{"workspace_id":"x1"}`},
