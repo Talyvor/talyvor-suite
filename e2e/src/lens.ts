@@ -2058,6 +2058,12 @@ export class LensClient {
     return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }
   }
 
+  /** B68.105 — as a site's browser and server reach Lens's /signin routes: no credential, and a redirect answered, never followed. */
+  async site(method: string, path: string, body?: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: Headers; text: string }> {
+    const res = await this.send(method, path, { headers: { Accept: 'application/json', ...headers }, body, redirect: 'manual' })
+    return { status: res.status, headers: res.headers, text: await res.text() }
+  }
+
   /** B30.136 — as `as`, with `body` sent as it is under `contentType` (a CSV upload). */
   async asText(credential: string, method: string, path: string, body: string, contentType: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: Headers; text: string }> {
     const res = await this.send(method, path, { headers: { Accept: 'application/json', ...this.bearer(credential), 'Content-Type': contentType, ...headers }, body })

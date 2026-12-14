@@ -257,6 +257,23 @@ the third share with the penny over stays with the sender). `test/chatPhase3.tes
 memory and FAILs them on a member's add taken, an unlabelled agent, pooled shares, a short return, a share claimed twice
 and a drop that takes the total at once.
 
+## Sign in with Talyvor and connecting an agent (B68.105)
+
+`src/chatPhase5.ts` plays two more scenarios on testers it makes (user 9, launch area `home`). `sign-in-with-talyvor`: a
+business tester registers a test site returning to a `.test` address; the site's browser opens `/signin/authorize` (a
+redirect read, never followed) and the person's headless phone device (B68.36's, `E2E_MOBILE_SRC`) reads the ask, which must
+name that exact address, and signs it (native/mls op 31). The browser is handed the code once, and the site swaps it with its
+PKCE verifier for an ID token verified against `/signin/jwks` and a userinfo of `sub`, `name` and `checked_adult` only. An
+unregistered address (400, no redirect), an approval with no signature and one signed over another address (403), and the
+reused code (400 `invalid_grant`) are refused. The per-site cap's 429 (B68.93, 100 waiting by default) is not reachable in a
+run, so it is not checked, and the verdict says so. `connect-agent`: a builder's Ed25519 key signs a code asking for its own
+account, card, to pay up to 500 GBP and to read chats. The owner reads exactly those asks, `never_gets` and `builder_sees`
+`["account_name"]`, and approves with a test device key, or with the passkey where Lens refuses one (production does).
+Exactly one agent is made, asking above 500 GBP. Codes asking for the balance, other agents or another field are refused
+whole with no agent made. The used code is 410, and the builder takes the key once (404 before approval, 410 again).
+`test/chatPhase5.test.ts` FAILs them on an unsigned approval accepted, a code swapped twice, an email in userinfo, a wider
+code accepted, a code connecting twice and a key taken twice.
+
 ## Every B28 feature with its own test (B28.293)
 
 **A scenario names the build items whose feature it exercises end to end**: `items: ['B28.24', 'B28.300']` beside its
