@@ -3558,7 +3558,9 @@ export function readWorkspaceAccount(): Promise<WorkspaceAccount> {
  *  B57.44 — and the members it takes (-1 is unlimited), for Members' "Free has 1 seat".
  *  B61.59 — and the plan as people read it, the ladder it is chosen from, whether a contract sets it, and its monthly
  *  price in minor units by currency (null on Custom, which a contract prices), for Settings, Plan.
- *  B61.116 — and its allowances this month (Lens B61.58), for Pay's fee line; absent when Lens's are not counts. */
+ *  B61.116 — and its allowances this month (Lens B61.58), for Pay's fee line; absent when Lens's are not counts.
+ *  B68.95 — and the agent answers it includes this month (-1 is no limit) and how many are used (Lens B68.94), for
+ *  Settings, Plan; both absent when Lens's are not counts. */
 export interface WorkspacePlan {
   plan: string
   name?: string
@@ -3569,6 +3571,8 @@ export interface WorkspacePlan {
   agents_used: number
   seats: number
   allowances?: PlanAllowance[]
+  answers_included?: number
+  answers_used?: number
 }
 
 /** B61.116 — one of the plan's allowances this month: fx per currency sold, or local or international payments, with

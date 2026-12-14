@@ -142,3 +142,21 @@ func TestWorkspacePlanPassesThePlansAllowancesOn(t *testing.T) {
 		}
 	}
 }
+
+// B68.95 — the Plan page's "143 of 200 used this month": the agent answers Lens says the plan includes this month (-1
+// is no limit) and how many are used pass through as Lens counts them, and figures that are not counts are left out.
+func TestWorkspacePlanPassesTheIncludedAgentAnswersOn(t *testing.T) {
+	const plan = `{"plan":"personal_crew","name":"Crew","account_type":"personal","on_contract":false,"price_minor":{"GBP":399},` +
+		`"gates":{"agents":10,"seats":1},"agents_used":1`
+	var paths []string
+	rec := doJSON(fakeLensPlan(t, plan+`,"answers_included":200,"answers_used":143}`, &paths), http.MethodGet, "/api/plan", "")
+	if want := `"answers_included":200,"answers_used":143`; rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("GET /api/plan = %d %s, want it to carry %s", rec.Code, rec.Body.String(), want)
+	}
+	for _, bad := range []string{`}`, `,"answers_included":200}`, `,"answers_included":-2,"answers_used":0}`, `,"answers_included":200,"answers_used":-1}`} {
+		rec := doJSON(fakeLensPlan(t, plan+bad, &paths), http.MethodGet, "/api/plan", "")
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "answers_") {
+			t.Errorf("Lens answered %s: BFF = %d %s, want 200 without the agent answers", bad, rec.Code, rec.Body.String())
+		}
+	}
+}

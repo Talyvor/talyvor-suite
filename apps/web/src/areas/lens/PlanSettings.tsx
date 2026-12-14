@@ -27,6 +27,9 @@ export const PLAN_SANDBOX_LINE = 'In Sandbox a plan costs nothing. The price is 
 const countOf = (n: number, one: string, many: string) => (n < 0 ? `Unlimited ${many}` : `${formatLimit(n)} ${n === 1 ? one : many}`)
 const agentsOf = (n: number) => countOf(n, 'agent', 'agents')
 const peopleOf = (n: number) => countOf(n, 'person', 'people')
+/** B68.95 — the agent answers a plan includes each month (Lens B68.94), "200 agent answers a month included". */
+const answersOf = (n: number) =>
+  n < 0 ? 'Unlimited agent answers included' : `${formatLimit(n)} agent ${n === 1 ? 'answer' : 'answers'} a month included`
 
 /** The currency the account's plan is priced in: a stablecoin account's is the one Lens names; otherwise the person's
  *  own, where Lens prices plans in it. */
@@ -145,7 +148,7 @@ function ChangePlanDialog({
   )
 }
 
-/** One plan of the ladder: its name, price, agents, people and exchange fee; Your plan or Change plan. */
+/** One plan of the ladder: its name, price, agents, people, agent answers and exchange fee; Your plan or Change plan. */
 function LadderCard({
   plan,
   current,
@@ -173,6 +176,7 @@ function LadderCard({
       <ul className="m-0 grid list-none gap-1 p-0 text-body text-ink-2">
         <li>{agentsOf(plan.agents)}</li>
         <li>{peopleOf(plan.people)}</li>
+        {typeof plan.answers_included === 'number' ? <li>{answersOf(plan.answers_included)}</li> : null}
         {fee && !plan.by_contract ? <li>{fee}</li> : null}
       </ul>
       {plan.by_contract ? (
@@ -246,8 +250,24 @@ export function PlanSettings() {
                 },
                 { label: 'People', value: peopleOf(served.seats) },
                 ...(exchangeFee(fees, served.plan) ? [{ label: 'Exchange', value: exchangeFee(fees, served.plan) }] : []),
+                ...(typeof served.answers_included === 'number' && typeof served.answers_used === 'number'
+                  ? [
+                      {
+                        label: 'Agent answers',
+                        value:
+                          served.answers_included < 0
+                            ? `${formatLimit(served.answers_used)} used this month`
+                            : `${formatLimit(served.answers_used)} of ${formatLimit(served.answers_included)} used this month`,
+                      },
+                    ]
+                  : []),
               ]}
             />
+            {typeof served.answers_included === 'number' && served.answers_included >= 0 && typeof served.answers_used === 'number' ? (
+              <p data-testid="plan-answers-after" className="text-body text-ink-2">
+                After that, each answer is paid from the agent’s balance.
+              </p>
+            ) : null}
             {served.on_contract ? (
               <p className="text-body text-ink-2">This account is on a contract with Talyvor, which sets its plan.</p>
             ) : null}

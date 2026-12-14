@@ -32,15 +32,15 @@ const CHANGED_CARD = {
     currencies: ['GBP', 'EUR', 'USD'],
     stablecoin_priced_in: 'USD',
     personal: [
-      { id: 'personal_solo', name: 'Solo', price_minor: { GBP: 0, EUR: 0, USD: 0 }, agents: 4, people: 1 },
-      { id: 'personal_crew', name: 'Crew', price_minor: { GBP: 412, EUR: 433, USD: 455 }, agents: 11, people: 1 },
-      { id: 'personal_fleet', name: 'Fleet', price_minor: { GBP: 812, EUR: 913, USD: 1014 }, agents: 27, people: 1 },
+      { id: 'personal_solo', name: 'Solo', price_minor: { GBP: 0, EUR: 0, USD: 0 }, agents: 4, people: 1, answers_included: 51 },
+      { id: 'personal_crew', name: 'Crew', price_minor: { GBP: 412, EUR: 433, USD: 455 }, agents: 11, people: 1, answers_included: 203 },
+      { id: 'personal_fleet', name: 'Fleet', price_minor: { GBP: 812, EUR: 913, USD: 1014 }, agents: 27, people: 1, answers_included: 509 },
     ],
     business: [
-      { id: 'business_studio', name: 'Studio', price_minor: { GBP: 1100, EUR: 1100, USD: 1100 }, agents: 3, people: 1 },
-      { id: 'business_company', name: 'Company', price_minor: { GBP: 3600, EUR: 3600, USD: 3600 }, agents: 26, people: 6 },
-      { id: 'business_group', name: 'Group', price_minor: { GBP: 12600, EUR: 12600, USD: 12600 }, agents: -1, people: 24 },
-      { id: 'business_custom', name: 'Custom', price_minor: null, by_contract: true, agents: -1, people: -1 },
+      { id: 'business_studio', name: 'Studio', price_minor: { GBP: 1100, EUR: 1100, USD: 1100 }, agents: 3, people: 1, answers_included: 501 },
+      { id: 'business_company', name: 'Company', price_minor: { GBP: 3600, EUR: 3600, USD: 3600 }, agents: 26, people: 6, answers_included: 2003 },
+      { id: 'business_group', name: 'Group', price_minor: { GBP: 12600, EUR: 12600, USD: 12600 }, agents: -1, people: 24, answers_included: 7401 },
+      { id: 'business_custom', name: 'Custom', price_minor: null, by_contract: true, agents: -1, people: -1, answers_included: -1 },
     ],
   },
   fees: {
@@ -112,6 +112,15 @@ describe('/pricing', () => {
     )
     expect(screen.queryByRole('heading', { name: /one bill a month|chat plans|credit for agents/i })).not.toBeInTheDocument()
     expect(business).not.toHaveTextContent(/Edge|platform fee/i)
+  })
+
+  // B68.95 — each plan's agent answers a month, as Lens's GET /v1/public/plans states them (B68.94).
+  it('prints each plan’s included agent answers a month as served', async () => {
+    serve(CHANGED_CARD)
+    render(<Pricing />)
+    expect(await screen.findByTestId('ladder-plan-personal_solo')).toHaveTextContent('Agent answers51 a month included')
+    expect(screen.getByTestId('ladder-plan-business_company')).toHaveTextContent('Agent answers2,003 a month included')
+    expect(screen.getByTestId('ladder-plan-business_custom')).toHaveTextContent('Agent answersUnlimited')
   })
 
   it('prints no plan price or fee the server did not state', async () => {

@@ -28,13 +28,13 @@ const lensFees = `{"market_take_bps":1500,"services_take_bps":500,"compute_take_
 
 // lensLadders is talyvor-lens B61.57's GET /v1/public/plans with its defaults.
 const lensLadders = `{"currencies":["GBP","EUR","USD"],"stablecoin_priced_in":"USD","personal":[` +
-	`{"id":"personal_solo","name":"Solo","price_minor":{"GBP":0,"EUR":0,"USD":0},"agents":3,"people":1},` +
-	`{"id":"personal_crew","name":"Crew","price_minor":{"GBP":399,"EUR":399,"USD":399},"agents":10,"people":1},` +
-	`{"id":"personal_fleet","name":"Fleet","price_minor":{"GBP":799,"EUR":899,"USD":999},"agents":25,"people":1}],"business":[` +
-	`{"id":"business_studio","name":"Studio","price_minor":{"GBP":1000,"EUR":1000,"USD":1000},"agents":3,"people":1},` +
-	`{"id":"business_company","name":"Company","price_minor":{"GBP":3500,"EUR":3500,"USD":3500},"agents":25,"people":5},` +
-	`{"id":"business_group","name":"Group","price_minor":{"GBP":12500,"EUR":12500,"USD":12500},"agents":-1,"people":25},` +
-	`{"id":"business_custom","name":"Custom","price_minor":null,"by_contract":true,"agents":-1,"people":-1}]}`
+	`{"id":"personal_solo","name":"Solo","price_minor":{"GBP":0,"EUR":0,"USD":0},"agents":3,"people":1,"answers_included":50},` +
+	`{"id":"personal_crew","name":"Crew","price_minor":{"GBP":399,"EUR":399,"USD":399},"agents":10,"people":1,"answers_included":200},` +
+	`{"id":"personal_fleet","name":"Fleet","price_minor":{"GBP":799,"EUR":899,"USD":999},"agents":25,"people":1,"answers_included":500}],"business":[` +
+	`{"id":"business_studio","name":"Studio","price_minor":{"GBP":1000,"EUR":1000,"USD":1000},"agents":3,"people":1,"answers_included":500},` +
+	`{"id":"business_company","name":"Company","price_minor":{"GBP":3500,"EUR":3500,"USD":3500},"agents":25,"people":5,"answers_included":2000},` +
+	`{"id":"business_group","name":"Group","price_minor":{"GBP":12500,"EUR":12500,"USD":12500},"agents":-1,"people":25,"answers_included":7400},` +
+	`{"id":"business_custom","name":"Custom","price_minor":null,"by_contract":true,"agents":-1,"people":-1,"answers_included":7400}]}`
 
 // pricingApp: an oidc-mode app with NO session seeded, pointed at a fake Lens whose public
 // conversion-rate and plans routes answer `status` and record whether a credential was sent.
@@ -162,6 +162,8 @@ func TestPricing_ServesBothLaddersAsLensStatesThem(t *testing.T) {
 		strings.Replace(lensLadders, `"USD":999`, `"USD":-1`, 1),
 		strings.Replace(lensLadders, `"price_minor":null,`, `"price_minor":{"GBP":1,"EUR":1,"USD":1},`, 1),
 		`{"currencies":["USD"],"personal":[],"business":[]}`,
+		// B68.95 — an included-answers figure that is not a count.
+		strings.Replace(lensLadders, `"answers_included":200`, `"answers_included":-2`, 1),
 	} {
 		up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/v1/public/plans" {

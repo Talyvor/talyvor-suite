@@ -74,6 +74,8 @@ export interface LadderPlan {
   by_contract?: boolean
   agents: number
   people: number
+  /** B68.95 — the agent answers a month the plan includes (talyvor-lens B68.94); -1 is no limit, absent when unstated. */
+  answers_included?: number
 }
 
 /** B61.59 — both ladders, each from the smallest plan up, and the currencies they are priced in. */

@@ -190,6 +190,9 @@ type ladderPlan struct {
 	ByContract bool             `json:"by_contract,omitempty"`
 	Agents     int64            `json:"agents"`
 	People     int64            `json:"people"`
+	// AnswersIncluded is the agent answers a month the plan includes (talyvor-lens B68.94); -1 is no limit, absent
+	// when Lens does not state it.
+	AnswersIncluded *int64 `json:"answers_included,omitempty"`
 }
 
 // planLadders is Lens's GET /v1/public/plans: the plans a Personal account chooses from and a Business's, each from
@@ -202,14 +205,15 @@ type planLadders struct {
 }
 
 // readLadders reads the ladders with no credential. ok=false unless both ladders are stated and every plan is whole:
-// an id, a name, counts of -1 or more, and a price of 0 or more in every currency, or none and by contract.
+// an id, a name, counts of -1 or more (agent answers too, where stated), and a price of 0 or more in every currency, or none and by contract.
 func (a *app) readLadders(r *http.Request) (planLadders, bool) {
 	var l planLadders
 	if !a.readPublic(r, "/v1/public/plans", &l) || len(l.Currencies) == 0 || len(l.Personal) == 0 || len(l.Business) == 0 {
 		return planLadders{}, false
 	}
 	for _, p := range append(append([]ladderPlan{}, l.Personal...), l.Business...) {
-		if p.ID == "" || p.Name == "" || p.Agents < -1 || p.People < -1 || (p.ByContract != (p.PriceMinor == nil)) {
+		if p.ID == "" || p.Name == "" || p.Agents < -1 || p.People < -1 || (p.AnswersIncluded != nil && *p.AnswersIncluded < -1) ||
+			(p.ByContract != (p.PriceMinor == nil)) {
 			return planLadders{}, false
 		}
 		for _, c := range l.Currencies {
