@@ -430,6 +430,9 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/chat/invites/open", body: `{"token":"t"}`},                                                             // B68.84
 		{method: http.MethodPost, path: "/api/chat/invites/join", body: `{"token":"t"}`},                                                             // B68.84
 		{method: http.MethodDelete, path: "/api/chat/blocks/x1"},                                                                                     // B68.75
+		{method: http.MethodPost, path: "/api/chat/groups/x1/gifts/challenge", body: `{"total_minor":4,"currency":"EUR","shares":2}`},                // B68.101
+		{method: http.MethodPost, path: "/api/chat/groups/x1/gifts", body: `{"total_minor":4,"currency":"EUR","shares":2}`},                          // B68.101
+		{method: http.MethodPost, path: "/api/chat/gifts/x1/claim"},                                                                                  // B68.101
 		// B22.10 — money between owners.
 		{method: http.MethodPut, path: "/api/agents/x1/handle", body: `{"handle":"acme"}`},
 		{method: http.MethodPost, path: "/api/agents/x1/send", body: `{"to":"@bea","amount_ulxc":1,"memo":""}`},

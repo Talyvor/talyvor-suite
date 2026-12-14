@@ -481,6 +481,11 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/chat/groups/{groupID}/join-requests/{requestID}/decline", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/groups/{groupID}/join-requests/{requestID}/decline", chatSmallBodyMax)), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/invites/open", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/invites/open", chatSmallBodyMax)), http.MethodPost))
 	a.mux.HandleFunc("/api/chat/invites/join", a.requireChatPerson(chatCallsOff(a.chatPost("/v1/chat/invites/join", chatSmallBodyMax)), http.MethodPost))
+	// B68.101 — gift drops in a group for the phone (Lens B68.42), the person's own session only. See chat_gift_drops.go.
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/gifts/challenge", a.requireChatPerson(a.chatGiftDrop(true), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/groups/{groupID}/gifts", a.requireChatPerson(a.chatGiftDrop(false), http.MethodPost))
+	a.mux.HandleFunc("/api/chat/gifts/{dropID}", a.requireChatPerson(a.chatGet("/v1/chat/gifts/{dropID}"), http.MethodGet))
+	a.mux.HandleFunc("/api/chat/gifts/{dropID}/claim", a.requireChatPerson(a.chatQuery(http.MethodPost, "/v1/chat/gifts/{dropID}/claim"), http.MethodPost))
 	// B58.10 — "Hey Taly"'s voice key for a signed-in phone, so the app ships none. See voice_key.go.
 	a.mux.HandleFunc("/api/voice/key", a.requireTenant(a.handleVoiceKey))
 	a.mux.HandleFunc("/api/public/chats/{token}", a.publicChatShare())
