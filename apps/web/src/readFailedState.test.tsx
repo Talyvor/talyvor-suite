@@ -68,31 +68,25 @@ async function underEmptyLens(address: string) {
   return { thrown, own: own(), main: main() }
 }
 
+// B54.47 — one case per address, not one case walking all 81: the walk took 20 s on a loaded CI runner, and the first
+// address paid the cold start inside its 5 s wait. Each case now draws one screen; the floor below counts across them.
+const ADDRESSES = CONSOLE_ROUTES.map((r) => addressOf(r.path))
+const reading = new Set<string>()
+
 describe('B27.12 — every screen says the read failed instead of crashing', () => {
-  it('with Lens answering {} on every read, no screen throws and each shows its read-failed state', async () => {
-    const crashed: string[] = []
-    const silent: string[] = []
-    let reading = 0
-    for (const r of CONSOLE_ROUTES) {
-      const addr = addressOf(r.path)
-      const got = await underEmptyLens(addr)
-      if (got.thrown.length || screen.queryByText('This screen couldn’t be read.')) {
-        crashed.push(`${addr}: ${got.thrown[0] ?? 'caught by the screen boundary'}`)
-      }
-      if (got.own.length) {
-        reading++
-        if (!READ_FAILED.test(got.main)) silent.push(`${addr} (reads ${got.own.join(', ')})`)
-      }
-      vi.restoreAllMocks()
-      cleanup()
-      queryClient.clear()
+  it.each(ADDRESSES)('with Lens answering {} on every read, %s does not throw and shows its read-failed state', async (addr) => {
+    const got = await underEmptyLens(addr)
+    const crashed = got.thrown.length > 0 || screen.queryByText('This screen couldn’t be read.') !== null
+    expect(crashed, `${addr} threw while drawing: ${got.thrown[0] ?? 'caught by the screen boundary'}`).toBe(false)
+    if (got.own.length) {
+      reading.add(addr)
+      expect(READ_FAILED.test(got.main), `${addr} read {} (${got.own.join(', ')}) and did not say the read failed`).toBe(true)
     }
-    expect(crashed, `threw while drawing:\n  ${crashed.join('\n  ')}`).toEqual([])
-    expect(silent, `read {} and did not say the read failed:\n  ${silent.join('\n  ')}`).toEqual([])
-    // FLOOR: the sweep reached the screens that read Lens, not only the ones that read nothing.
-    expect(reading).toBeGreaterThanOrEqual(15)
-    // Slow by nature: it renders every screen in turn, so it grows with the console.
-  }, 60_000)
+  }, 10_000)
+
+  it('FLOOR: the sweep reached the screens that read Lens, not only the ones that read nothing', () => {
+    expect(reading.size).toBeGreaterThanOrEqual(15)
+  })
 
   it('a screen that throws anyway says it could not be read, and Try again draws it again', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
