@@ -22,6 +22,12 @@ const TX = `0x${'ab'.repeat(32)}`
 const move = (over: object) => ({ id: 'wmove_1', agent_id: 'agt_1', route: 'card', sell_minor: 5000, sell_currency: 'GBP', fee_minor: 75,
   buy_minor: 6_255_000, buy_currency: 'USDC', rate: '1.2700', status: 'quoted', expires_at: '2026-11-25T10:00:00Z', created_at: '2026-11-25T09:59:30Z', ...over })
 
+/** What GET …/crypto-requests answers; a test sets it before mockBff. */
+let requestList: object[] = []
+const asked = (over: object) => ({ id: 'cpr_2', token: 'USDC', network: 'base', pay_to: USDC.receive.address, amount_minor: 10_000_000, memo: 'June report',
+  expires_at: '2026-12-02T09:00:00Z', status: 'open', received_minor: 0, remaining_minor: 10_000_000, created_at: '2026-11-25T09:00:00Z',
+  link: 'https://app.talyvor.com/request/cpr_2', uri: 'ethereum:0x1@8453/transfer?address=0x2&uint256=1', ...over })
+
 function mockBff() {
   const calls: { method: string; url: string; body: string; key: string }[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -47,7 +53,8 @@ function mockBff() {
       return json({ id: 'creq_1', token: 'USDC', network: 'base', pay_to: USDC.receive.address, amount_minor: 40_000_000, memo: 'May report', expires_at: '2026-12-02T09:00:00Z',
         status: 'open', received_minor: 0, remaining_minor: 40_000_000, created_at: '2026-11-25T09:00:00Z', link: 'https://app.talyvor.com/pay/creq_1',
         uri: `ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=${USDC.receive.address}&uint256=40000000` }, 201)
-    if (url === '/api/agents/agt_1/crypto-requests') return json({ requests: [] })
+    if (url === '/api/agents/agt_1/crypto-requests') return json({ requests: requestList })
+    if (url === '/api/agents/agt_1/crypto-requests/cpr_2/overpayment') return json(asked({ status: 'overpaid', overpayment: JSON.parse(String(init?.body)).decision }))
     if (url.startsWith('/api/agents/agt_1/wallet/activity'))
       return json({ lines: [
         { entry_id: 'e2', line: 1, at: '2026-11-24T12:00:00Z', account_id: 'acc_c', account_name: 'chain:base', currency: 'USDC', kind: 'chain_deposit', amount_minor: 3_000_000,
@@ -137,6 +144,46 @@ describe('the agent’s wallet: top up, cash out, request, activity, statements'
     expect(JSON.parse(sent[0].body)).toMatchObject({ token: 'USDC', network: 'base', amount_minor: 40_000_000, memo: 'May report' })
     expect(within(link).getByRole('link', { name: 'https://app.talyvor.com/pay/creq_1' })).toBeTruthy()
     expect(within(link).getByRole('img', { name: /^QR code to pay Researcher/ })).toBeTruthy()
+  })
+
+  // B48.26 — on another network the indexer reads, from one payer's address only.
+  it('requests a payment on the network and from the payer the owner chose', async () => {
+    const calls = mockBff()
+    const card = await screen.findByTestId('agent-money-wallet')
+    fireEvent.click(await within(card).findByRole('button', { name: 'Request' }))
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Amount in USDC' }), { target: { value: '12.5' } })
+    fireEvent.change(within(card).getByRole('textbox', { name: 'What it is for' }), { target: { value: 'June report' } })
+    fireEvent.change(within(card).getByRole('combobox', { name: 'Network' }), { target: { value: 'polygon' } })
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Payer’s address (optional)' }), { target: { value: ' 0xBEEF ' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Make the link' }))
+    await within(card).findByTestId('wallet-request-link')
+    expect(JSON.parse(posts(calls, '/api/agents/agt_1/crypto-requests')[0].body)).toMatchObject({ network: 'polygon', amount_minor: 12_500_000, payer_address: '0xBEEF' })
+  })
+
+  // B48.26 — each request says what is left, what came too late, and asks the owner about what was paid over.
+  it('lists part-paid, late and overpaid requests, and keeps the owner’s Refund', async () => {
+    requestList = [
+      asked({ id: 'cpr_1', status: 'partial', received_minor: 4_000_000, remaining_minor: 6_000_000 }),
+      asked({ id: 'cpr_3', status: 'expired', late_minor: 2_000_000 }),
+      asked({ status: 'overpaid', received_minor: 11_000_000, remaining_minor: 0, overpaid_minor: 1_000_000 }),
+    ]
+    const calls = mockBff()
+    const card = await screen.findByTestId('agent-money-wallet')
+    fireEvent.click(await within(card).findByRole('button', { name: 'Request' }))
+    const part = await waitFor(() => {
+      const row = card.querySelector<HTMLElement>('[data-crypto-request="cpr_1"]')
+      if (!row) throw new Error('the requests are not listed yet')
+      return row
+    })
+    expect(within(part).getByTestId('request-standing').textContent).toMatch(/4\.00.*paid,.*6\.00.*left/)
+    const late = card.querySelector('[data-crypto-request="cpr_3"]') as HTMLElement
+    expect(within(late).getByTestId('request-late').textContent).toMatch(/2\.00.*arrived after it expired/)
+    const over = card.querySelector('[data-crypto-request="cpr_2"]') as HTMLElement
+    expect(within(over).getByTestId('request-standing').textContent).toMatch(/1\.00.*paid over/)
+    fireEvent.click(within(over).getByRole('button', { name: 'Refund' }))
+    await waitFor(() => expect(posts(calls, '/api/agents/agt_1/crypto-requests/cpr_2/overpayment')).toHaveLength(1))
+    expect(JSON.parse(posts(calls, '/api/agents/agt_1/crypto-requests/cpr_2/overpayment')[0].body)).toEqual({ decision: 'refund' })
+    requestList = []
   })
 
   it('shows the wallet’s activity, a payment on the chain with its explorer link', async () => {

@@ -20,6 +20,7 @@ export const SHOT_ROUTES: Record<string, string> = {
   '/board/:token': '/board/brd_sample',
   '/share/:token': '/share/shr_sample',
   '/pay/:token': '/pay/inv_sample',
+  '/request/:id': '/request/cpr_sample',
   '/docs/s/:token': '/docs/s/doc_sample',
   '/plan/:token': '/plan/pln_sample_token_0000000000000',
   '/sign-in-with-talyvor': '/sign-in-with-talyvor#request=sir_sample_request_000000&wait=siw_sample_wait_0000000000000000',
