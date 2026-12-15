@@ -149,7 +149,7 @@ export interface LimitRequest {
   id: string
   status: 'pending'
   agent_id: string
-  /** agent: the agent asked through MCP; otherwise the owner's connected assistant filed it */
+  /** agent: the agent asked through MCP; owner: the owner's connected assistant filed a raise (B52.42) */
   filed_by: string
   daily_limit_minor?: number
   currency?: string
@@ -895,6 +895,8 @@ export interface AgentApproval {
   expires_at?: string
   /** The approver agent that approved it within its own limits (Lens B45.28); none when a person decided. */
   approved_by_agent_id?: string
+  /** B52.42 — the connected assistant it was filed through (Lens B52.41): its OAuth client; none when no assistant asked. */
+  connect_client_id?: string
   /** B57.15 — what pays it, with its balance now (Lens B57.11); null on one filed before Lens kept it. */
   paid_from?: ApprovalPaidFrom | null
   /** The approval amount it was above, and the month's budget left after it (null with no monthly limit) (Lens B57.11). */

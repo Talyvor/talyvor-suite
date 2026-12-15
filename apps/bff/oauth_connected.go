@@ -16,8 +16,10 @@ import (
 )
 
 type connectedAssistant struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// ClientID is the assistant's OAuth client, as Lens names it on an approval it filed (connect_client_id, B52.42).
+	ClientID  string    `json:"client_id"`
 	Scopes    []string  `json:"scopes"`
 	Connected time.Time `json:"connected_at"`
 	LastUsed  time.Time `json:"last_used_at"` // zero until the assistant first calls /mcp
@@ -54,7 +56,7 @@ func (a *app) handleConnectedAssistants(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	for _, g := range grants {
-		c := connectedAssistant{ID: g.ID, Name: cmp.Or(g.ClientName, "An assistant"),
+		c := connectedAssistant{ID: g.ID, Name: cmp.Or(g.ClientName, "An assistant"), ClientID: g.ClientID,
 			Scopes: strings.Fields(g.Scope), Connected: g.Created, LastUsed: g.LastUsed, Calls: calls[g.ID]}
 		if a.oauth.db == nil {
 			c.Calls = g.calls

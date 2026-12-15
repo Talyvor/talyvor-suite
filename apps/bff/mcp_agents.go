@@ -4,10 +4,14 @@ package main
 //
 //	send_payment            pays another agent from one of the person's, on a Connect token (Lens B52.4) minted for that
 //	                        agent and this assistant alone: inside the agent's limits Lens pays, above them it files an
-//	                        approval the person signs with their passkey. Prepare-only (BFF_CONNECT_PREPARE_ONLY) pays nothing.
+//	                        approval the person signs with their passkey. Prepare-only (BFF_CONNECT_PREPARE_ONLY) mints the
+//	                        token with payments:prepare, so Lens files the approval and pays nothing (B52.41, B52.42).
+//	pay_invoice             pays a money request made of one of the person's agents, from that agent, on the same kind of
+//	                        token: inside its limits Lens pays it once, above them (or prepare-only) it files the approval
 //	create_agent            an agent with starting limits no higher than the ceiling the person set on Settings → Connect your AI
 //	pause_agent             stops an agent spending; resuming it is the person's, in Talyvor
-//	set_agent_limits        a lower limit applies at once; a higher one is not applied, and the person raises it in Talyvor
+//	set_agent_limits        a lower limit applies at once; a higher one is filed with Lens as a proposal that changes
+//	                        nothing until the person approves it with their passkey on Approvals (B52.42)
 //	get_statement           an agent's statement
 //	list_incoming_requests  the money requests waiting on the person's agents
 //	open_topup              the link to add money in Talyvor: nothing is charged in the chat
@@ -20,7 +24,7 @@ package main
 // paid from the agent's account in that currency (Lens B61.18), and limits are the rules' own (Lens B61.12). Nothing an
 // assistant reads or names is in LXC.
 //
-// Every call but send_payment's is on the person's own Lens credential, as every other tool's is (mcp.go).
+// Every call but send_payment's and pay_invoice's is on the person's own Lens credential, as every other tool's is (mcp.go).
 
 import (
 	"context"
@@ -84,6 +88,13 @@ var mcpAgentTools = []mcpTool{
 			"amount_minor": mcpAgentMinor, "currency": mcpAgentCurrency, "memo": map[string]any{"type": "string", "maxLength": 140}})),
 		required: []string{"idempotency_key", "agent_id", "to_agent_id", "amount_minor", "currency"},
 		run:      (*app).mcpSendPayment},
+	{name: "pay_invoice", title: "Pay a money request", scope: "payments:send", kind: mcpSends,
+		description: "Pays a money request another agent made of one of the person's agents, from list_incoming_requests, from the agent it was " +
+			"made of. Inside the limits the person set for that agent it pays at once; above them it pays nothing and waits for the person " +
+			"to approve it with their passkey in Talyvor.",
+		props:    withIdemKey(map[string]any{"request_id": map[string]any{"type": "string", "description": "The request's id, from list_incoming_requests."}}),
+		required: []string{"idempotency_key", "request_id"},
+		run:      (*app).mcpPayInvoice},
 	{name: "create_agent", title: "Create an agent", scope: "agents:write", kind: mcpWrites,
 		description: "Creates an agent with its own account and starting limits, each no higher than the most the person lets an assistant give a " +
 			"new agent, in the currency that most is set in. It starts with no money: the person funds it in Talyvor.",
@@ -103,9 +114,9 @@ var mcpAgentTools = []mcpTool{
 			return lensCall{method: http.MethodPost, path: lensWorkspacePath(t, "/agents/"+url.PathEscape(id)+"/pause"),
 				body: pauseBody(strings.TrimSuffix("Paused by "+g.ClientName+": "+a.str("reason"), ": "))}, nil
 		}},
-	{name: "set_agent_limits", title: "Lower an agent's limits", scope: "agents:write", kind: mcpWrites,
+	{name: "set_agent_limits", title: "Change an agent's limits", scope: "agents:write", kind: mcpWrites,
 		description: "Lowers one of the person's agents' limits at once, in the currency its limits are held in. A higher limit, or none, " +
-			"is not applied: the person raises it in Talyvor.",
+			"is not applied: it waits until the person approves it with their passkey in Talyvor, at the link this answers.",
 		props: withAgentID(withCurrency(mcpLimitProps)), required: []string{"agent_id", "currency"},
 		run: (*app).mcpSetAgentLimits},
 	{name: "get_statement", title: "Agent statement", scope: "wallets:read", kind: mcpReads,
@@ -218,24 +229,7 @@ func (a *app) mcpSendPayment(ctx context.Context, t tenant, g oauthGrant, args m
 	if err != nil {
 		return nil, err
 	}
-	if a.cfg.connectPrepareOnly {
-		return nil, mcpSaid("Nothing has been paid: this connection does not pay. The person pays from the agent in Talyvor at " + a.cfg.publicBaseURL + "/agents.")
-	}
-	if a.cfg.lensConnectMintKey == "" {
-		log.Printf("bff: mcp send_payment for client %q: LENS_CONNECT_MINT_KEY is unset", g.ClientName)
-		return nil, mcpSaid("Nothing has been paid: Talyvor cannot pay through an assistant just now. The person can pay from the agent in Talyvor.")
-	}
-	// The token pays from this one agent, for this assistant, and Lens refuses it everywhere else (B52.4).
-	// user_id is the person's own Lens user id, which is their workspace's: Lens's provision mints their token with both
-	// the same, the agents they make are owned by it, and Lens mints only for an agent that user owns (B54.13).
-	// UPSTREAM-BINDS-ONLY lensConnectTokenBody: none
-	mintBody, _ := json.Marshal(map[string]any{"workspace_id": t.workspaceID, "user_id": t.workspaceID, "client_id": g.ClientID, "agent_id": agentID, "scopes": []string{"payments:send"}})
-	raw, err := a.lensOK(ctx, tenant{workspaceID: t.workspaceID, token: a.cfg.lensConnectMintKey},
-		lensCall{method: http.MethodPost, path: "/v1/auth/connect-token", body: mintBody})
-	var minted map[string]any
-	if err == nil {
-		err = json.Unmarshal(raw, &minted)
-	}
+	connectToken, err := a.connectToken(ctx, t, g, agentID)
 	if err != nil {
 		return nil, err
 	}
@@ -244,14 +238,83 @@ func (a *app) mcpSendPayment(ctx context.Context, t tenant, g oauthGrant, args m
 	// From the agent's account in the currency, into the other agent's in the same one (Lens B61.18).
 	// UPSTREAM-BINDS-ONLY lensAgentPayBody: amount_ulxc, funding
 	body, _ := json.Marshal(map[string]any{"to_agent_id": to, "amount_minor": amount, "currency": currency, "memo": memo})
-	connectToken, _ := minted["token"].(string)
 	status, raw, err := a.mcpLens(ctx, tenant{workspaceID: t.workspaceID, token: connectToken},
 		lensCall{method: http.MethodPost, path: lensWorkspacePath(t, "/agents/"+url.PathEscape(agentID)+"/pay"), body: body, idempotencyKey: key})
+	return a.connectPaid(status, raw, err, "payment", map[string]any{"amount_minor": amount, "currency": currency})
+}
+
+// mcpPayInvoice pays a money request made of one of the person's agents (B52.42), from that agent, on a Connect token
+// minted for it: Lens pays a request made of the token's own agent only, once per Idempotency-Key (B52.41).
+func (a *app) mcpPayInvoice(ctx context.Context, t tenant, g oauthGrant, args mcpArgs) (map[string]any, error) {
+	key, err := mcpIdempotencyKey(args)
+	if err != nil {
+		return nil, err
+	}
+	id := args.str("request_id")
+	if id == "" || len(id) > 200 {
+		return nil, fmt.Errorf("%w: request_id is required, from list_incoming_requests", errMCPArgs)
+	}
+	list, err := a.moneyRequests(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	// One already accepted is asked again too: Lens answers the payment its Idempotency-Key made, so a retry pays once.
+	var agentID string
+	for _, r := range list {
+		if r["id"] == id && r["to_workspace_id"] == t.workspaceID && (r["status"] == "pending" || r["status"] == "accepted") {
+			agentID, _ = r["to_agent_id"].(string)
+		}
+	}
+	if agentID == "" {
+		return nil, mcpSaid("Nothing has been paid: no request " + id + " waits on the person's agents. list_incoming_requests lists the ones that do.")
+	}
+	connectToken, err := a.connectToken(ctx, t, g, agentID)
+	if err != nil {
+		return nil, err
+	}
+	status, raw, err := a.mcpLens(ctx, tenant{workspaceID: t.workspaceID, token: connectToken},
+		lensCall{method: http.MethodPost, path: lensWorkspacePath(t, "/money-requests/"+url.PathEscape(id)+"/accept"), idempotencyKey: key})
+	return a.connectPaid(status, raw, err, "request", map[string]any{"request_id": id, "agent_id": agentID})
+}
+
+// connectToken mints a token that pays from agentID alone, for this assistant alone, and Lens refuses it everywhere else
+// (B52.4). It carries payments:send; with the prepare-only setting, payments:prepare, on which Lens files an approval for
+// every payment and moves nothing, whatever the agent's rules allow (B52.41).
+func (a *app) connectToken(ctx context.Context, t tenant, g oauthGrant, agentID string) (string, error) {
+	if a.cfg.lensConnectMintKey == "" {
+		log.Printf("bff: mcp payment for client %q: LENS_CONNECT_MINT_KEY is unset", g.ClientName)
+		return "", mcpSaid("Nothing has been paid: Talyvor cannot pay through an assistant just now. The person can pay from the agent in Talyvor.")
+	}
+	scope := "payments:send"
+	if a.cfg.connectPrepareOnly {
+		scope = "payments:prepare"
+	}
+	// user_id is the person's own Lens user id, which is their workspace's: Lens's provision mints their token with both
+	// the same, the agents they make are owned by it, and Lens mints only for an agent that user owns (B54.13).
+	// UPSTREAM-BINDS-ONLY lensConnectTokenBody: none
+	mintBody, _ := json.Marshal(map[string]any{"workspace_id": t.workspaceID, "user_id": t.workspaceID, "client_id": g.ClientID, "agent_id": agentID, "scopes": []string{scope}})
+	raw, err := a.lensOK(ctx, tenant{workspaceID: t.workspaceID, token: a.cfg.lensConnectMintKey},
+		lensCall{method: http.MethodPost, path: "/v1/auth/connect-token", body: mintBody})
+	var minted struct {
+		Token string `json:"token"`
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &minted)
+	}
+	if err == nil && minted.Token == "" {
+		err = errors.New("lens minted no Connect token")
+	}
+	return minted.Token, err
+}
+
+// connectPaid is the assistant's answer to a payment on a Connect token: paid, with what Lens kept as what, or waiting for
+// the person's approval with its link; asked is what the assistant asked, which a waiting answer repeats.
+func (a *app) connectPaid(status int, raw []byte, err error, what string, asked map[string]any) (map[string]any, error) {
 	switch {
 	case err != nil:
 		return nil, err
 	case status >= 500:
-		return nil, fmt.Errorf("lens answered pay %d", status)
+		return nil, fmt.Errorf("lens answered the %s %d", what, status)
 	case status == http.StatusAccepted:
 		var pending struct {
 			ApprovalID string `json:"approval_id"`
@@ -260,9 +323,13 @@ func (a *app) mcpSendPayment(ctx context.Context, t tenant, g oauthGrant, args m
 		if err := json.Unmarshal(raw, &pending); err != nil {
 			return nil, err
 		}
-		// Lens's 202 still names the amount in µLXC: the assistant is answered with the amount it asked for, in its currency.
-		return map[string]any{"status": "pending_approval", "approval_id": pending.ApprovalID, "amount_minor": amount, "currency": currency,
-			"message": pending.Message, "approval_url": a.cfg.publicBaseURL + "/approvals"}, nil
+		// Lens's 202 still names the amount in µLXC: the assistant is answered with what it asked, in its currency.
+		out := map[string]any{"status": "pending_approval", "approval_id": pending.ApprovalID,
+			"message": pending.Message, "approval_url": a.cfg.publicBaseURL + "/approvals"}
+		for k, v := range asked {
+			out[k] = v
+		}
+		return out, nil
 	case status >= 400:
 		return nil, lensRefusal(raw)
 	}
@@ -270,7 +337,7 @@ func (a *app) mcpSendPayment(ctx context.Context, t tenant, g oauthGrant, args m
 	if err := json.Unmarshal(raw, &paid); err != nil {
 		return nil, err
 	}
-	return map[string]any{"status": "paid", "payment": paid}, nil
+	return map[string]any{"status": "paid", what: paid}, nil
 }
 
 func (a *app) mcpCreateAgent(ctx context.Context, t tenant, g oauthGrant, args mcpArgs) (map[string]any, error) {
@@ -331,7 +398,7 @@ func (a *app) mcpCreateAgent(ctx context.Context, t tenant, g oauthGrant, args m
 	described, _ := json.Marshal(map[string]string{"description": purpose})
 	_, err = a.lensOK(ctx, t, lensCall{method: http.MethodPatch, path: path, body: described})
 	if err == nil {
-		_, _, err = a.putAgentLimits(ctx, t, id, currency, true, limits)
+		_, _, _, err = a.putAgentLimits(ctx, t, id, currency, true, limits)
 	}
 	if err != nil {
 		// A new agent's rules are no rules, so one whose limits were not saved stays paused until the person sets them.
@@ -362,25 +429,54 @@ func (a *app) mcpSetAgentLimits(ctx context.Context, t tenant, _ oauthGrant, arg
 			asked[k] = n
 		}
 	}
-	applied, waiting, err := a.putAgentLimits(ctx, t, id, currency, false, asked)
+	applied, waiting, rules, err := a.putAgentLimits(ctx, t, id, currency, false, asked)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]any{"agent_id": id, "currency": currency, "applied": applied, "waiting": waiting}
-	if len(waiting) > 0 {
-		out["message"] = "A higher limit, or none, is not applied from the chat: the person raises it in Talyvor at " + a.cfg.publicBaseURL + "/agents."
+	if len(waiting) == 0 {
+		return out, nil
 	}
+	// B52.42: a raise is filed with Lens as a proposal on the person's own credential. Lens keeps it and changes nothing
+	// until the person approves it on Approvals with their passkey (B52.41), and the rules it holds are the ones in force
+	// now, lowered as above, with only the asked raises changed.
+	for k, n := range waiting {
+		rules[k] = json.RawMessage(strconv.FormatInt(n, 10))
+	}
+	// UPSTREAM-BINDS-ONLY lensRulesProposalBody: none
+	body, _ := json.Marshal(map[string]map[string]json.RawMessage{"rules": rules})
+	raw, err := a.lensOK(ctx, t, lensCall{method: http.MethodPost, path: lensWorkspacePath(t, "/agents/"+url.PathEscape(id)+"/rules/proposals"), body: body})
+	var filed struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &filed)
+	}
+	if err == nil && (filed.ID == "" || filed.Status != "pending") {
+		err = fmt.Errorf("lens filed the raise for agent %s as %s", id, raw)
+	}
+	var said mcpSaid
+	switch {
+	case errors.As(err, &said) && len(applied) > 0:
+		out["message"] = "The lower limits are saved. The higher ones are not: " + string(said)
+		return out, nil
+	case err != nil:
+		return nil, err
+	}
+	link := a.cfg.publicBaseURL + "/approvals"
+	out["proposal_id"], out["approval_url"] = filed.ID, link
+	out["message"] = "The higher limits are not applied yet: they wait until the person approves them with their passkey in Talyvor at " + link + "."
 	return out, nil
 }
 
 // putAgentLimits reads the agent's rules and saves them with each asked limit that is lower than the one it has: zero is
-// no limit, so any limit is lower than none. A higher one, or none, is left as it is and returned as waiting. The limits
-// are in currency's minor units: rules held in another currency are refused, but for first, a new agent's first limits,
-// which are saved in currency.
-func (a *app) putAgentLimits(ctx context.Context, t tenant, agentID, currency string, first bool, asked map[string]int64) (applied, waiting map[string]int64, err error) {
+// no limit, so any limit is lower than none. A higher one, or none, is left as it is and returned as waiting, with the
+// rules as they now are. The limits are in currency's minor units: rules held in another currency are refused, but for
+// first, a new agent's first limits, which are saved in currency.
+func (a *app) putAgentLimits(ctx context.Context, t tenant, agentID, currency string, first bool, asked map[string]int64) (applied, waiting map[string]int64, rules map[string]json.RawMessage, err error) {
 	// Lens's economy.AgentRules as Lens sent them, kept raw: every rule but the lowered limits goes back byte for byte,
 	// including any this BFF does not know, so a limit set from the chat never erases another rule.
-	var rules map[string]json.RawMessage
 	path := lensWorkspacePath(t, "/agents/"+url.PathEscape(agentID)+"/rules")
 	raw, err := a.lensOK(ctx, t, lensCall{method: http.MethodGet, path: path})
 	if err == nil {
@@ -390,7 +486,7 @@ func (a *app) putAgentLimits(ctx context.Context, t tenant, agentID, currency st
 		err = fmt.Errorf("lens answered no rules for agent %s", agentID)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	held := "USD" // rules Lens holds in no currency are in dollars (B61.12)
 	if v, ok := rules["currency"]; ok {
@@ -403,14 +499,14 @@ func (a *app) putAgentLimits(ctx context.Context, t tenant, agentID, currency st
 	case first && held != currency: // a new agent has no limits yet, so its rules move to currency whole
 		rules["currency"] = json.RawMessage(strconv.Quote(currency))
 	case held != currency:
-		return nil, nil, mcpSaid("This agent's limits are held in " + held + ": name them in " + held + ".")
+		return nil, nil, nil, mcpSaid("This agent's limits are held in " + held + ": name them in " + held + ".")
 	}
 	applied, waiting = map[string]int64{}, map[string]int64{}
 	for _, k := range agentLimits {
 		var cur int64 // absent or null is no limit
 		if v, ok := rules[k]; ok {
 			if err := json.Unmarshal(v, &cur); err != nil {
-				return nil, nil, fmt.Errorf("lens answered %s as %s: %w", k, v, err)
+				return nil, nil, nil, fmt.Errorf("lens answered %s as %s: %w", k, v, err)
 			}
 		}
 		n, named := asked[k]
@@ -423,24 +519,30 @@ func (a *app) putAgentLimits(ctx context.Context, t tenant, agentID, currency st
 		}
 	}
 	if len(applied) == 0 {
-		return applied, waiting, nil
+		return applied, waiting, rules, nil
 	}
 	body, _ := json.Marshal(rules)
 	_, err = a.lensOK(ctx, t, lensCall{method: http.MethodPut, path: path, body: body})
-	return applied, waiting, err
+	return applied, waiting, rules, err
 }
 
-func (a *app) mcpIncomingRequests(ctx context.Context, t tenant, _ oauthGrant, _ mcpArgs) (map[string]any, error) {
+// moneyRequests is every request the workspace's agents made and were made (Lens B22.3).
+func (a *app) moneyRequests(ctx context.Context, t tenant) ([]map[string]any, error) {
 	raw, err := a.lensOK(ctx, t, lensCall{method: http.MethodGet, path: lensWorkspacePath(t, "/money-requests")})
 	var list map[string][]map[string]any
 	if err == nil {
 		err = json.Unmarshal(raw, &list)
 	}
+	return list["requests"], err
+}
+
+func (a *app) mcpIncomingRequests(ctx context.Context, t tenant, _ oauthGrant, _ mcpArgs) (map[string]any, error) {
+	list, err := a.moneyRequests(ctx, t)
 	if err != nil {
 		return nil, err
 	}
 	incoming := []map[string]any{}
-	for _, r := range list["requests"] {
+	for _, r := range list {
 		if r["to_workspace_id"] == t.workspaceID && r["status"] == "pending" {
 			incoming = append(incoming, r)
 		}

@@ -518,7 +518,7 @@ export const LENS_BODIES: LensBody[] = [
     file: "apps/bff/mcp_agents.go",
     kind: "map-literal",
     anchor:
-      'json.Marshal(map[string]any{"workspace_id": t.workspaceID, "user_id": t.workspaceID, "client_id": g.ClientID, "agent_id": agentID, "scopes": []string{"payments:send"}})',
+      'json.Marshal(map[string]any{"workspace_id": t.workspaceID, "user_id": t.workspaceID, "client_id": g.ClientID, "agent_id": agentID, "scopes": []string{scope}})',
     upstreamFile: "cmd/lens/connect_token_handler.go",
     upstreamAnchor: "func newConnectTokenMintHandler(authManager *auth.Manager, agents connectAgents) http.HandlerFunc {",
     subject: "lensConnectTokenBody",
@@ -1125,6 +1125,17 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor:
       'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/rules/proposals/{proposalID}/approve", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensRulesProposalApproveBody",
+  },
+  // B52.42 — a raise from a connected assistant, filed for the person's passkey (apps/bff/mcp_agents.go).
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/rules/proposals",
+    file: "apps/bff/mcp_agents.go",
+    kind: "map-literal",
+    anchor: 'json.Marshal(map[string]map[string]json.RawMessage{"rules": rules})',
+    upstreamFile: "cmd/lens/agent_accounts_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/rules/proposals", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensRulesProposalBody",
   },
   // B28.32 — raise one of an agent's limits until a time.
   {

@@ -14,6 +14,7 @@ import { signApproval } from './passkeys'
 import { useDecisionRecord } from './decisionRecord'
 import { PaymentProofSection, TaskSays, stoppedSentence } from './PaymentProof'
 import { networkName } from './AgentWalletActions'
+import { useAssistantName } from './ConnectAI'
 
 // ApprovalSheet.tsx — B57.15: the approval sheet (Pocket w-home+sheet-A, w-home+sheet-L), over the page you are on.
 // ?approval=<id> on any page opens it, for links from pushes and emails, and so does /approvals#approval-<id>, the
@@ -131,6 +132,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   const titleId = useId()
   const keys = useKeys()
   const money = useMoney()
+  const assistant = useAssistantName([a.connect_client_id])(a.connect_client_id)
   const book = useQuery({ queryKey: BOOK_KEY, queryFn: agentBankApi.book })
   const budgetLeft = a.budget_left_after_ulxc ?? null
   const rules = useQuery({ queryKey: rulesKey(a.agent_id), queryFn: () => agentBankApi.rules(a.agent_id), enabled: budgetLeft !== null })
@@ -258,6 +260,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   const facts: { label: React.ReactNode; value: React.ReactNode }[] = []
   // B48.26 — how far Talyvor trusts the agent asking to be paid: its owner's verified name, or that it is not verified.
   if (asked && a.trust) facts.push({ label: 'Who is asking', value: <span data-testid="approval-sheet-trust">{a.trust}</span> })
+  // B52.42 — the connected assistant it was asked through (Lens's connect_client_id).
+  if (assistant) facts.push({ label: 'Asked through', value: <span data-testid="approval-sheet-assistant">{assistant}</span> })
   if (a.over_second_approver_line) facts.push({ label: 'Why it’s asking', value: 'Over the second approver line' })
   else if (a.in_quiet_hours && a.asks_above_ulxc == null) facts.push({ label: 'Why it’s asking', value: 'Started in its quiet hours' })
   else if (a.payee_country_asked && a.asks_above_ulxc == null) facts.push({ label: 'Why it’s asking', value: 'Its payee’s country' })

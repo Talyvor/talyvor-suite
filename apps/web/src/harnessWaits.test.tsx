@@ -195,6 +195,7 @@ const DRAWN_ONLY_WITH: Record<string, { data: string; drawnBy?: string }> = {
   'src/decisionRecord.ts button "Approve"': { data: "an agent's payment waiting for a person, its approval sheet open" },
   'src/mandateAsked.ts button "Review"': { data: 'a mandate waiting for its owner' },
   'src/limitRequest.ts button "Review"': { data: "an agent's request for a higher daily limit waiting for a person" },
+  'src/connectChat.ts button "Review"': { data: "a connected assistant's raise of an agent's limits waiting for a person" },
   'src/phoneKeyWeb.ts button "Add this device"': { data: 'a phone asking to be added' },
   'src/pocketProblems/keys.ts button "Let it approve"': { data: 'a phone asking to be added' },
   'src/secondApproverPicker.ts button "Choose"': { data: 'an Approver or Admin who has signed in' },

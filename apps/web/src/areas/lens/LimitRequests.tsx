@@ -11,10 +11,16 @@ import { DESIGN_ATTR } from '../../pocketPending'
 /** B28.44 — the agents' own requests for a higher daily limit (Lens B28.319), read by Approvals and the sidebar's badge. */
 export const LIMIT_REQUESTS_KEY = ['agent-limit-requests']
 
-/** The requests an agent filed itself through MCP; a proposal the owner's assistant filed is not one of them. */
+/**
+ * The requests an agent filed itself through MCP, and B52.42's raises a connected assistant filed on the owner's behalf
+ * (set_agent_limits): each waits for the owner's passkey here.
+ */
 export function agentLimitRequests(list: { proposals: LimitRequest[] | null } | undefined): LimitRequest[] {
-  return (list?.proposals ?? []).filter((p) => p.filed_by === 'agent' && p.daily_limit_minor && p.currency)
+  return (list?.proposals ?? []).filter((p) => (p.filed_by === 'agent' && p.daily_limit_minor && p.currency) || p.filed_by === 'owner')
 }
+
+/** B52.42 — a raise a connected assistant filed, rather than an agent's own request for a daily limit. */
+const fromAssistant = (r: LimitRequest) => r.filed_by === 'owner'
 
 /** The challenge is read fresh for each approval: Lens signs over the rules in force at that moment. */
 async function approveSigned(r: LimitRequest) {
@@ -49,13 +55,17 @@ export function LimitRequestRow({
       <PocketRow
         wrap
         title={
-          <span className="whitespace-normal">
-            {name} asks for a daily limit of <PocketMoney minor={r.daily_limit_minor ?? 0} currency={r.currency ?? ''} />
-          </span>
+          fromAssistant(r) ? (
+            <span className="whitespace-normal">Raise {name}’s limits</span>
+          ) : (
+            <span className="whitespace-normal">
+              {name} asks for a daily limit of <PocketMoney minor={r.daily_limit_minor ?? 0} currency={r.currency ?? ''} />
+            </span>
+          )
         }
         line={
           <span>
-            “{r.reason}” · asked <span className="font-figure">{formatWhen(r.created_at)}</span>
+            {fromAssistant(r) ? 'Asked through a connected assistant' : `“${r.reason}”`} · asked <span className="font-figure">{formatWhen(r.created_at)}</span>
           </span>
         }
         action={
@@ -104,7 +114,13 @@ function LimitRequestSheet({
       onClose()
       onOutcome({
         ok: true,
-        text: approve ? `Approved. ${name}’s daily limit is now ${figures.minor(daily, currency)}.` : `Declined. ${name}’s daily limit stays as it was.`,
+        text: fromAssistant(r)
+          ? approve
+            ? `Approved. ${name}’s new limits apply now.`
+            : `Declined. ${name}’s limits stay as they were.`
+          : approve
+            ? `Approved. ${name}’s daily limit is now ${figures.minor(daily, currency)}.`
+            : `Declined. ${name}’s daily limit stays as it was.`,
       })
     },
     onError: (err) =>
@@ -146,15 +162,23 @@ function LimitRequestSheet({
             <Face agent={{ id: r.agent_id, name }} size={40} waiting />
             <div className="min-w-0">
               <div id={titleId} className="font-semibold text-ink">
-                {name} asks for a daily limit
+                {fromAssistant(r) ? `Raise ${name}’s limits` : `${name} asks for a daily limit`}
               </div>
-              {r.reason ? <div className="text-caption text-ink-3">“{r.reason}”</div> : null}
+              {fromAssistant(r) ? (
+                <div className="text-caption text-ink-3">Asked through a connected assistant</div>
+              ) : r.reason ? (
+                <div className="text-caption text-ink-3">“{r.reason}”</div>
+              ) : null}
             </div>
           </>
         }
-        amount={<PocketMoney minor={daily} currency={currency} size="sheet" />}
+        amount={fromAssistant(r) ? null : <PocketMoney minor={daily} currency={currency} size="sheet" />}
         facts={facts}
-        only={onlyThePhone ? undefined : `This approves this daily limit only.${signs ? ' Approving asks for your passkey.' : ''}`}
+        only={
+          onlyThePhone
+            ? undefined
+            : `${fromAssistant(r) ? 'This approves these limits only.' : 'This approves this daily limit only.'}${signs ? ' Approving asks for your passkey.' : ''}`
+        }
         actions={
           onlyThePhone ? (
             <>

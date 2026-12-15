@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -77,8 +78,9 @@ func TestConnectDirectoryTestCases(t *testing.T) {
 					t.Errorf("%s (%s): %q answers without %q: %s", c.ID, mode, c.Prompt, s, got)
 				}
 			}
-			if mode == "prepare_only" && lens.count("POST /v1/auth/connect-token") != 0 {
-				t.Errorf("%s: prepare-only minted a token to pay with; Lens calls %v", c.ID, lens.calls)
+			// B52.42: prepare-only mints payments:prepare alone, on which Lens files an approval and pays nothing.
+			if mint, ok := lens.sent["POST /v1/auth/connect-token"]; mode == "prepare_only" && ok && fmt.Sprint(mint["scopes"]) != "[payments:prepare]" {
+				t.Errorf("%s: prepare-only minted a token to pay with: %v", c.ID, mint)
 			}
 		}
 	}
