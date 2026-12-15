@@ -37,7 +37,7 @@ import {
   useKeys,
 } from './AgentBank'
 import { AllowedUpTo, AlwaysAllow } from './AlwaysAllow'
-import { approvalDeclineTo, approvalSheetTo, expiresText } from './ApprovalSheet'
+import { approvalDeclineTo, approvalSheetTo, expiresText, requestAsker } from './ApprovalSheet'
 import { agentBankApi, useAccount, type Agent, type AgentApproval, type PayeeAllowance, type PaymentRequest } from './agentBankApi'
 import { formatDecided } from './format'
 import { signApproval } from './passkeys'
@@ -218,11 +218,23 @@ function Asks({ a, agent, name }: { a: AgentApproval; agent: Agent | undefined; 
   )
 }
 
-/** B48.26 — "<agent> asks to be paid <amount> USDC on <network>", then the trust Talyvor has in the agent asking. */
+/**
+ * B48.26 — "<agent> asks to be paid <amount> USDC on <network>", then the trust Talyvor has in the agent asking. B57.292:
+ * in Pocket, the amount a figure and the network by name ("12.50 USDC on Base"), as w-approvals draws "wants to pay".
+ */
 export function RequestAsks({ a }: { a: AgentApproval }) {
+  const asker = requestAsker(a)
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal" data-testid="approval-payment-request">
-      <span>{a.reason || 'Another Talyvor agent asks to be paid'}</span>
+      <span>
+        {asker ? (
+          <>
+            {asker.who} asks to be paid <Money minor={a.amount_minor ?? 0} currency={a.currency || 'USDC'} /> on {asker.network}
+          </>
+        ) : (
+          a.reason || 'Another Talyvor agent asks to be paid'
+        )}
+      </span>
       {a.trust ? (
         <Chip tone={a.trust.startsWith('Verified') ? 'good' : 'plain'} data-testid="approval-trust">
           {a.trust}

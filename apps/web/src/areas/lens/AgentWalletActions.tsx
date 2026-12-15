@@ -499,7 +499,7 @@ export function WalletCashOut({ agent }: { agent: Agent }) {
   )
 }
 
-const REQUEST_STATUS: Record<CryptoPayRequest['status'], [string, ChipTone]> = {
+export const REQUEST_STATUS: Record<CryptoPayRequest['status'], [string, ChipTone]> = {
   open: ['Waiting', 'wait'],
   partial: ['Part paid', 'wait'],
   paid: ['Paid', 'good'],
@@ -695,15 +695,23 @@ function RequestRow({ agent, r }: { agent: Agent; r: CryptoPayRequest }) {
   )
 }
 
-/** A new request: its link to share, and the QR code a wallet app scans to pay it. */
+/**
+ * A new request: its link to share, and the QR code a wallet app scans to pay it. B57.292 — in Pocket, what it asks for
+ * as P7 draws a quote: the facts in their grey card (Asked for, Network, Expires), the QR code beside them.
+ */
 function RequestLink({ agent, r }: { agent: Agent; r: CryptoPayRequest }) {
   return (
     <div className="flex flex-col gap-3 wide:flex-row wide:items-start" data-testid="wallet-request-link" role="status">
       <QrOf text={r.uri} label={`QR code to pay ${agent.name} ${r.memo}`} />
-      <div className="grid min-w-0 gap-2">
-        <p className="text-ink">
-          Share this link, or have the payer scan the code. It asks for <Money minor={r.amount_minor} currency="USDC" /> on {networkName(r.network)}.
-        </p>
+      <div className="grid min-w-0 flex-1 gap-2">
+        <Facts
+          facts={[
+            { label: 'Asked for', value: <Money minor={r.amount_minor} currency="USDC" /> },
+            { label: 'Network', value: networkName(r.network) },
+            { label: 'Expires', value: <span className="font-figure">{formatWhen(r.expires_at)}</span> },
+          ]}
+        />
+        <p className="text-ink">Share this link, or have the payer scan the code.</p>
         <div className="flex flex-wrap items-center gap-2">
           <a href={r.link} target="_blank" rel="noreferrer" className={`min-w-0 break-all font-figure text-body text-ink ${inlineLink}`}>
             {r.link}

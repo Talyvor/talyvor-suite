@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { Card, Eyebrow, Facts, Money } from '@talyvor/ui/pocket'
+import { Card, Chip, Eyebrow, Facts, Money } from '@talyvor/ui/pocket'
 
 import { useDocumentTitle } from '../../documentTitle'
 import { ApiError } from '../../lib/api'
 import { SiteFooter, SiteHeader } from '../../components/SiteChrome'
 import { CopyButton } from '../chat/CopyButton'
 import { QrCode } from '../lens/AgentMoneyWallet'
-import { networkName } from '../lens/AgentWalletActions'
+import { REQUEST_STATUS, networkName } from '../lens/AgentWalletActions'
 import { formatWhen } from '../lens/format'
 import type { CryptoPayRequest } from '../lens/agentBankApi'
 
@@ -15,7 +15,9 @@ import type { CryptoPayRequest } from '../lens/agentBankApi'
 // OUTSIDE the AuthGate (App.tsx) for the same reason as an invoice's pay page: the payer may have no account here. Lens
 // answers only what to pay, where, and whether it is still due — never whose agent asks — so the page shows the amount
 // left, the network and the address, and the QR code a wallet app scans (its EIP-681 URI asks for what is left).
-// Drawn in Pocket, as the invoice's pay page is (design/pocket s-pay-invoice): the request as a white card.
+// Drawn in Pocket, as the invoice's pay page is (design/pocket s-pay-invoice). B57.292: the request as its white card —
+// what it is for and the amount asked on one line, when it expires under them, then how far it is paid — and, while it
+// is due, how to pay it in a card of its own, as s-pay-invoice's "Pay by transfer": the QR code, the address and Copy.
 
 async function readRequest(id: string): Promise<CryptoPayRequest> {
   const path = `/api/public/crypto-requests/${encodeURIComponent(id)}`
@@ -56,45 +58,56 @@ function Body({ id }: { id: string }) {
     'Paid, thank you'
   )
   const facts = [
-    { label: 'Asked for', value: <Money minor={r.amount_minor} currency={r.token} /> },
     ...(r.received_minor > 0 ? [{ label: 'Paid so far', value: <Money minor={r.received_minor} currency={r.token} /> }] : []),
     ...(due(r) ? [{ label: 'Left to pay', value: <span data-testid="request-left"><Money minor={r.remaining_minor} currency={r.token} /></span> }] : []),
     { label: 'Token', value: r.token },
     { label: 'Network', value: network },
-    { label: r.status === 'expired' ? 'Expired' : 'Expires', value: <span className="font-figure">{formatWhen(r.expires_at)}</span> },
   ]
+  const [stands, tone] = REQUEST_STATUS[r.status]
   return (
     <>
       <Eyebrow>A request to be paid</Eyebrow>
       <h1 className="mt-3 font-display text-display-1 font-extrabold text-ink" data-testid="request-headline">
         {headline}
       </h1>
-      {r.memo ? <p className="mt-3 max-w-2xl whitespace-pre-wrap text-reading text-ink-2">{r.memo}</p> : null}
 
       <Card tone="white" className="mt-4" data-testid="request-page">
-        <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
-          {due(r) ? <QrCode text={r.uri} label={`QR code to pay ${r.memo || 'this request'}`} className="h-48 w-48" /> : null}
-          <div className="grid min-w-0 flex-1 gap-3">
-            <Facts facts={facts} />
-            {due(r) ? (
-              <>
-                <div className="grid gap-1">
-                  <span className="text-micro font-semibold text-ink-3">Pay to</span>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-all font-figure text-body text-ink" data-testid="request-pay-to">
-                      {r.pay_to}
-                    </span>
-                    <CopyButton text={r.pay_to} label="Copy the address" />
-                  </span>
-                </div>
-                <p className="text-body text-ink-2">
-                  Scan the code with your wallet app, or send {r.token} on {network} to this address. Money sent on another network is lost.
-                </p>
-              </>
-            ) : null}
-          </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <b className="min-w-0 whitespace-pre-wrap text-reading font-bold text-ink">{r.memo || 'A request to be paid'}</b>
+            <Chip tone={tone} data-testid="request-status">
+              {stands}
+            </Chip>
+          </span>
+          <b className="font-figure text-pocket-balance-sm font-extrabold text-ink" data-testid="request-asked">
+            <Money minor={r.amount_minor} currency={r.token} />
+          </b>
         </div>
+        <p className="text-body text-ink-3">
+          {r.status === 'expired' ? 'Expired' : 'Expires'} <span className="font-figure">{formatWhen(r.expires_at)}</span>
+        </p>
+        <Facts className="mt-3" facts={facts} />
       </Card>
+
+      {due(r) ? (
+        <Card className="mt-4 grid content-start gap-3" data-testid="request-pay">
+          <h2 className="font-display text-head font-bold text-ink">Pay to</h2>
+          <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
+            <QrCode text={r.uri} label={`QR code to pay ${r.memo || 'this request'}`} className="h-48 w-48" />
+            <div className="grid min-w-0 flex-1 content-start gap-3">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 break-all font-figure text-body text-ink" data-testid="request-pay-to">
+                  {r.pay_to}
+                </span>
+                <CopyButton text={r.pay_to} label="Copy the address" />
+              </span>
+              <p className="text-body text-ink-2">
+                Scan the code with your wallet app, or send {r.token} on {network} to this address. Money sent on another network is lost.
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
     </>
   )
 }
