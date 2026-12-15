@@ -5,7 +5,7 @@ import { COMPANY_AGENTS, cast, seat, seatKey } from '../src/plans.ts'
 import type { PublicPlan } from '../src/lens.ts'
 import { pastAgentsVerdict } from '../src/pricing.ts'
 import { notThePlansRefusal, seatsRefusal } from '../src/seats.ts'
-import { type Scenario, journeyFor } from '../src/scenarios.ts'
+import { type Scenario, includedUsageWrong, journeyFor } from '../src/scenarios.ts'
 
 const s = (id: string, more: Partial<Scenario> = {}): Scenario => ({ id, title: id, owner: 'talyvor-lens', run: async () => ({ pass: true, detail: '' }), ...more })
 
@@ -169,5 +169,20 @@ describe('the fees Lens states (B35.7)', () => {
     expect(keptOf(70_000, fees.services_take_bps)).toBe(66_500)
     expect(keptOf(50_000, fees.market_take_bps)).toBe(42_500)
     expect(keptOf(33_333, fees.market_take_bps)).toBe(28_333)
+  })
+})
+
+describe('each plan card’s included usage, as Lens states it (B17.451)', () => {
+  const stated = [
+    { id: 'plus', usd_cents: 2000, included_ulxc: 170_820_000 },
+    { id: 'pro', usd_cents: 10000, included_ulxc: 864_900_000 },
+    { id: 'max', usd_cents: 20000, included_ulxc: 1_732_500_000 },
+  ]
+
+  it('passes the cards in dollars at the peg, as B61.14 draws them, and names a card that shows another figure', () => {
+    expect(includedUsageWrong(stated, { plus: '$17.08', pro: '$86.49', max: '$173.25' }, 0.1)).toEqual([])
+    expect(includedUsageWrong(stated, { plus: '$17.08', pro: '$96.80', max: '$173.25' }, 0.1)).toEqual([
+      'pro shows "$96.80", Lens states $86.49 (864900000 µLXC)',
+    ])
   })
 })

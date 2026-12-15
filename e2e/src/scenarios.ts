@@ -13,7 +13,7 @@ import type { SpendCap } from './budget.ts'
 import { CapReached, worstInputTokens } from './budget.ts'
 import { currencyConvertMargin } from './currencyConvert.ts'
 import { moneyAccounts } from './moneyAccounts.ts'
-import type { Fees, LedgerRow, LensClient, SyntheticUser } from './lens.ts'
+import type { Fees, LedgerRow, LensClient, PricedPlan, SyntheticUser } from './lens.ts'
 import { percent, platformFeeBPS } from './fees.ts'
 import {
   type CatalogModel,
@@ -69,7 +69,7 @@ import { mandateAsked } from './mandateAsked.ts'
 import { limitRequest } from './limitRequest.ts'
 import { moneyMandates } from './moneyMandates.ts'
 import { BillingPlanCard, DocsPage, FeaturesScreen, type LoggingPolicy, TrackScreen, subscribeWithTestCard, tryConversion, tryTare } from './screens.ts'
-import { ACTION_TIMEOUT_MS, agentApproval, agentWalletsEmpty, agentApprovalPush, spendNoticePush, approvalsBadge, approvalsInbox, approveAlwaysAllow, chatApprovalFaceID, chatLaunchAgent, chatAskAbove, chatForecastAnswer, agentRunsOutDate, chatSafeToSpend, homeDailyBriefing, chatLiveStatement, chatPaidBy, chatAgentTask, chatScheduledPrompt, chatCardFreeze, chatStatement, chatRecentCalls, chatPlainRule, chatWalletAlerts, chatWalletButtons, agentArchive, agentBalanceStored, agentHourlyLimit, agentLimit, agentLimitBoost, agentModelLimit, agentOpenFund, agentPauseAll, agentPayeeDailyCap, agentPayeeLists, agentRequestRate, agentRuleSimulator, agentRulesRollback, agentRuleTemplate, agentSpendQuestion, billingReturnPages, companyPayment, ledgerReadsCorrectly, marketplaceSale, spendPlainWords, spendPlatformFee, statementReconciles, walletCurrency, walletFirstNav, sidebarUnnamedWorkspace, walletHome, walletOnboarding } from './bank.ts'
+import { ACTION_TIMEOUT_MS, agentApproval, agentWalletsEmpty, agentApprovalPush, spendNoticePush, approvalsBadge, approvalsInbox, approveAlwaysAllow, chatApprovalFaceID, chatLaunchAgent, chatAskAbove, chatForecastAnswer, agentRunsOutDate, chatSafeToSpend, homeDailyBriefing, chatLiveStatement, chatPaidBy, chatAgentTask, chatScheduledPrompt, chatCardFreeze, chatStatement, chatRecentCalls, chatPlainRule, chatWalletAlerts, chatWalletButtons, agentArchive, agentBalanceStored, agentHourlyLimit, agentLimit, agentLimitBoost, agentModelLimit, agentOpenFund, agentPauseAll, agentPayeeDailyCap, agentPayeeLists, agentRequestRate, agentRuleSimulator, agentRulesRollback, agentRuleTemplate, agentSpendQuestion, billingReturnPages, companyPayment, ledgerReadsCorrectly, marketplaceSale, spendPlainWords, spendPlatformFee, statementReconciles, walletCurrency, walletFirstNav, sidebarUnnamedWorkspace, walletHome, usdShown, walletOnboarding } from './bank.ts'
 import { chatMoneyRequests, marketAbuse, marketAgentCommitment, marketAgentMCP, marketBillRefund, marketJournal, marketOffers, marketPayout, marketRent, marketTrial, marketPayoutConnect, marketHeldSeller, marketReview, marketTakedown, walletCard, walletCardPurchase, walletCashOut, walletEscrow, walletLoan, walletLoanDefault, walletLoanRepay, walletPots, walletGiveBack, walletRecurring, walletRequest, walletSendRefund } from './trade.ts'
 import type { Inventory } from './coverage.ts'
 import { apiKeyRevoke, byokAddon, chatConnectors, chatDocsPage, chatExportImport, chatFileBug, chatShareLink, chatToolGuard, chatTrackIssue, docsShareCollab, docsTeamGrant, docsTools, lensConvert, mcpBodyBounded, patternMiningSwitch, providerKeys, requestBodyBounded, sessionSignOut, trackProject, trackSearchCycleBoard, trackWorkspaceRestore, walletFX, wrongAnswerStored } from './surface.ts'
@@ -4172,14 +4172,25 @@ export function trackEnter(seed: number): Scenario {
 /**
  * B28.5 — each card on /plans shows the usage its plan includes this month, and that figure is the one Lens's
  * public plans read states (talyvor-lens B28.439) — what a new subscriber is granted. No figure is typed in
- * here: the card's text is read back to µLXC and held to Lens's.
+ * here: Lens's µLXC is held to the card's text in dollars at Lens's peg (B17.451).
  */
+/**
+ * B17.451 — the cards a plan card shows that are not Lens's figure. Since B61.14 a card draws its included usage in dollars
+ * alone, at Lens's peg (apps/web money.tsx), so Lens's µLXC is held to the card as the screens show it.
+ */
+export function includedUsageWrong(stated: readonly PricedPlan[], shown: Record<string, string>, usdPerLXC: number): string[] {
+  return stated.flatMap((p) => {
+    const want = usdShown(p.included_ulxc, usdPerLXC)
+    return shown[p.id] === want ? [] : [`${p.id} shows "${shown[p.id]}", Lens states ${want} (${p.included_ulxc} µLXC)`]
+  })
+}
+
 export function plansIncludedUsage(): Scenario {
   return {
     id: 'plans-included-usage',
     owner: 'talyvor-suite',
     items: ['B28.5', 'B28.439'],
-    title: 'each plan card shows the LXC of usage it includes this month, as Lens states it',
+    title: 'each plan card shows the usage it includes this month, in dollars at Lens’s peg, as Lens states it',
     run: async (ctx) => {
       const stated = await ctx.env.lens.plans()
       if (stated === null) throw new CannotTest('Lens sells no plan on this deployment, so it states no included usage')
@@ -4193,11 +4204,7 @@ export function plansIncludedUsage(): Scenario {
         await page.close()
       }
       ctx.evidence.push({ note: `Lens: ${stated.map((p) => `${p.id} ${p.included_ulxc} µLXC`).join(', ')}; /plans: ${JSON.stringify(shown)}` })
-      const wrong = stated.flatMap((p) => {
-        const m = /^([\d,]+(?:\.\d+)?) LXC$/.exec(shown[p.id])
-        const ulxc = m ? Math.round(Number(m[1].replaceAll(',', '')) * 1e6) : NaN
-        return ulxc === p.included_ulxc ? [] : [`${p.id} shows "${shown[p.id]}", Lens states ${p.included_ulxc} µLXC`]
-      })
+      const wrong = includedUsageWrong(stated, shown, await ctx.env.lens.usdPerLXC())
       return wrong.length === 0
         ? { pass: true, detail: `every plan card shows Lens's figure: ${stated.map((p) => `${p.id} ${shown[p.id]}`).join(', ')}` }
         : { pass: false, detail: `/plans: ${wrong.join('; ')}` }
