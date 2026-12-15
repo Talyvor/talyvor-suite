@@ -213,7 +213,7 @@ export const LAUNCH_CANNOT_PLAY: Readonly<Record<string, string>> = {
     'wallet-send-refund',
   ].map((id) => [id, LXC_PARKED])),
   ...Object.fromEntries([
-    'agent-cards', 'agent-wallet-kinds', 'batch-approval-pays-once', 'coach-week', 'invoices-screen', 'money-layer-contract', 'pay-screen',
+    'agent-cards', 'agent-wallet-kinds', 'batch-approval-pays-once', 'coach-week', 'money-layer-contract', 'pay-screen',
     'pocket-10', 'wallet-statements',
   ].map((id) => [id, NEEDS_STRIPE_FORM])),
 }
