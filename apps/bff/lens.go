@@ -676,12 +676,14 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/agents/{id}/smart-account", a.requireTenant(a.handleAgentSmartAccount))
 	a.mux.HandleFunc("/api/agents/{id}/crypto-sends", a.requireTenant(a.handleCryptoSends))
 	a.mux.HandleFunc("/api/agents/{id}/crypto-sends/quote", a.requireTenant(a.handleCryptoSendQuote))
+	a.mux.HandleFunc("/api/agents/{id}/crypto-batches", a.requireTenant(a.handleCryptoBatches)) // B48.57
 	a.mux.HandleFunc("/api/agents/{id}/crypto-sends/{sid}/approve", a.requireTenant(a.handleCryptoSendApprove))
 	a.mux.HandleFunc("/api/agents/{id}/crypto-sends/{sid}/decline", a.requireTenant(a.handleCryptoSendDecline))
 	// B48.50 — ENS names, the saved address book, and the owner's passkey on their send and their yes (Lens B48.49).
 	// …/crypto-sends/challenge, as the phone calls it, overlaps /api/agents/approvals/{id}/challenge, and the mux refuses
 	// both. Every other five-segment /api/agents route is more specific than this one, which answers only that path and
-	// B48.44's …/wallet-moves/{mid}, and is the same 404 as before for anything else (crypto_sends.go).
+	// B48.44's …/wallet-moves/{mid} and B48.57's …/crypto-batches/{challenge or bid}, and is the same 404 as before for
+	// anything else (crypto_sends.go).
 	a.mux.HandleFunc("/api/agents/{id}/{kind}/{action}", a.cryptoSendChallengeOrNotFound)
 	a.mux.HandleFunc("/api/agents/{id}/crypto-sends/{sid}/approve/challenge", a.requireTenant(a.handleCryptoSendApproveChallenge))
 	a.mux.HandleFunc("/api/crypto-addresses", a.requireTenant(a.handleCryptoAddresses))

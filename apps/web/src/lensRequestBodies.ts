@@ -1626,6 +1626,18 @@ export const LENS_BODIES: LensBody[] = [
       "answerBody := func(w http.ResponseWriter, req *http.Request) (testMinor int64, a *passkey.Assertion, ok bool) {",
     subject: "lensCryptoSendApproveBody",
   },
+  // B48.57 — many sends signed once, each line its own send (Lens B48.13): the challenge and the batch carry one body.
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/crypto-batches",
+    file: "apps/bff/crypto_sends.go",
+    kind: "anon-struct",
+    fn: "func cryptoBatchBody(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/agent_crypto_sends_handler.go",
+    upstreamAnchor:
+      "batchBody := func(w http.ResponseWriter, req *http.Request) (economy.CryptoBatchRequest, *passkey.Assertion, bool) {",
+    subject: "lensCryptoBatchBody",
+  },
   // B48.50 — the owner's saved addresses (Lens B48.49), which a send names instead of the 0x address.
   {
     route: "POST /v1/workspaces/{wsID}/crypto-addresses",
