@@ -177,7 +177,7 @@ function LimitRequestSheet({
         only={
           onlyThePhone
             ? undefined
-            : `${fromAssistant(r) ? 'This approves these limits only.' : 'This approves this daily limit only.'}${signs ? ' Approving asks for your passkey.' : ''}`
+            : `${fromAssistant(r) ? 'This approves these changes only.' : 'This approves this daily limit only.'}${signs ? ' Approving asks for your passkey.' : ''}`
         }
         actions={
           onlyThePhone ? (

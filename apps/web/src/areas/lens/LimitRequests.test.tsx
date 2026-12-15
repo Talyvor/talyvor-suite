@@ -135,7 +135,7 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     const sheet = await screen.findByRole('dialog', { name: 'Raise Researcher’s limits' })
     expect(await within(sheet).findByText('Daily limit $20.00 → $90.00')).toBeInTheDocument()
     expect(within(sheet).getByText('Monthly limit $100.00 → none')).toBeInTheDocument()
-    expect(within(sheet).getByText(/This approves these limits only\. Approving asks for your passkey\./)).toBeInTheDocument()
+    expect(within(sheet).getByText(/This approves these changes only\. Approving asks for your passkey\./)).toBeInTheDocument()
     expect(calls.map((c) => c.url)).toEqual(['/api/agents/agt_1/limit-requests/rprop_2/challenge'])
     expect(get).not.toHaveBeenCalled()
 

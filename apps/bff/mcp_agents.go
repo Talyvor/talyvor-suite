@@ -337,6 +337,9 @@ func (a *app) connectPaid(status int, raw []byte, err error, what string, asked 
 	if err := json.Unmarshal(raw, &paid); err != nil {
 		return nil, err
 	}
+	if a.cfg.connectPrepareOnly { // Lens files an approval for every payment on a payments:prepare token (B52.41)
+		log.Printf("bff: SECURITY: Lens paid a %s on a payments:prepare Connect token, which must only file an approval: %s", what, raw)
+	}
 	return map[string]any{"status": "paid", what: paid}, nil
 }
 
