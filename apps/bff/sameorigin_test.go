@@ -335,6 +335,8 @@ func everyMutatingRoute() []mutatingRoute {
 		{method: http.MethodPost, path: "/api/money/devices", body: `{"platform":"ios","name":"n","public_key":"p","challenge":"c","signature":"s","attestation":"a"}`},
 		{method: http.MethodPost, path: "/api/money/devices/x1/revoke", body: `{}`},
 		{method: http.MethodPost, path: "/api/money/permission-mandates/x1/revoke", body: `{}`}, // B41.15
+		// B41.14
+		{method: http.MethodPut, path: "/api/money/assistant-limits", body: `{"client":"chat","currency":"GBP","per_day_minor":100}`},
 		{method: http.MethodPost, path: "/api/money/devices/x1/push-token", body: `{"push_token":"t"}`},
 		{method: http.MethodPost, path: "/api/money/lockdown", body: `{"device_ids":["x1"],"reason":"lost phone"}`}, // B28.68
 		{method: http.MethodPost, path: "/api/money/lockdown/lift", body: `{}`},

@@ -156,6 +156,11 @@ const BODIES: Record<string, unknown> = {
       { kind: 'passkey', id: 'cred_1', name: 'MacBook', may: 'sign approvals and mandates', created_at: '2026-09-01T09:00:00Z', last_used_at: null, expires_at: null, status: 'active', revoke: '' },
     ],
   },
+  // B41.14 — limits per assistant, on Keys: Claude capped at £200 a day, half of it prepared today.
+  '/api/money/assistant-limits': {
+    clients: [{ client: 'chat', name: 'Talyvor Chat' }, { client: 'voice', name: 'Voice' }, { client: 'mcp:tlv_oc_claude', name: 'Claude' }],
+    limits: [{ client: 'mcp:tlv_oc_claude', name: 'Claude', currency: 'GBP', per_day_minor: 20000, prepared_today_minor: 10000, updated_at: '2026-10-23T09:00:00Z' }],
+  },
   // B40.35 — a payee and a permission mandate an assistant asked for over /mcp, waiting for the person.
   '/api/money/assistant-requests': {
     requests: [

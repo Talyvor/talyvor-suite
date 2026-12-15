@@ -373,6 +373,7 @@ describe('W1.1.5 — the screen has a shape a reader can navigate', () => {
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby') && document.getElementById(r.getAttribute('aria-labelledby')!)?.textContent)).toEqual([
       'The keys that exist',
       'What may act for this workspace',
+      'Limits per assistant',
     ])
   })
 })

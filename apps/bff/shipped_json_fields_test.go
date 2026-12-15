@@ -56,6 +56,7 @@ var builtByThisService = map[string]string{
 	"mcpError":             "the JSON-RPC error inside an mcpResponse, built by mcpErr (B40.7)",
 	"assistantDraft":       "a payee or mandate an assistant asked for, kept for the person to confirm, built in keepDraft (B40.35)",
 	"connectedAssistant":   "one assistant the person connected, listed by handleConnectedAssistants from its grant (B40.8)",
+	"assistantClient":      "one assistant the Keys page may cap, listed by handleMoneyAssistantLimits from its grant (B41.14)",
 	"connectCeiling":       "the most an assistant may give a new agent, set and read back on Settings → Connect your AI (B52.6)",
 	"assistantCall":        "one tool call of a connected assistant, built in auditToolCall and read back for Settings (B52.3)",
 	"chatTool":             "a Lens MCP tool Chat may offer a model, rebuilt from Lens's tools/list in handleChatTools (B28.349)",
