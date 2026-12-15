@@ -1336,6 +1336,9 @@ export class PayeeDesk {
     return { ...run, status: 'funded', funded_minor: a.amount_minor }
   }
 
+  /** B17.615 — whether workspace `ws` accepted `capability`'s terms (stub-terms.ts), as Lens's terms gate asks. */
+  termsAccepted: (ws: string, capability: string) => boolean = () => true
+
   /** B56.28 — each posting as a statement line, for an account statement kept elsewhere (stub-launch.ts). */
   onLine: (accountID: string, l: { entry_id: string; line: number; at: string; kind: string; amount_minor: number; funding: string; state: string; partner_ref?: string; counterparty?: string }) => void = () => {}
 
@@ -1969,6 +1972,11 @@ export class PayeeDesk {
         }
         return this.json(res, refused.status, { error: refused.error }), true
       }
+    }
+    // B17.615 — Lens posts the issuer's acceptance_fee under merchant_acceptance (B56.21): until the issuer's workspace
+    // accepted its terms, the payment is refused 403 and nothing moves.
+    if (!this.termsAccepted(inv.workspace_id, 'merchant_acceptance')) {
+      return this.json(res, 403, { error: 'Accepting payments from agents as a business needs its terms accepted before it is used: this workspace has not accepted version 1 of them. Read them and accept them, then try again' }), true
     }
     // STUB_BREAK=invoice-paid-unmoved — the payer holds what is due, and the invoice is marked paid, but no account moves.
     if (!this.broken('invoice-paid-unmoved')) {
