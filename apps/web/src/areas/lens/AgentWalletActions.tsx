@@ -513,26 +513,55 @@ const EXPIRES: { days: number; name: string }[] = [
   { days: 30, name: 'In 30 days' },
 ]
 
-/** Ask to be paid USDC into the agent's wallet: a link and a QR code anyone can pay, then the requests and where they stand. */
-export function WalletRequest({ agent }: { agent: Agent }) {
+/** B48.26 — the networks Lens's chain indexer can read a payment on (LENS_CHAIN_INDEX), by the names people know. */
+export const REQUEST_NETWORKS: Record<string, string> = {
+  base: 'Base',
+  'base-sepolia': 'Base Sepolia',
+  ethereum: 'Ethereum',
+  arbitrum: 'Arbitrum',
+  optimism: 'Optimism',
+  polygon: 'Polygon',
+}
+
+/** A network by its name: "Base" for base; one Talyvor does not name stays as Lens says it. */
+export const networkName = (n: string) => REQUEST_NETWORKS[n.toLowerCase()] ?? n
+
+/**
+ * Ask to be paid USDC into the agent's wallet: a link and a QR code anyone can pay, then the requests and where they
+ * stand. B48.26: on the wallet's own network or another the indexer reads, optionally from one payer's address only (a
+ * Talyvor agent's is asked in its owner's approvals), and each request with what is left, what was paid over (Refund or
+ * Keep) and what came after it expired.
+ */
+export function WalletRequest({ agent, network: walletNetwork }: { agent: Agent; network?: string }) {
   const qc = useQueryClient()
   const [amount, setAmount] = useState('')
   const [memo, setMemo] = useState('')
   const [days, setDays] = useState(7)
+  const [network, setNetwork] = useState((walletNetwork || 'base').toLowerCase())
+  const [payer, setPayer] = useState('')
   const [key, setKey] = useState(newMoveKey)
   const minor = usdcMinorOf(amount)
+  const networks = network in REQUEST_NETWORKS ? Object.keys(REQUEST_NETWORKS) : [network, ...Object.keys(REQUEST_NETWORKS)]
   const list = useQuery({ queryKey: cryptoRequestsKey(agent.id), queryFn: () => agentWalletApi.requests(agent.id) })
   const ask = useMutation({
     mutationFn: () =>
       agentWalletApi.request(
         agent.id,
-        { token: 'USDC', network: 'base', amount_minor: minor ?? 0, memo: memo.trim(), expires_at: new Date(Date.now() + days * 86_400_000).toISOString() },
+        {
+          token: 'USDC',
+          network,
+          amount_minor: minor ?? 0,
+          memo: memo.trim(),
+          expires_at: new Date(Date.now() + days * 86_400_000).toISOString(),
+          ...(payer.trim() ? { payer_address: payer.trim() } : {}),
+        },
         key,
       ),
     onSuccess: () => {
       setKey(newMoveKey())
       setAmount('')
       setMemo('')
+      setPayer('')
     },
     onSettled: () => qc.invalidateQueries({ queryKey: cryptoRequestsKey(agent.id) }),
   })
@@ -547,16 +576,31 @@ export function WalletRequest({ agent }: { agent: Agent }) {
           <Field label="What it is for">
             <Input placeholder="What the payer sees" value={memo} onChange={(e) => setMemo(e.target.value)} />
           </Field>
+          <Field label="Network">
+            <Select value={network} onChange={(e) => setNetwork(e.target.value)}>
+              {networks.map((n) => (
+                <option key={n} value={n}>
+                  {networkName(n)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Expires">
+            <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
+              {EXPIRES.map((x) => (
+                <option key={x.days} value={x.days}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
-        <Field label="Expires">
-          <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
-            {EXPIRES.map((x) => (
-              <option key={x.days} value={x.days}>
-                {x.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="grid gap-1">
+          <Field label="Payer’s address (optional)">
+            <Input placeholder="0x…" spellCheck={false} autoComplete="off" value={payer} onChange={(e) => setPayer(e.target.value)} />
+          </Field>
+          <p className="text-caption text-ink-3">Only payments from this address count. If it is a Talyvor agent’s, its owner is asked to approve.</p>
+        </div>
         <div>
           <Button type="submit" disabled={ask.isPending} disabledReason={minor !== null && memo.trim() ? undefined : 'Type an amount and what it is for first'}>
             {ask.isPending ? 'Making the link…' : 'Make the link'}
@@ -574,26 +618,79 @@ export function WalletRequest({ agent }: { agent: Agent }) {
         ) : requests.length === 0 ? (
           <p className="text-body text-ink-3">{agent.name} has not asked to be paid yet.</p>
         ) : (
-          requests.map((r) => (
-            <div key={r.id} data-crypto-request={r.id} className="border-t border-line first:border-t-0">
-              <Row
-                wrap
-                title={r.memo || 'A request to be paid'}
-                line={
-                  <span className="inline-flex flex-wrap items-center gap-2">
-                    <Chip tone={REQUEST_STATUS[r.status][1]}>{REQUEST_STATUS[r.status][0]}</Chip>
-                    <span>
-                      Expires <span className="font-figure">{formatWhen(r.expires_at)}</span>
-                    </span>
-                    <CopyButton text={r.link} label="Copy the link" />
-                  </span>
-                }
-                amount={<Money minor={r.amount_minor} currency="USDC" />}
-              />
-            </div>
-          ))
+          requests.map((r) => <RequestRow key={r.id} agent={agent} r={r} />)
         )}
       </section>
+    </div>
+  )
+}
+
+/** B48.26 — where a request stands beyond its chip: what is left, what was paid over, what came too late. */
+function standing(r: CryptoPayRequest): React.ReactNode {
+  if (r.status === 'partial')
+    return (
+      <>
+        <Money minor={r.received_minor} currency="USDC" /> paid, <Money minor={r.remaining_minor} currency="USDC" /> left
+      </>
+    )
+  if (r.status === 'overpaid' && r.overpaid_minor)
+    return (
+      <>
+        <Money minor={r.overpaid_minor} currency="USDC" /> paid over
+      </>
+    )
+  return null
+}
+
+/** One of the agent's requests: its chip, how far it is paid, its network and expiry, its link, and the owner's word on an overpayment. */
+function RequestRow({ agent, r }: { agent: Agent; r: CryptoPayRequest }) {
+  const qc = useQueryClient()
+  const decide = useMutation({
+    mutationFn: (decision: 'refund' | 'keep') => agentWalletApi.overpayment(agent.id, r.id, decision),
+    onSettled: () => qc.invalidateQueries({ queryKey: cryptoRequestsKey(agent.id) }),
+  })
+  const stands = standing(r)
+  const late = r.late_minor ?? 0
+  return (
+    <div data-crypto-request={r.id} className="border-t border-line first:border-t-0">
+      <Row
+        wrap
+        title={r.memo || 'A request to be paid'}
+        line={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Chip tone={REQUEST_STATUS[r.status][1]}>{REQUEST_STATUS[r.status][0]}</Chip>
+            {stands ? <span data-testid="request-standing">{stands}</span> : null}
+            <span>
+              On {networkName(r.network)} · {r.status === 'expired' ? 'Expired' : 'Expires'} <span className="font-figure">{formatWhen(r.expires_at)}</span>
+            </span>
+            <CopyButton text={r.link} label="Copy the link" />
+          </span>
+        }
+        amount={<Money minor={r.amount_minor} currency="USDC" />}
+      />
+      {late > 0 ? (
+        <p className="pb-2 text-caption text-ink-2" data-testid="request-late">
+          <Money minor={late} currency="USDC" /> arrived after it expired. It is in {agent.name}’s wallet but does not count toward this request.
+        </p>
+      ) : null}
+      {r.status === 'overpaid' ? (
+        r.overpayment ? (
+          <p className="pb-2 text-caption text-ink-2" data-testid="request-overpayment">
+            {r.overpayment === 'refund' ? 'You chose to refund what was paid over.' : 'You chose to keep what was paid over.'}
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 pb-2" data-testid="request-overpayment">
+            <span className="text-caption text-ink-2">The payer sent more than you asked. Refund it, or keep it?</span>
+            <Button size="sm" variant="secondary" disabled={decide.isPending} onClick={() => decide.mutate('refund')}>
+              Refund
+            </Button>
+            <Button size="sm" variant="secondary" disabled={decide.isPending} onClick={() => decide.mutate('keep')}>
+              Keep
+            </Button>
+            {decide.isError ? <Note ok={false}>{refusalText(decide.error)}</Note> : null}
+          </div>
+        )
+      ) : null}
     </div>
   )
 }
@@ -605,7 +702,7 @@ function RequestLink({ agent, r }: { agent: Agent; r: CryptoPayRequest }) {
       <QrOf text={r.uri} label={`QR code to pay ${agent.name} ${r.memo}`} />
       <div className="grid min-w-0 gap-2">
         <p className="text-ink">
-          Share this link, or have the payer scan the code. It asks for <Money minor={r.amount_minor} currency="USDC" /> on Base.
+          Share this link, or have the payer scan the code. It asks for <Money minor={r.amount_minor} currency="USDC" /> on {networkName(r.network)}.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <a href={r.link} target="_blank" rel="noreferrer" className={`min-w-0 break-all font-figure text-body text-ink ${inlineLink}`}>

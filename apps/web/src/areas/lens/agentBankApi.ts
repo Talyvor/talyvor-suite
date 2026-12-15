@@ -922,6 +922,12 @@ export interface AgentApproval {
   /** B69.32 — what a plan approval names (Lens B69.9): the plan, every item with its price, the total and their digest,
    *  as the owner signs it; null for every other approval. */
   plan?: PlanShown | null
+  /** B48.26 — another Talyvor agent asks this one to pay its request (Lens B48.10): the request, what it asks in its own
+   *  currency (USDC micro-units), and the trust Talyvor has in the agent asking. `reason` says who asks, how much, where. */
+  payment_request_id?: string
+  currency?: string
+  amount_minor?: number
+  trust?: string
 }
 
 /** B69.32 — Lens economy.PlanShownItem: one item a plan approval names, at the price signed for it (0: nothing to pay). */
@@ -4010,6 +4016,15 @@ export interface WalletMove {
   posted_at?: string
 }
 
+/** Lens economy.CryptoRequestPayment: one payment matched to a request; a late one came after it expired and does not count. */
+export interface CryptoRequestPayment {
+  tx_hash: string
+  from: string
+  amount_minor: number
+  late: boolean
+  seen_at: string
+}
+
 /** Lens economy.CryptoRequest: a request to be paid into the agent's crypto wallet, and where it stands. */
 export interface CryptoPayRequest {
   id: string
@@ -4022,6 +4037,14 @@ export interface CryptoPayRequest {
   status: 'open' | 'partial' | 'paid' | 'overpaid' | 'expired'
   received_minor: number
   remaining_minor: number
+  /** B48.26 — what was paid over the amount asked, and what came after the expiry (shown, not counted). */
+  overpaid_minor?: number
+  late_minor?: number
+  /** B48.26 — the owner's word on an overpayment; none until they give it. Never on the public page. */
+  overpayment?: 'refund' | 'keep'
+  /** B48.26 — only this address's payments count. Never on the public page. */
+  payer_address?: string
+  payments?: CryptoRequestPayment[] | null
   created_at: string
   /** the page the payer opens */
   link: string
@@ -4103,8 +4126,11 @@ export const agentWalletApi = {
   ownerStatementFile: (month: string, format: 'csv' | 'pdf') => walletStatementFile(null, month, format),
   requests: (id: string) => getSaid<{ requests: CryptoPayRequest[] | null }>(`/api/agents/${e(id)}/crypto-requests`),
   /** Asked once however many times `key` arrives. */
-  request: (id: string, body: { token: 'USDC'; network: string; amount_minor: number; memo: string; expires_at: string }, key: string) =>
+  request: (id: string, body: { token: 'USDC'; network: string; amount_minor: number; memo: string; expires_at: string; payer_address?: string }, key: string) =>
     send<CryptoPayRequest>('POST', `/api/agents/${e(id)}/crypto-requests`, body, { 'Idempotency-Key': key }),
+  /** B48.26 — whether what was paid over an overpaid request is refunded or kept; Lens keeps the word, nothing moves. */
+  overpayment: (id: string, requestID: string, decision: 'refund' | 'keep') =>
+    send<CryptoPayRequest>('POST', `/api/agents/${e(id)}/crypto-requests/${e(requestID)}/overpayment`, { decision }),
 }
 
 // B48.48 — an agent's Limits and permissions on its crypto wallet (the BFF's agent_spend_permission.go, Lens B48.3).

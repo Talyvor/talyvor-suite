@@ -120,6 +120,7 @@ import { SpendingScreen } from './areas/lens/Spending'
 import { PhysicalCardScreen, physicalCardSource } from './areas/lens/PhysicalCard'
 import { ApproveScreen } from './areas/lens/Approve'
 import { PayInvoicePage } from './areas/pay/PayInvoice'
+import { CryptoRequestPage } from './areas/pay/CryptoRequestPage'
 import { OperatorWorkspaces } from './areas/lens/OperatorWorkspaces'
 import { Landing } from './areas/marketing/Landing'
 import { Pricing } from './areas/marketing/Pricing'
@@ -970,7 +971,7 @@ function ConsoleShell() {
  */
 const PUBLIC_PATHS = [
   '/marketing/*', '/pricing', '/your-money', DOCUMENTATION_PATH, CLAUDE_CONNECTOR_PATH, '/privacy', '/terms', '/signup', '/signup/key', '/signup/confirm', '/accounts/new', '/accounts/new/confirm', '/signin',
-  '/board/:token', '/share/:token', '/pay/:token', '/docs/s/:token', '/plan/:token', '/sign-in-with-talyvor',
+  '/board/:token', '/share/:token', '/pay/:token', '/request/:id', '/docs/s/:token', '/plan/:token', '/sign-in-with-talyvor',
 ]
 
 /** Every path the app routes, public and console, and the retired /earnings address. */
@@ -1091,6 +1092,9 @@ export function App() {
             {/* B30.97 — an invoice's pay page, opened by whoever holds its link. Outside the gate: the payer has no
                 account here. See areas/pay/PayInvoice.tsx. */}
             <Route path="/pay/:token" element={<PayInvoicePage />} />
+            {/* B48.26 — a request to be paid into an agent's wallet, opened by whoever holds its link. Outside the gate:
+                the payer may have no account here. See areas/pay/CryptoRequestPage.tsx. */}
+            <Route path="/request/:id" element={<CryptoRequestPage />} />
             {/* B28.447 — a Docs page its admin shared as a link, read by anyone holding it. Outside the gate for the same
                 reason. Read-only — see areas/share/SharedDocsPage.tsx. */}
             <Route path="/docs/s/:token" element={<SharedDocsPage />} />

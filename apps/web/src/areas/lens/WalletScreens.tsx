@@ -158,6 +158,7 @@ function Title({ children }: { children: React.ReactNode }) {
 /** What a request is, in words: its memo, the agent's reason, or the kind of thing it pays (B55.31). */
 function whatOf(a: AgentApproval): string {
   if (a.memo) return a.memo
+  if (a.payment_request_id) return 'A request to be paid'
   if (a.reason) return a.reason
   if (a.model) return `A request to ${a.model}`
   return a.payee ? capital(`a payment to ${PAYEE_KIND[a.payee.kind] ?? 'an account'}`) : 'A payment'
@@ -178,12 +179,17 @@ function whereOf(a: AgentApproval, agentName: string, what: string): string | nu
 
 /** The amount as the sheet shows it: an account in another currency pays its own amount; otherwise the LXC, dollars first. */
 function amountOf(a: AgentApproval) {
+  // B48.26 — another Talyvor agent's request to be paid asks in its own currency, never LXC.
+  if (a.payment_request_id) return <Money minor={a.amount_minor ?? 0} currency={a.currency || 'USDC'} />
   const from = a.paid_from
   return from?.kind === 'account' && from.currency !== 'USD' ? <Money minor={from.amount_minor} currency={from.currency} /> : <Money ulxc={a.amount_ulxc} />
 }
 
 /** "Research wants to pay Acme Hosting", the agent and a listing as links. */
 function Asks({ a, agent, name }: { a: AgentApproval; agent: Agent | undefined; name: string }) {
+  // B48.26 — another Talyvor agent asks this one to pay its request: Lens's sentence ("Remy asks to be paid 12.5 USDC on
+  // base") says who asks, how much and where, and the trust Talyvor has in it follows.
+  if (a.payment_request_id) return <RequestAsks a={a} />
   const uses = a.payee?.kind === 'listing' || (!a.payee && !!a.model)
   const payee = a.payee ? a.payee.name || a.payee.id : a.model
   return (
@@ -208,6 +214,20 @@ function Asks({ a, agent, name }: { a: AgentApproval; agent: Agent | undefined; 
       ) : (
         payee
       )}
+    </span>
+  )
+}
+
+/** B48.26 — "<agent> asks to be paid <amount> USDC on <network>", then the trust Talyvor has in the agent asking. */
+export function RequestAsks({ a }: { a: AgentApproval }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal" data-testid="approval-payment-request">
+      <span>{a.reason || 'Another Talyvor agent asks to be paid'}</span>
+      {a.trust ? (
+        <Chip tone={a.trust.startsWith('Verified') ? 'good' : 'plain'} data-testid="approval-trust">
+          {a.trust}
+        </Chip>
+      ) : null}
     </span>
   )
 }

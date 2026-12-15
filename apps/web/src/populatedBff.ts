@@ -31,6 +31,15 @@
  * nobody declared would hide the very drift the coverage test exists to report.
  */
 
+/** B48.26 — what Lens's public route answers for a request to be paid: no agent, no workspace, no payer. */
+const CRYPTO_REQUEST = {
+  id: 'cpr_sample', token: 'USDC', network: 'base', chain_id: 8453, asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+  pay_to: '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed', amount_minor: 40_000_000, memo: 'October research report', expires_at: '2026-11-17T09:00:00Z',
+  status: 'partial', received_minor: 15_000_000, remaining_minor: 25_000_000, overpaid_minor: 0, late_minor: 0, created_at: '2026-10-10T09:00:00Z',
+  link: 'https://app.talyvor.com/request/cpr_sample',
+  uri: 'ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed&uint256=25000000',
+}
+
 /** A body per endpoint. Keys are matched by exact URL first, then by pathname. */
 const BODIES: Record<string, unknown> = {
   // B27.30 — a published board, at the address the public-route sweeps visit (`/board/:token`).
@@ -44,6 +53,9 @@ const BODIES: Record<string, unknown> = {
       status: 'sent', sent_at: '2026-10-10T09:00:00Z', created_at: '2026-10-10T09:00:00Z',
     },
   },
+  // B48.26 — a request to be paid, part paid, at the address the public-route sweeps visit (`/request/:id`) and the shots'.
+  '/api/public/crypto-requests/%3Aid': CRYPTO_REQUEST,
+  '/api/public/crypto-requests/cpr_sample': CRYPTO_REQUEST,
   // B30.97 — the Invoices screen: the workspace's currency accounts and the invoices its agents issued.
   '/api/money/accounts': {
     accounts: [

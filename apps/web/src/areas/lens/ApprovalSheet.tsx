@@ -147,13 +147,22 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   )
   const paused = !!agent?.paused_at || !!book.data?.all_paused_at
   const uses = a.payee?.kind === 'listing' || (!a.payee && !!a.model)
-  const payeeName = a.payee ? a.payee.name || a.payee.id : a.model
+  // B48.26 — another Talyvor agent's request to be paid by this one (Lens B48.10): it asks in its own currency, and
+  // Lens's sentence says who asks, how much and on which network.
+  const asked = a.payment_request_id ? { minor: a.amount_minor ?? 0, currency: a.currency || 'USDC' } : null
+  const payeeName = asked ? 'the request to be paid' : a.payee ? a.payee.name || a.payee.id : a.model
   const from = a.paid_from ?? null
   // An account in another currency pays its own amount; otherwise the LXC the rules judge, dollars first.
   const ownCurrency = from?.kind === 'account' && from.currency !== 'USD'
-  const amount = ownCurrency ? <Money minor={from.amount_minor} currency={from.currency} /> : <Money ulxc={a.amount_ulxc} />
+  const amount = asked ? (
+    <Money minor={asked.minor} currency={asked.currency} />
+  ) : ownCurrency ? (
+    <Money minor={from.amount_minor} currency={from.currency} />
+  ) : (
+    <Money ulxc={a.amount_ulxc} />
+  )
   // The snack's title names the amount once, in dollars where the peg is known.
-  const amountOnce = ownCurrency ? amount : (money(a.amount_ulxc) ?? amount)
+  const amountOnce = asked || ownCurrency ? amount : (money(a.amount_ulxc) ?? amount)
 
   const decide = useMutation({
     mutationFn: ({ decision, reason }: { decision: 'approve' | 'deny'; reason?: string }) =>
@@ -235,6 +244,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   }
 
   const facts: { label: React.ReactNode; value: React.ReactNode }[] = []
+  // B48.26 — how far Talyvor trusts the agent asking to be paid: its owner's verified name, or that it is not verified.
+  if (asked && a.trust) facts.push({ label: 'Who is asking', value: <span data-testid="approval-sheet-trust">{a.trust}</span> })
   if (a.over_second_approver_line) facts.push({ label: 'Why it’s asking', value: 'Over the second approver line' })
   else if (a.in_quiet_hours && a.asks_above_ulxc == null) facts.push({ label: 'Why it’s asking', value: 'Started in its quiet hours' })
   else if (a.payee_country_asked && a.asks_above_ulxc == null) facts.push({ label: 'Why it’s asking', value: 'Its payee’s country' })
@@ -300,17 +311,29 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
             </Link>
             <div className="min-w-0">
               <div id={titleId} className="font-semibold text-ink">
-                {name} wants to {uses ? 'use' : 'pay'}
+                {asked ? a.reason || `${name} is asked to pay a request` : `${name} wants to ${uses ? 'use' : 'pay'}`}
               </div>
-              {a.memo || a.reason ? <div className="text-caption text-ink-3">{a.memo || a.reason}</div> : null}
+              {asked ? (
+                a.memo ? <div className="text-caption text-ink-3">{a.memo}</div> : null
+              ) : a.memo || a.reason ? (
+                <div className="text-caption text-ink-3">{a.memo || a.reason}</div>
+              ) : null}
               <TaskSays task={a.task} className="text-caption text-ink-2" />
             </div>
           </>
         }
         label={<WorkspaceLabel capability={approvalCapability(a, ownAgent)} />}
-        amount={ownCurrency ? <Money minor={from.amount_minor} currency={from.currency} size="sheet" /> : <Money ulxc={a.amount_ulxc} size="sheet" />}
+        amount={
+          asked ? (
+            <Money minor={asked.minor} currency={asked.currency} size="sheet" />
+          ) : ownCurrency ? (
+            <Money minor={from.amount_minor} currency={from.currency} size="sheet" />
+          ) : (
+            <Money ulxc={a.amount_ulxc} size="sheet" />
+          )
+        }
         to={
-          payeeName ? (
+          payeeName && !asked ? (
             <>
               to{' '}
               {a.payee?.kind === 'agent' ? (

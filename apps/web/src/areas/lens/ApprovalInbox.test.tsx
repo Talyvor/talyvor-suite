@@ -477,3 +477,26 @@ describe('Approvals in Pocket (B57.17)', () => {
     expect(document.body.textContent).not.toMatch(/Taly\b/)
   })
 })
+
+// B48.26 — another Talyvor agent asks Researcher to pay its request (Lens B48.10): the row and the sheet say who asks, how
+// much in USDC and on which network, with the trust Talyvor has in the agent asking; never an amount in LXC.
+describe('a request to be paid from another Talyvor agent', () => {
+  it('shows "<agent> asks to be paid <amount> USDC on <network>" with its trust label, in the inbox and on the sheet', async () => {
+    mockBff(
+      [
+        { id: 'apr_9', agent_id: 'agt_1', amount_ulxc: 0, model: '', status: 'pending', created_at: '2026-10-25T06:07:00Z', reason: 'Remy asks to be paid 12.5 USDC on base',
+          memo: 'June report', payment_request_id: 'cpr_1', currency: 'USDC', amount_minor: 12_500_000, trust: 'Verified agent of Fixture Ltd' },
+      ],
+      [],
+    )
+    const list = await inbox()
+    const row = within(list.getByTestId('approval-payment-request').closest('[data-approval]') as HTMLElement)
+    expect(row.getByText('Remy asks to be paid 12.5 USDC on base')).toBeInTheDocument()
+    expect(row.getByTestId('approval-trust').textContent).toBe('Verified agent of Fixture Ltd')
+    expect(row.getByText(/12\.50/)).toBeInTheDocument()
+    fireEvent.click(row.getByRole('link', { name: 'Review' }))
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(sheet.getByText('Remy asks to be paid 12.5 USDC on base')).toBeInTheDocument()
+    expect(sheet.getByTestId('approval-sheet-trust').textContent).toBe('Verified agent of Fixture Ltd')
+  })
+})

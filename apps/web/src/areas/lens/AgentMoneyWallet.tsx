@@ -281,7 +281,7 @@ function WalletActions({ agent, wallet, agents }: { agent: Agent; wallet: AgentM
             <div className="pb-3">
               {a === 'top-up' ? <WalletTopUp agent={agent} wallet={wallet} agents={agents} /> : null}
               {a === 'cash-out' ? <WalletCashOut agent={agent} /> : null}
-              {a === 'request' ? <WalletRequest agent={agent} /> : null}
+              {a === 'request' ? <WalletRequest agent={agent} network={wallet.receive.network} /> : null}
               {a === 'activity' ? <WalletActivity agent={agent} asset={wallet.asset} /> : null}
               {a === 'statements' ? <WalletStatements agent={agent} asset={wallet.asset} /> : null}
               {a === 'limits' ? <WalletLimits agent={agent} /> : null}

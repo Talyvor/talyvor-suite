@@ -1670,6 +1670,18 @@ export const LENS_BODIES: LensBody[] = [
     upstreamAnchor: "type CryptoRequestIn struct {",
     subject: "lensCryptoRequestBody",
   },
+  // B48.26 — the owner's Refund or Keep on an overpaid request to be paid.
+  {
+    route: "POST /v1/workspaces/{wsID}/agents/{agentID}/crypto-requests/{requestID}/overpayment",
+    file: "apps/bff/agent_wallet_moves.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleCryptoRequestOverpayment(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/crypto_requests_handler.go",
+    upstreamAnchor:
+      'r.Post("/v1/workspaces/{wsID}/agents/{agentID}/crypto-requests/{requestID}/overpayment", ownerOnly(func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensCryptoOverpaymentBody",
+  },
   // B48.48 — an agent's Limits and permissions, prepared and then kept signed by the owner's passkey (Lens B48.3).
   {
     route: "POST /v1/workspaces/{wsID}/agents/{agentID}/spend-permission/prepare",

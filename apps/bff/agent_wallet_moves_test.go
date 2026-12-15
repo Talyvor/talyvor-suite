@@ -90,7 +90,7 @@ func TestAgentWalletMovesReachLensAsNamed(t *testing.T) {
 		if !strings.Contains(call, " auth=Bearer ") || strings.Contains(call, "auth=Bearer  ") {
 			t.Errorf("call %d did not go up under the session's token: %s", i, call)
 		}
-		if strings.Contains(call, `"by"`) || strings.Contains(call, "payer_address") {
+		if strings.Contains(call, `"by"`) {
 			t.Errorf("call %d carries a field the handler does not name: %s", i, call)
 		}
 	}
@@ -107,7 +107,7 @@ func TestAgentWalletMovesReachLensAsNamed(t *testing.T) {
 			t.Errorf("call %d carried a body Lens would read: %s", i, got[i])
 		}
 	}
-	for _, field := range []string{`"token":"USDC"`, `"network":"base"`, `"amount_minor":5000000`, `"memo":"May's report"`, `"expires_at":"2026-12-01T00:00:00Z"`} {
+	for _, field := range []string{`"token":"USDC"`, `"network":"base"`, `"amount_minor":5000000`, `"memo":"May's report"`, `"expires_at":"2026-12-01T00:00:00Z"`, `"payer_address":"0xabc"`} {
 		if !strings.Contains(got[9], field) {
 			t.Errorf("the request lacks %s: %s", field, got[9])
 		}
@@ -216,5 +216,55 @@ func TestOwnerWalletStatementReachesLensAsNamed(t *testing.T) {
 		if !strings.Contains(call, " auth=Bearer ") || strings.HasSuffix(call, "auth=Bearer ") {
 			t.Errorf("call %d did not go up under the session's token: %s", i, call)
 		}
+	}
+}
+
+// B48.26 — the owner's Refund or Keep on an overpaid request goes up to Lens's overpayment route under the session's
+// token with only the decision; the public page's read reaches Lens's public route with no credential at all, and an id
+// that is not a request's is refused before any dial.
+func TestCryptoRequestOverpaymentAndPublicPageReachLens(t *testing.T) {
+	var mu sync.Mutex
+	got := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == provisionPath {
+			serveFakeProvision(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, r.Method+" "+r.URL.RequestURI()+" auth="+r.Header.Get("Authorization")+" "+string(raw))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"cpr_1","status":"overpaid"}`))
+	}))
+	t.Cleanup(srv.Close)
+	a := newApp(config{addr: "127.0.0.1:0", lensBaseURL: srv.URL, provisionSecret: testProvisionSecret, webDist: t.TempDir(), authMode: authModeDisabled}, nil)
+
+	const rid = "cpr_0b6f2a8e-1c3d-4e5f-8a9b-0c1d2e3f4a5b"
+	if rec := doJSON(a, http.MethodPost, "/api/agents/agt_remy/crypto-requests/"+rid+"/overpayment", `{"decision":"refund","by":"x"}`); rec.Code != http.StatusOK {
+		t.Fatalf("overpayment = %d %s", rec.Code, rec.Body.String())
+	}
+	page := httptest.NewRecorder()
+	a.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/api/public/crypto-requests/"+rid, nil))
+	if page.Code != http.StatusOK || page.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("public page = %d %q %s", page.Code, page.Header().Get("Cache-Control"), page.Body.String())
+	}
+	bad := httptest.NewRecorder()
+	a.ServeHTTP(bad, httptest.NewRequest(http.MethodGet, "/api/public/crypto-requests/..%2Fpay%2Fx", nil))
+	if bad.Code != http.StatusNotFound {
+		t.Fatalf("a malformed id = %d, want 404", bad.Code)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 {
+		t.Fatalf("Lens saw %d calls, want 2:\n  %s", len(got), strings.Join(got, "\n  "))
+	}
+	if !strings.HasPrefix(got[0], "POST /v1/workspaces/") || !strings.Contains(got[0], "/agents/agt_remy/crypto-requests/"+rid+"/overpayment ") ||
+		!strings.Contains(got[0], " auth=Bearer ") || !strings.HasSuffix(got[0], `{"decision":"refund"}`) {
+		t.Errorf("the decision went up as %s", got[0])
+	}
+	if got[1] != "GET /v1/crypto-requests/"+rid+" auth= " {
+		t.Errorf("the public read went up as %q, want no credential", got[1])
 	}
 }

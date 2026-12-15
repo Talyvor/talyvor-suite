@@ -142,6 +142,10 @@ var publicReadRoutes = map[string]string{
 	"/api/public/pay/{token}": "B30.97 — an invoice's pay page; its payer has no account here and opens the link " +
 		"signed out. The token is the credential, checked for shape before any dial, and Lens is called with no " +
 		"credential — money_invoices_test.go owns both",
+	"/api/public/crypto-requests/{rid}": "B48.26 — what a request to be paid shows on the page its shared link opens; " +
+		"its payer may have no account here and opens it signed out. The id is the link, checked for shape before any " +
+		"dial, Lens is called with no credential and answers only what to pay, where and whether it is due — " +
+		"agent_wallet_moves_test.go owns all three",
 	"/docs/s/{token}": "B28.447 — the page a Docs share link opens, signed out: the SPA shell, " +
 		"answered 404 for a link Docs refuses — docs_share_test.go owns both",
 	"/canvas": "B28.454 — the chat canvas's empty page, which draws only the HTML the app posts it; " +

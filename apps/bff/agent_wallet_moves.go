@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"time"
 )
 
@@ -23,8 +24,11 @@ import (
 //	GET  /api/agents/{id}/crypto-requests                its requests to be paid, each with where it stands
 //	GET  /api/wallet/statement?month=&format=           B48.19: every wallet the owner has, the owner's own and each
 //	                                              agent's, in one month's statement as JSON, CSV or PDF
-//	POST /api/agents/{id}/crypto-requests  {token, network, amount_minor, memo, expires_at}   under the browser's
-//	                                              Idempotency-Key: a request with its link and its QR code's URI
+//	POST /api/agents/{id}/crypto-requests  {token, network, amount_minor, memo, expires_at, payer_address?}   under the
+//	                                              browser's Idempotency-Key: a request with its link and its QR code's URI
+//	POST /api/agents/{id}/crypto-requests/{rid}/overpayment {decision: refund | keep}   B48.26: the owner's word on what
+//	                                              was paid over an overpaid request; nothing moves here
+//	GET  /api/public/crypto-requests/{rid}        B48.26: what a request's shared link shows, to anyone holding it
 //
 // Lens decides everything — the owner, the rate, the signature, what moves — on the session's own token. Every body
 // sent up is rebuilt from the fields named here.
@@ -190,15 +194,63 @@ func (a *app) handleAgentCryptoRequests(w http.ResponseWriter, r *http.Request, 
 			AmountMinor int64     `json:"amount_minor"`
 			Memo        string    `json:"memo"`
 			ExpiresAt   time.Time `json:"expires_at"`
+			// B48.26: only this address's payments count; another Talyvor agent's is asked in its owner's approvals.
+			PayerAddress string `json:"payer_address,omitempty"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&in); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
 			return
 		}
-		// UPSTREAM-BINDS-ONLY lensCryptoRequestBody: payer_address
+		// UPSTREAM-BINDS-ONLY lensCryptoRequestBody: none
 		body, _ := json.Marshal(in)
 		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
 	default:
 		methodNotAllowed(w, http.MethodGet+", "+http.MethodPost)
 	}
+}
+
+// handleCryptoRequestOverpayment — POST /api/agents/{id}/crypto-requests/{rid}/overpayment (B48.26): the owner says
+// whether what was paid over an overpaid request is refunded or kept. Lens keeps the word; nothing moves here.
+func (a *app) handleCryptoRequestOverpayment(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	rid, ok := pathID(w, "request id", r.PathValue("rid"))
+	if !ok {
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "crypto-requests/"+url.PathEscape(rid)+"/overpayment")
+	if !ok {
+		return
+	}
+	var in struct {
+		Decision string `json:"decision"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return
+	}
+	// UPSTREAM-BINDS-ONLY lensCryptoOverpaymentBody: none
+	body, _ := json.Marshal(in)
+	a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+}
+
+// cryptoRequestID is the shape of Lens's request ids (cpr_ and a UUID), checked before any dial.
+var cryptoRequestID = regexp.MustCompile(`^cpr_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// publicCryptoRequest — GET /api/public/crypto-requests/{rid} (B48.26): the page a request's link opens, signed out.
+// The id is the link; Lens is called with no credential and answers only what to pay, where, and whether it is due.
+func (a *app) publicCryptoRequest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	rid := r.PathValue("rid")
+	if !cryptoRequestID.MatchString(rid) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such request to be paid"})
+		return
+	}
+	a.lensRelay(w, r, "", http.MethodGet, "/v1/crypto-requests/"+url.PathEscape(rid), nil, "request to be paid")
 }
