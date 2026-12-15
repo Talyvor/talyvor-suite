@@ -249,7 +249,7 @@
   "src/areas/marketplace/Review.test.tsx": 2,
   "src/areas/marketplace/SellerPayouts.test.tsx": 5,
   "src/areas/marketplace/SellerTax.test.tsx": 3,
-  "src/areas/pay/CryptoRequestPage.test.tsx": 2,
+  "src/areas/pay/CryptoRequestPage.test.tsx": 3,
   "src/areas/pay/PayInvoice.test.tsx": 4,
   "src/areas/rooms/Room.test.tsx": 3,
   "src/areas/rooms/RoomAgreement.test.tsx": 3,

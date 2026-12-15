@@ -13,6 +13,7 @@ import { useMoney } from './money'
 import { signApproval } from './passkeys'
 import { useDecisionRecord } from './decisionRecord'
 import { PaymentProofSection, TaskSays, stoppedSentence } from './PaymentProof'
+import { networkName } from './AgentWalletActions'
 
 // ApprovalSheet.tsx — B57.15: the approval sheet (Pocket w-home+sheet-A, w-home+sheet-L), over the page you are on.
 // ?approval=<id> on any page opens it, for links from pushes and emails, and so does /approvals#approval-<id>, the
@@ -60,6 +61,15 @@ export function ApprovalSheetHost() {
 }
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
+/**
+ * B57.292 — who asks to be paid, and on which network, from Lens's sentence ("Fennel Scout asks to be paid 12.5 USDC on
+ * base", B48.10), so Pocket can draw the amount as a figure and the network by name; null when the sentence says otherwise.
+ */
+export function requestAsker(a: Pick<AgentApproval, 'reason'>): { who: string; network: string } | null {
+  const m = /^(.+?) asks to be paid .+ on ([\w-]+)$/.exec(a.reason ?? '')
+  return m ? { who: m[1], network: networkName(m[2]) } : null
+}
 
 /** "Tomorrow at 09:17", "Today at 18:02" or "16 Nov at 09:17", on this device's clock. */
 export function expiresText(iso: string, now = new Date()): string {
@@ -151,6 +161,8 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
   // Lens's sentence says who asks, how much and on which network.
   const asked = a.payment_request_id ? { minor: a.amount_minor ?? 0, currency: a.currency || 'USDC' } : null
   const payeeName = asked ? 'the request to be paid' : a.payee ? a.payee.name || a.payee.id : a.model
+  // B57.292 — as the sheet draws "Research wants to pay <amount> to Acme Hosting": "<agent> asks to be paid <amount> on Base".
+  const asker = asked ? requestAsker(a) : null
   const from = a.paid_from ?? null
   // An account in another currency pays its own amount; otherwise the LXC the rules judge, dollars first.
   const ownCurrency = from?.kind === 'account' && from.currency !== 'USD'
@@ -311,7 +323,7 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
             </Link>
             <div className="min-w-0">
               <div id={titleId} className="font-semibold text-ink">
-                {asked ? a.reason || `${name} is asked to pay a request` : `${name} wants to ${uses ? 'use' : 'pay'}`}
+                {asked ? (asker ? `${asker.who} asks to be paid` : a.reason || `${name} is asked to pay a request`) : `${name} wants to ${uses ? 'use' : 'pay'}`}
               </div>
               {asked ? (
                 a.memo ? <div className="text-caption text-ink-3">{a.memo}</div> : null
@@ -333,7 +345,9 @@ function Sheet({ a, onClose }: { a: AgentApproval; onClose: () => void }) {
           )
         }
         to={
-          payeeName && !asked ? (
+          asker ? (
+            <span data-testid="approval-sheet-network">on {asker.network}</span>
+          ) : payeeName && !asked ? (
             <>
               to{' '}
               {a.payee?.kind === 'agent' ? (

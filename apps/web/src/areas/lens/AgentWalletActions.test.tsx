@@ -144,6 +144,9 @@ describe('the agent’s wallet: top up, cash out, request, activity, statements'
     expect(JSON.parse(sent[0].body)).toMatchObject({ token: 'USDC', network: 'base', amount_minor: 40_000_000, memo: 'May report' })
     expect(within(link).getByRole('link', { name: 'https://app.talyvor.com/pay/creq_1' })).toBeTruthy()
     expect(within(link).getByRole('img', { name: /^QR code to pay Researcher/ })).toBeTruthy()
+    // B57.292 — what it asks for, as P7 draws a quote's facts.
+    expect(within(link).getByText('Asked for').nextElementSibling?.textContent).toMatch(/40\.00/)
+    expect(within(link).getByText('Network').nextElementSibling?.textContent).toBe('Base')
   })
 
   // B48.26 — on another network the indexer reads, from one payer's address only.
