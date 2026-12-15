@@ -10,6 +10,7 @@ import { ArrivesChip } from './InstantTransfer'
 import { Note, PanelForm, readFailure } from './WalletMoney'
 import { AgentBankError, type Agent, type CryptoAddress, type CryptoSend, type CryptoSendQuote, type CryptoSendRequest, cryptoSendApi, newMoveKey, refusalText, usdcMinorOf } from './agentBankApi'
 import { assertOver } from './passkeys'
+import { RepeatCryptoPayment } from './AgentCryptoRepeat'
 
 // AgentCryptoSend.tsx — B48.36: Send USDC from an agent's crypto wallet (Lens B48.9). To any 0x address or to another of
 // the workspace's agents, on a network: the quote first (the amount, the most the network fee can be and who pays it,
@@ -31,16 +32,16 @@ import { assertOver } from './passkeys'
 export const cryptoSendsKey = (id: string) => ['agent-crypto-sends', id]
 
 /** The networks agents send on. Lens refuses one it does not serve here. */
-const NETWORKS: { value: string; name: string }[] = [
+export const NETWORKS: { value: string; name: string }[] = [
   { value: 'base', name: 'Base' },
   { value: 'base-sepolia', name: 'Base Sepolia' },
 ]
-const networkName = (n: string) => NETWORKS.find((x) => x.value === n)?.name ?? n
+export const networkName = (n: string) => NETWORKS.find((x) => x.value === n)?.name ?? n
 
 const isAddress = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s.trim())
-const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a)
+export const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a)
 /** Where a send goes, by the name it was sent to when it has one: "Treasury (0x1111…1111)". */
-const sendsTo = (s: Pick<CryptoSendQuote, 'to' | 'saved_name' | 'ens_name'>) =>
+export const sendsTo = (s: Pick<CryptoSendQuote, 'to' | 'saved_name' | 'ens_name'>) =>
   s.saved_name || s.ens_name ? `${s.saved_name || s.ens_name} (${shortAddress(s.to)})` : shortAddress(s.to)
 
 /** Wei as the network's coin, to at most six decimals: "0.000042 ETH". */
@@ -64,7 +65,7 @@ function arrivalText(seconds?: number): string {
 
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 
-const STATUS: Record<CryptoSend['status'], { words: string; tone: ChipTone }> = {
+export const STATUS: Record<CryptoSend['status'], { words: string; tone: ChipTone }> = {
   awaiting_owner: { words: 'Waiting for you', tone: 'wait' },
   sending: { words: 'Sending', tone: 'wait' },
   sent: { words: 'Sent', tone: 'wait' },
@@ -185,6 +186,8 @@ const answerFailure = (err: unknown) => (err instanceof DOMException && err.name
 
 /** The owner's answer to a send waiting for them, as w-approvals draws a waiting row: Review opens Approve, Send a test
  *  amount first and Decline. The address is shown in full, so the owner reads the whole of it before approving. */
+// B48.57 — a repeat payment's tick outside the agent's spend permission waits here too, titled as that and saying why
+// (Lens B48.13's reason); the owner approves or declines it, and a test amount is only for a new address.
 export function AwaitingCryptoSend({ agent, s }: { agent: Agent; s: CryptoSend }) {
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -202,11 +205,16 @@ export function AwaitingCryptoSend({ agent, s }: { agent: Agent; s: CryptoSend }
       <Row
         wrap
         leading={<AgentFace agent={agent} waiting />}
-        title={`${agent.name} wants to send to a new address`}
+        title={s.outside_permission ? `${agent.name}’s repeat payment waits for you` : `${agent.name} wants to send to a new address`}
         line={
           // Sandbox or live, as Approvals' other waiting rows say it (B56.11).
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <WorkspaceLabel capability="stablecoins" />
+            {s.outside_permission && s.reason ? (
+              <span className="whitespace-normal text-ink" data-testid="crypto-send-why">
+                {s.reason.charAt(0).toUpperCase() + s.reason.slice(1)}
+              </span>
+            ) : null}
             <span className="whitespace-normal">
               <span className="break-all font-figure">{s.to}</span> on {networkName(s.network)}
               {s.to_kind === 'agent' && s.to_label ? ` · ${s.to_label}` : ''} · asked <span className="font-figure">{formatWhen(s.created_at)}</span>
@@ -228,9 +236,11 @@ export function AwaitingCryptoSend({ agent, s }: { agent: Agent; s: CryptoSend }
             <Button size="sm" disabled={busy} onClick={() => answer.mutate({ approve: true })}>
               Approve
             </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setTesting((t) => !t)} aria-expanded={testing}>
-              Send a test amount first
-            </Button>
+            {s.outside_permission ? null : (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setTesting((t) => !t)} aria-expanded={testing}>
+                Send a test amount first
+              </Button>
+            )}
             <Button size="sm" variant="danger" disabled={busy} onClick={() => answer.mutate({ approve: false })}>
               Decline
             </Button>
@@ -420,6 +430,7 @@ export function AgentCryptoSend({ agent, agents }: { agent: Agent; agents: Agent
   const [network, setNetwork] = useState(NETWORKS[0].value)
   const [amount, setAmount] = useState('')
   const [quote, setQuote] = useState<CryptoSendQuote | null>(null)
+  const [repeat, setRepeat] = useState(false) // B48.57: the send just made, set to repeat
   // One key per send, kept through every retry until Lens answers it.
   const [key, setKey] = useState(newMoveKey)
   const others = agents.filter((a) => a.id !== agent.id)
@@ -441,6 +452,7 @@ export function AgentCryptoSend({ agent, agents }: { agent: Agent; agents: Agent
       setKey(newMoveKey())
       setQuote(null)
       setAmount('')
+      setRepeat(false)
     },
     onError: () => playSound('refused'),
     onSettled: () => qc.invalidateQueries({ queryKey: cryptoSendsKey(agent.id) }),
@@ -521,6 +533,19 @@ export function AgentCryptoSend({ agent, agents }: { agent: Agent; agents: Agent
         </PanelForm>
       )}
       {sent.data ? <Receipt s={sent.data} /> : null}
+      {sent.data && sent.data.status !== 'refused' && sent.data.status !== 'failed' && !quote ? (
+        repeat ? (
+          <div className="border-t border-line pt-3">
+            <RepeatCryptoPayment agent={agent} from={{ to: sent.data.saved_name || sent.data.ens_name || sent.data.to, network: sent.data.network, amount_minor: sent.data.amount_minor }} />
+          </div>
+        ) : (
+          <div>
+            <Button variant="secondary" onClick={() => setRepeat(true)}>
+              Repeat this payment
+            </Button>
+          </div>
+        )
+      ) : null}
       {quote ? null : (
         <div className="border-t border-line pt-3">
           <SavedAddresses

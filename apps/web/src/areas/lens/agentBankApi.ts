@@ -196,6 +196,11 @@ export interface AgentSchedule {
   active: boolean
   /** B28.77 — paused by the owner (Lens B28.347): no tick runs and nothing is paid until it is resumed. */
   paused?: boolean
+  /** B48.57 — a standing order out of the agent's crypto wallet (Lens B48.13): amount_minor USDC to to_crypto as the
+   *  owner typed it, which resolved to crypto_address when they signed it, on network. */
+  to_crypto?: string
+  crypto_address?: string
+  network?: string
   created_at: string
 }
 
@@ -2537,6 +2542,9 @@ export interface ScheduleRequest {
   every: AgentSchedule['every']
   first_run_at?: string
   end_at?: string
+  /** B48.57 — USDC out of the agent's crypto wallet to a 0x address, name.eth or saved name, on network (Lens B48.13). */
+  to_crypto?: string
+  network?: string
 }
 
 /** B28.77 — what an edit changes on a schedule (Lens B28.347's ScheduleEdit); a field left out is kept. */
@@ -3925,6 +3933,12 @@ export interface CryptoSend extends CryptoSendQuote {
   explorer_url?: string
   created_at: string
   updated_at: string
+  /** B48.57 — the standing order whose tick this is, or the batch this is a line of (Lens B48.13). */
+  schedule_id?: string
+  batch_id?: string
+  /** B48.57 — a tick waiting for the owner because it is outside the agent's spend permission, `reason` saying how,
+   *  rather than because it goes to a new address. */
+  outside_permission?: boolean
 }
 
 /** B48.50 — an address the owner saved and named (Lens economy.CryptoAddress). */
@@ -3943,6 +3957,42 @@ export interface CryptoSendChallenge {
   allow_credentials: string[] | null
   /** the send's own challenge names the quote it binds: the address `to` resolved to and the amount */
   quote?: CryptoSendQuote
+}
+
+/** B48.57 — a batch as the owner asks for it: one network, USDC, and its lines in order (Lens economy.CryptoBatchRequest). */
+export interface CryptoBatchRequest {
+  network: string
+  token: 'USDC'
+  lines: { to: string; amount_minor: number }[]
+}
+
+/** Lens economy.CryptoBatchResult: one line, its quote before it is sent, then its send — or why it failed alone. */
+export interface CryptoBatchResult {
+  line: number
+  to: string
+  amount_minor: number
+  /** quoted, or its send's status, or failed when it never became a send */
+  status: 'quoted' | 'failed' | CryptoSend['status']
+  reason?: string
+  quote?: CryptoSendQuote
+  send?: CryptoSend
+}
+
+/** Lens economy.CryptoBatch: a batch and its lines. */
+export interface CryptoBatch {
+  id: string
+  agent_id: string
+  network: string
+  requested_by: string
+  created_at: string
+  lines: CryptoBatchResult[]
+}
+
+/** What the owner signs a whole batch over, and each line's quote. */
+export interface CryptoBatchChallenge {
+  challenge: string
+  allow_credentials: string[] | null
+  lines: CryptoBatchResult[]
 }
 
 export const cryptoSendApi = {
@@ -3972,6 +4022,14 @@ export const cryptoSendApi = {
   addresses: () => getSaid<{ addresses: CryptoAddress[] | null }>('/api/crypto-addresses'),
   saveAddress: (name: string, address: string) => send<CryptoAddress>('POST', '/api/crypto-addresses', { name, address }),
   removeAddress: (addressID: string) => send<unknown>('DELETE', `/api/crypto-addresses/${e(addressID)}`),
+  /** B48.57 — each line's quote and the one challenge the owner signs the batch over, under the batch's own `key`. */
+  batchChallenge: (id: string, body: CryptoBatchRequest, key: string) =>
+    send<CryptoBatchChallenge>('POST', `/api/agents/${e(id)}/crypto-batches/challenge`, body, { 'Idempotency-Key': key }),
+  /** B48.57 — every line sent once however many times `key` arrives, each failing alone. */
+  sendBatch: (id: string, body: CryptoBatchRequest, key: string, assertion?: PasskeyAssertion) =>
+    send<CryptoBatch>('POST', `/api/agents/${e(id)}/crypto-batches`, assertion ? { ...body, assertion } : body, { 'Idempotency-Key': key }),
+  /** B48.57 — the batch, each line's send read again. */
+  batch: (id: string, batchID: string) => getSaid<CryptoBatch>(`/api/agents/${e(id)}/crypto-batches/${e(batchID)}`),
 }
 
 /** "2.5" → 2500000: an amount typed in USDC, to its six-decimal minor unit; null when it is not a positive amount. */

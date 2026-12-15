@@ -4,6 +4,7 @@ import { Card, Dialog, Icon, KindTile, Money, pocketFocusRing, type IconName } f
 import { IfArea } from '../../lib/workspaceAreas'
 import { Holds, walletsKey, AgentMoneyWalletCard } from './AgentMoneyWallet'
 import { AgentCryptoSend } from './AgentCryptoSend'
+import { PayCryptoSeveral, RepeatCryptoPayment } from './AgentCryptoRepeat'
 import { type Agent, agentBankApi, useAccount } from './agentBankApi'
 import { CASH_OUTS_KEY, CashOutCard, CashOuts, ESCROWS_KEY, Escrows, PayIntoEscrow, Portfolios, Pots, potsKey } from './WalletHoldings'
 import {
@@ -27,7 +28,7 @@ import {
 
 const BOOK_KEY = ['agent-book']
 
-type Panel = 'address' | 'send' | 'crypto-send' | 'requests' | 'transfers' | 'recurring' | 'pots' | 'escrow' | 'cash-out' | 'loans' | 'credit' | 'wallet' | 'investing'
+type Panel = 'address' | 'send' | 'crypto-send' | 'crypto-repeat' | 'crypto-batch' | 'requests' | 'transfers' | 'recurring' | 'pots' | 'escrow' | 'cash-out' | 'loans' | 'credit' | 'wallet' | 'investing'
 
 /**
  * A row of the Money card: the whole row opens its panel. The button's name is the title alone; the line under it
@@ -195,6 +196,25 @@ export function AgentMoneySection({ agent }: { agent: Agent }) {
             onOpen={() => setOpen('crypto-send')}
           />
         ) : null}
+        {/* B48.57 — repeat a USDC payment, and pay many addresses at once, from the agent's crypto wallet. */}
+        {shows?.onChain ? (
+          <MoneyRow
+            testId="money-row-crypto-repeat"
+            icon="send"
+            title="Repeat a USDC payment"
+            line={`The same amount from ${name}’s crypto wallet every hour, day, week or month, until the end you pick`}
+            onOpen={() => setOpen('crypto-repeat')}
+          />
+        ) : null}
+        {shows?.onChain ? (
+          <MoneyRow
+            testId="money-row-crypto-batch"
+            icon="send"
+            title="Pay several"
+            line={`Many addresses from ${name}’s crypto wallet, each line quoted, with one passkey`}
+            onOpen={() => setOpen('crypto-batch')}
+          />
+        ) : null}
         <IfArea area="trading">
           <MoneyRow
             testId="money-row-investing"
@@ -245,6 +265,8 @@ export function AgentMoneySection({ agent }: { agent: Agent }) {
       {panel('credit', 'Credit line', <CreditLinePanel />)}
       {panel('wallet', nWallets > 1 ? `${name}’s wallets` : `${name}’s wallet`, <AgentMoneyWalletCard agent={agent} agents={agents} />)}
       {panel('crypto-send', 'Send USDC', <AgentCryptoSend agent={agent} agents={agents} />)}
+      {panel('crypto-repeat', 'Repeat a USDC payment', <RepeatCryptoPayment agent={agent} />)}
+      {panel('crypto-batch', 'Pay several', <PayCryptoSeveral agent={agent} />)}
       {panel('investing', 'Investing, simulated', <Portfolios agent={agent} />)}
     </Card>
   )

@@ -27,6 +27,13 @@ import (
 // Lens decides everything — who may send, screening, the owner's spend permission, whether the owner is asked — on the
 // session's own token. Every body sent up is rebuilt from the fields named here.
 //
+// B48.57 — many sends signed once, each line sent once and failing alone (Lens B48.13), owner only:
+//
+//	POST /api/agents/{id}/crypto-batches/challenge {network, token, lines: [{to, amount_minor}]}   with the batch's
+//	                                                    Idempotency-Key: each line's quote and the one challenge
+//	POST /api/agents/{id}/crypto-batches                the same body and key, with the owner's passkey assertion
+//	GET  /api/agents/{id}/crypto-batches/{bid}          the batch, each line's send read again
+//
 // B48.50 — `to` may also be a name.eth or the name of an address the owner saved, and the workspace's saved addresses
 // are read and kept here (Lens B48.49), owner only:
 //
@@ -87,10 +94,18 @@ func (a *app) handleCryptoSendQuote(w http.ResponseWriter, r *http.Request, t te
 }
 
 // cryptoSendChallengeOrNotFound answers /api/agents/{id}/{kind}/{action}: …/crypto-sends/challenge, B48.44's
-// …/wallet-moves/{mid}, and for any other path what the mux answered before this was mounted.
+// …/wallet-moves/{mid}, B48.57's …/crypto-batches/challenge and …/crypto-batches/{bid}, and for any other path what the mux answered before this was mounted.
 func (a *app) cryptoSendChallengeOrNotFound(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("kind") == "crypto-sends" && r.PathValue("action") == "challenge" {
 		a.requireTenant(a.handleCryptoSendChallenge)(w, r)
+		return
+	}
+	if r.PathValue("kind") == "crypto-batches" { // B48.57: …/crypto-batches/challenge, or …/crypto-batches/{bid}
+		if r.PathValue("action") == "challenge" {
+			a.requireTenant(a.handleCryptoBatchChallenge)(w, r)
+		} else {
+			a.requireTenant(a.handleCryptoBatch)(w, r)
+		}
 		return
 	}
 	if r.PathValue("kind") == "wallet-moves" {
@@ -260,4 +275,78 @@ func (a *app) handleCryptoAddress(w http.ResponseWriter, r *http.Request, t tena
 		return
 	}
 	a.agentBankRelay(w, r, t, http.MethodDelete, "/crypto-addresses/"+url.PathEscape(id), nil)
+}
+
+// cryptoBatchLine is one line of a batch as the screen sends it: who it goes to and how much USDC.
+type cryptoBatchLine struct {
+	To          string `json:"to"`
+	AmountMinor int64  `json:"amount_minor"`
+}
+
+// cryptoBatchBody decodes a batch's {network, token, lines: [{to, amount_minor}]}, or answers 400. Only its send carries
+// the owner's passkey assertion up; signed is false for its challenge.
+func cryptoBatchBody(w http.ResponseWriter, r *http.Request, signed bool) ([]byte, bool) {
+	var in struct {
+		Network   string            `json:"network"`
+		Token     string            `json:"token"`
+		Lines     []cryptoBatchLine `json:"lines"`
+		Assertion json.RawMessage   `json:"assertion,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<18)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return nil, false
+	}
+	if !signed || string(in.Assertion) == "null" {
+		in.Assertion = nil
+	}
+	// UPSTREAM-BINDS-ONLY lensCryptoBatchBody: none
+	body, _ := json.Marshal(in)
+	return body, true
+}
+
+// handleCryptoBatchChallenge — POST /api/agents/{id}/crypto-batches/challenge, under the batch's own Idempotency-Key:
+// each line's quote, and what the owner signs the whole batch over. Nothing moves.
+func (a *app) handleCryptoBatchChallenge(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "crypto-batches/challenge")
+	if !ok {
+		return
+	}
+	if body, ok := cryptoBatchBody(w, r, false); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+	}
+}
+
+// handleCryptoBatches — POST /api/agents/{id}/crypto-batches sends every line once per Idempotency-Key, which rides up
+// in its header.
+func (a *app) handleCryptoBatches(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+	suffix, ok := agentSuffix(w, r, "crypto-batches")
+	if !ok {
+		return
+	}
+	if body, ok := cryptoBatchBody(w, r, true); ok {
+		a.agentBankRelay(w, r, t, http.MethodPost, suffix, body)
+	}
+}
+
+// handleCryptoBatch — GET /api/agents/{id}/crypto-batches/{bid}, reached through /api/agents/{id}/{kind}/{action}.
+func (a *app) handleCryptoBatch(w http.ResponseWriter, r *http.Request, t tenant) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	bid, ok := pathID(w, "batch id", r.PathValue("action"))
+	if !ok {
+		return
+	}
+	if suffix, ok := agentSuffix(w, r, "crypto-batches/"+url.PathEscape(bid)); ok {
+		a.agentBankRelay(w, r, t, http.MethodGet, suffix, nil)
+	}
 }

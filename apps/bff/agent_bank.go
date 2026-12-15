@@ -1472,7 +1472,7 @@ func (a *app) handleAgentScheduleChallenge(w http.ResponseWriter, r *http.Reques
 }
 
 // scheduleCreateBody rebuilds a new schedule field by field, as creating it and its challenge both send it, so the two
-// sign alike. B30.96: to_payee_id is a standing order to a saved outside payee (Lens B30.18): amount_minor of currency a
+// sign alike. B48.57: to_crypto with network is a standing order of amount_minor USDC out of the agent's crypto wallet. B30.96: to_payee_id is a standing order to a saved outside payee (Lens B30.18): amount_minor of currency a
 // tick until end_at. B28.477: once the workspace has a key, creating it carries {"assertion"} over the challenge for this
 // same body; the challenge never carries one.
 func scheduleCreateBody(w http.ResponseWriter, r *http.Request, signed bool) ([]byte, bool) {
@@ -1487,6 +1487,8 @@ func scheduleCreateBody(w http.ResponseWriter, r *http.Request, signed bool) ([]
 		Every       string            `json:"every"`
 		FirstRunAt  *string           `json:"first_run_at"`
 		EndAt       *string           `json:"end_at"`
+		ToCrypto    string            `json:"to_crypto,omitempty"` // B48.57: USDC out of the agent's crypto wallet (Lens B48.13)
+		Network     string            `json:"network,omitempty"`
 		Assertion   *passkeyAssertion `json:"assertion,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
