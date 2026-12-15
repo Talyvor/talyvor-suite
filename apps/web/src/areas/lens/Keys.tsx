@@ -11,6 +11,7 @@ import { PanelFailure } from '../../components/SessionExpiredBar'
 import { CodeCopy } from './Setup'
 import { DESIGN_ATTR } from '../../pocketPending'
 import { DevelopersHead } from './Developers'
+import { AssistantLimits } from './AssistantLimits'
 
 // API keys — LIVE. This screen exists because of one real failure: Lens's mint
 // response returns `key` and `prefix` ADJACENT in one line of JSON, they look
@@ -482,6 +483,7 @@ export function Keys() {
   // Each card is a named region, so a reader moving by landmark gets the keys and what else may act as two stops.
   const keysHeading = useId()
   const actHeading = useId()
+  const limitsHeading = useId()
 
   // ⚠ THE EMPTY STATE IS A MEASUREMENT, NOT A DEFAULT, and the direction that matters is the one
   // this is FALSE for: it is claimed only when the list read ANSWERED and the answer was an empty
@@ -571,6 +573,17 @@ export function Keys() {
             <AssistantList />
             <Eyebrow className="mt-2">Permissions, phones and passkeys</Eyebrow>
             <AccessList />
+          </Card>
+
+          <Card tone="white" role="region" aria-labelledby={limitsHeading} className="grid gap-2">
+            <h3 id={limitsHeading} className={cardHeading}>
+              Limits per assistant
+            </h3>
+            <p className="text-body text-ink-2">
+              The most each assistant may prepare in payment requests in a day (UTC). Each is counted on its own: a request
+              that takes an assistant over its limit is refused, and the others are not affected.
+            </p>
+            <AssistantLimits />
           </Card>
         </div>
       </div>

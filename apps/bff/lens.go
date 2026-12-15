@@ -898,6 +898,8 @@ func newApp(cfg config, auth *authenticator) *app {
 	a.mux.HandleFunc("/api/money/lockdown", a.requireTenant(a.handleMoneyLockdown)) // B28.68, money_lockdown.go
 	a.mux.HandleFunc("/api/money/lockdown/lift", a.requireTenant(a.handleMoneyLockdownLift))
 	a.mux.HandleFunc("/api/money/access", a.requireTenant(a.handleMoneyAccess)) // B41.15, money_access.go
+	// B41.14, money_assistant_limits.go
+	a.mux.HandleFunc("/api/money/assistant-limits", a.requireTenant(a.handleMoneyAssistantLimits))
 	a.mux.HandleFunc("/api/money/permission-mandates/{id}/revoke", a.requireTenant(a.handleMoneyPermissionMandateRevoke))
 	a.mux.HandleFunc("/api/money/payouts", a.requireTenant(a.handleMoneyPayouts))
 	a.mux.HandleFunc("/api/money/payouts/{id}", a.requireTenant(a.handleMoneyPayout))

@@ -2036,6 +2036,18 @@ export const LENS_BODIES: LensBody[] = [
       'r.Post("/v1/money/lockdown", func(w http.ResponseWriter, req *http.Request) {',
     subject: "lensLockdownBody",
   },
+  // B41.14 — a daily cap on what one assistant may prepare (Lens B41.114).
+  {
+    route: "PUT /v1/money/assistant-limits",
+    file: "apps/bff/money_assistant_limits.go",
+    kind: "anon-struct",
+    fn: "func (a *app) handleMoneyAssistantLimits(",
+    anchor: "var in struct {",
+    upstreamFile: "cmd/lens/payment_requests_handler.go",
+    upstreamAnchor:
+      'r.Put("/v1/money/assistant-limits", func(w http.ResponseWriter, req *http.Request) {',
+    subject: "lensAssistantLimitBody",
+  },
   // B55.28 — where a workspace is paid, and a room's payout by its terms (Lens B46.11).
   {
     route: "PUT /v1/money/payout-details",
