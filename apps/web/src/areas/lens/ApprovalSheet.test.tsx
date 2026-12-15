@@ -61,6 +61,9 @@ function mockBff({
         ],
       })
     if (url === '/api/agents/approvals') return json({ approvals })
+    // B52.42 — the assistants connected, by the OAuth client Lens names on an approval filed through one.
+    if (url === '/api/connect/assistants')
+      return json({ assistants: [{ id: 'g-1', name: 'Claude', client_id: 'c-claude', scopes: ['payments:send'], connected_at: '2026-11-01T09:00:00Z', last_used_at: '2026-11-13T09:00:00Z', calls: [] }] })
     // B28.42 — the roles the owner gave, which name a member who decided by their role.
     if (url === '/api/workspace/roles') return json({ items: given })
     if (url === '/api/money/payment-requests?status=pending_approval') return json({ requests: [] })
@@ -110,6 +113,21 @@ async function openSheet(path: string) {
 }
 
 describe('the approval sheet', () => {
+  it('B52.42: names the connected assistant a payment was asked through, on Approvals and in the sheet', async () => {
+    mockBff({ approvals: [acme({ connect_client_id: 'c-claude' }), acme({ id: 'apr_B', connect_client_id: 'c-gone', memo: 'Pays a request' })] })
+    window.history.pushState({}, '', '/approvals')
+    render(<App />)
+    const row = (await screen.findByText(/October hosting invoice/)).closest<HTMLElement>('[data-approval]')!
+    await waitFor(() => expect(row).toHaveTextContent('asked through Claude'))
+    // An assistant no longer connected is still said to be one.
+    expect(document.querySelector('[data-approval="apr_B"]')).toHaveTextContent('asked through a connected assistant')
+
+    fireEvent.click(within(row).getByRole('link', { name: 'Review' }))
+    const sheet = await screen.findByRole('dialog', { name: /wants to pay/ })
+    expect(within(sheet).getByText('Asked through')).toBeInTheDocument()
+    expect(within(sheet).getByTestId('approval-sheet-assistant')).toHaveTextContent('Claude')
+  })
+
   it('opens over Home from ?approval=<id> with every fact, and approves signed with the passkey', async () => {
     const { decisions, get } = mockBff()
     const sheet = await openSheet('/money?approval=apr_A')
