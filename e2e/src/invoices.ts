@@ -124,12 +124,13 @@ export function invoicePayLink(): Scenario {
         ctx.evidence.push({ note, answer: said(got) })
         return got
       }
-      /** The company's GBP account, then one of its agents' under it: the agent, its account and the company's. */
-      const openAgentAccount = async (user: SyntheticUser, who: string, agentName: string): Promise<{ agent: string; account: Account; company: Account } | string> => {
+      /** The company's GBP account, then one of its agents' under it: the agent, its account and the company's. `more` names
+       *  the terms it accepts besides — the issuer's merchant_acceptance, under which Lens charges its acceptance_fee (B17.615). */
+      const openAgentAccount = async (user: SyntheticUser, who: string, agentName: string, more: string[] = []): Promise<{ agent: string; account: Account; company: Account } | string> => {
         const terms = await call<{ terms: WorkspaceTerms[] | null }>(user, 'GET', TERMS, undefined, `${who} reads the workspace's terms`)
         if (!terms.ok) return `reading ${who} workspace's terms was refused: ${said(terms)}`
         for (const t of terms.value.terms ?? []) {
-          if (!['currency_accounts', 'account_details', 'payments_in'].includes(t.capability) || t.accepted != null) continue
+          if (!['currency_accounts', 'account_details', 'payments_in', ...more].includes(t.capability) || t.accepted != null) continue
           const accepted = await call(user, 'POST', `${TERMS}/${t.capability}/accept`, { version: t.version }, `${who} accepts version ${t.version} of ${t.capability}' terms`)
           if (accepted.status !== 201) return `accepting ${t.capability}' terms must answer 201; Lens answered ${said(accepted)}`
         }
@@ -146,7 +147,7 @@ export function invoicePayLink(): Scenario {
       }
 
       // The issuer: its agent's account, its payment reference, and the invoice, sent.
-      const issuing = await openAgentAccount(issuer, 'the issuer', 'Nightly invoicing agent')
+      const issuing = await openAgentAccount(issuer, 'the issuer', 'Nightly invoicing agent', ['merchant_acceptance'])
       if (typeof issuing === 'string') return fail(issuing)
       const details = await call<{ payment_reference?: string; mode: string }>(issuer, 'GET', `/v1/money/accounts/${issuing.account.id}/details`, undefined,
         "the issuer reads the agent account's details")

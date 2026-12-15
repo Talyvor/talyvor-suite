@@ -13,6 +13,7 @@ import { invoicePayLink } from '../src/invoices.ts'
 // reference; the scenario FAILs when the money lands in the company's account instead, and when Lens marks the invoice
 // paid by a funded agent without moving the money. B30.134: under a monthly limit below the invoice the funded payer is
 // refused 403 and nothing moves; the scenario FAILs when Lens pays it anyway, and when the refusal still takes the money.
+// B17.615: the stub refuses an agent's payment 403 until the issuer's workspace accepted merchant_acceptance's terms, as Lens does.
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -58,6 +59,9 @@ describe('invoice-pay-link (B30.130, B56.28, B30.134)', () => {
       'the limit raised to £200.00, the agent paid it twice and was taken once; ' +
       "the issuer charged one acceptance_fee of 145 minor (1%), shown as the payment's fee_minor, its agent account holding 14355")
     expect(verdict.pass).toBe(true)
+    // B17.615 — the issuer accepts merchant_acceptance's terms, under which Lens charges its acceptance_fee; the payer need not.
+    expect(evidence.find((e) => e.note === "the issuer accepts version 1 of merchant_acceptance' terms")?.answer).toMatch(/^201 /)
+    expect(evidence.some((e) => e.note?.startsWith('the payer accepts') && e.note.includes('merchant_acceptance'))).toBe(false)
     expect(evidence.find((e) => e.note?.includes('payment in of 14500'))?.answer).toBe('200 ')
     expect(evidence.find((e) => e.note?.includes('issues and sends'))?.answer).toMatch(/^201 .*"number":"INV-000001"/)
     expect(evidence.find((e) => e.note?.includes('no credential'))?.answer).toMatch(/^200 \{"card":/)
