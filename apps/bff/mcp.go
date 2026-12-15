@@ -738,6 +738,9 @@ func preparedLine(out map[string]any, link, deep string) string {
 		return fmt.Sprintf("%d paid inside a permission the person signed. %d wait for the person to approve them in Talyvor at %s (on their phone: %s).",
 			paid, waiting, link, deep)
 	}
+	if deep == "" { // a Connect payment's approval has no phone link of its own (B52.42)
+		return "Nothing has been paid. The request waits for the person to approve it in Talyvor at " + link + "."
+	}
 	return "Nothing has been paid. The request waits for the person to approve it in Talyvor at " + link + " (on their phone: " + deep + ")."
 }
 

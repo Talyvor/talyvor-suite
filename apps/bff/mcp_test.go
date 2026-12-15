@@ -21,6 +21,8 @@ type fakeLensForMCP struct {
 	sent  map[string]map[string]any
 	// notOwner makes Lens refuse GET /v1/money/access, as it does anyone but the workspace's owner or an admin.
 	notOwner bool
+	// acceptAbove makes paying a money request above its agent's rules, which Lens answers with a pending approval.
+	acceptAbove bool
 }
 
 func (f *fakeLensForMCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -86,12 +88,45 @@ func (f *fakeLensForMCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
+		// B52.41: a payments:prepare token pays nothing; every payment on it files an approval.
+		if scopes, _ := body["scopes"].([]any); len(scopes) == 1 && scopes[0] == "payments:prepare" {
+			_, _ = io.WriteString(w, `{"token":"jwt-connect-prepare","expires_at":"2099-01-01T00:00:00Z"}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"token":"jwt-connect","expires_at":"2099-01-01T00:00:00Z"}`)
+	case "POST /v1/workspaces/ws-ada/money-requests/mr-in/accept":
+		// B52.41: on a Connect token Lens pays a request made of the token's own agent only, inside its rules.
+		switch r.Header.Get("Authorization") {
+		case "Bearer jwt-connect-prepare":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"status":"pending_approval","approval_id":"apr-mr","amount_ulxc":700,"message":"economy: this payment needs the owner's approval"}`)
+		case "Bearer jwt-connect":
+			if f.acceptAbove {
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = io.WriteString(w, `{"status":"pending_approval","approval_id":"apr-mr","amount_ulxc":700,"message":"economy: this payment needs the owner's approval"}`)
+				return
+			}
+			_, _ = io.WriteString(w, `{"id":"mr-in","to_agent_id":"agt-1","status":"accepted","transfer_id":"tr-1"}`)
+		default:
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"error":"this connection may not pay from this agent"}`)
+		}
+	case "POST /v1/workspaces/ws-ada/money-requests/mr-done/accept":
+		// Accepted before, under another Idempotency-Key: Lens finds no request waiting.
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `{"error":"economy: money request not found"}`)
+	case "POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals":
+		// B52.41: a raise is kept, pending, and applies nothing.
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"rp-1","status":"pending","changes":["Daily limit: £20.00 → £90.00"],"rules":{}}`)
 	case "POST /v1/workspaces/ws-ada/agents/agt-1/pay":
 		// As Lens B61.18: amount_minor with its currency pays from the agent's account in that currency; above the
 		// approval amount it is held, and the 202 still carries Lens's µLXC field.
 		amount, _ := body["amount_minor"].(float64)
 		switch {
+		case r.Header.Get("Authorization") == "Bearer jwt-connect-prepare":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"status":"pending_approval","approval_id":"apr-prep","amount_ulxc":400000,"message":"economy: this payment needs the owner's approval"}`)
 		case r.Header.Get("Authorization") != "Bearer jwt-connect":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `{"error":"only the paying agent's own key, the workspace's owner or an admin may pay from an agent"}`)

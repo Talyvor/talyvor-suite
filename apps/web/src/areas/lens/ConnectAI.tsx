@@ -33,6 +33,8 @@ interface Call {
 export interface Connected {
   id: string
   name: string
+  /** The assistant's OAuth client, as Lens names it on an approval it filed (connect_client_id, B52.42). */
+  client_id?: string
   scopes: string[]
   connected_at: string
   last_used_at: string
@@ -79,7 +81,7 @@ export const SCOPE_WORDS: Record<string, string> = {
   'invoices:draft': 'Draft invoices and payees',
   'payments:prepare': 'Prepare payments for you to approve',
   'payments:send': 'Pay from your agents within the limits you set',
-  'agents:write': 'Create and pause your agents, and lower their limits',
+  'agents:write': 'Create and pause your agents, lower their limits and ask you to raise them',
 }
 
 interface Assistant {
@@ -165,15 +167,27 @@ export async function revokeAssistant(id: string): Promise<void> {
 }
 
 /** The assistants this person has connected; Keys draws them as Pocket rows from the same read (B57.94). */
-export function useConnectedAssistants() {
+export function useConnectedAssistants(enabled = true) {
   return useQuery({
     queryKey: KEY,
     queryFn: async () =>
       readable<{ assistants: Connected[] }>(PATH, await getJSON<unknown>(PATH), { assistants: 'array' }).assistants,
+    enabled,
   })
 }
 
 export const CONNECTED_KEY = KEY
+
+/**
+ * B52.42 — the name of the assistant an approval was filed through (Lens's connect_client_id): the connection's name, or
+ * "A connected assistant" once it is no longer connected; null for one no assistant filed. clientIDs are the approvals'
+ * on the screen.
+ */
+export function useAssistantName(clientIDs: (string | undefined)[]): (clientID: string | undefined) => string | null {
+  // Read only when one of them was filed through an assistant.
+  const connected = useConnectedAssistants(clientIDs.some(Boolean))
+  return (clientID) => (clientID ? (connected.data?.find((c) => c.client_id === clientID)?.name ?? 'A connected assistant') : null)
+}
 
 /** RevokeAssistant — asks before an assistant is disconnected (w-connect+revoke-claude); Keys asks with it too. */
 export function RevokeAssistant({ c, onClose, onRevoked }: { c: Connected; onClose: () => void; onRevoked: () => void }) {

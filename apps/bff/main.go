@@ -115,7 +115,7 @@ type config struct {
 	// and nothing else (B52.4). Set, send_payment pays from an agent inside its limits; unset, it pays nothing (mcp_agents.go).
 	lensConnectMintKey string
 	// connectPrepareOnly (BFF_CONNECT_PREPARE_ONLY=true) is the connector a public plugin directory lists: send_payment
-	// pays nothing on it.
+	// and pay_invoice pay nothing on it, and each files an approval the person signs (B52.42).
 	connectPrepareOnly bool
 	// openAIAppsChallenge (BFF_OPENAI_APPS_CHALLENGE): ChatGPT's directory token, answered by connect_directory.go.
 	openAIAppsChallenge string

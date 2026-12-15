@@ -7,7 +7,9 @@
 // Streamable HTTP transport Claude uses, calls the BFF's /mcp: send_payment of $2.00 is one agent_payment entry, −200 on the
 // payer's statement and +200 on the payee's; $5.00 answers pending approval with the link, the approval pending on Lens and
 // neither statement moving; create_agent under the limit makes an agent with exactly those limits and one above them is refused;
-// set_agent_limits raising one saves nothing and waits for the person; open_topup gives the top-up link. A BFF without Lens's
+// open_topup gives the top-up link. B52.42: the payer asks the payee for credits, and pay_invoice pays that request from the
+// payee once, sent twice under one key (one transfer, on both agents' lists); set_agent_limits raising one files it, the rules
+// do not move, and they read the raise only once the owner approves it on Approvals with a passkey. A BFF without Lens's
 // Connect mint key pays nothing, and the run SKIPs. The prepare-only setting is the BFF's own (apps/bff mcp_agents_test.go).
 
 import { randomBytes } from 'node:crypto'
@@ -16,7 +18,9 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { ACTION_TIMEOUT_MS, fail } from './bank.ts'
 import { connectAssistant } from './connect.ts'
 import { RUN_SALT } from './oracles.ts'
-import { CannotTest, type Scenario } from './scenarios.ts'
+import { settled, turnOnPasskey } from './pocketProblems/press.ts'
+import { CannotTest, type Scenario, type ScenarioCtx } from './scenarios.ts'
+import { said as saidOf } from './routes.ts'
 import { call, said } from './settings.ts'
 
 const CURRENCY = 'USD'
@@ -25,6 +29,8 @@ const FUND_MINOR = 1000
 const APPROVAL_ABOVE_MINOR = 300
 const INSIDE_MINOR = 200
 const ABOVE_MINOR = 500
+// B52.42 — the request pay_invoice pays, in µLXC as money requests are (Lens B22.3).
+const REQUEST_ULXC = 100_000
 // The limit for new agents, typed on the screen in the account's currency: 2.00 a payment, 10.00 a day, 50.00 a month.
 const CEILING_TYPED = { 'One payment': '2.00', 'A day': '10.00', 'A month': '50.00' }
 
@@ -42,10 +48,10 @@ export function connectChat(): Scenario {
     // Its two agents and the one it creates.
     agents: 3,
     feature: 'Talyvor Connect',
-    items: ['B52.6', 'B17.560'],
+    items: ['B52.6', 'B17.560', 'B52.42'],
     title: "an assistant on the MCP SDK pays from an agent inside its limits once (one agent_payment, −200 and +200 on the two statements), " +
-      'gets a pending approval above them with nothing moved, creates an agent under the limit the person set on Settings, cannot raise a ' +
-      'limit from the chat, and hands over the top-up link',
+      'gets a pending approval above them with nothing moved, pays a money request once, creates an agent under the limit the person set on ' +
+      'Settings, files a raise that changes nothing until the passkey approves it, and hands over the top-up link',
     run: async (ctx) => {
       const { lens } = ctx.env
       const user = ctx.app.user
@@ -166,6 +172,30 @@ export function connectChat(): Scenario {
         const afterAbove = await ledger('after the payment above the approval amount')
         if (showLedger(afterAbove) !== paid) wrong.push(`only the payment inside the limits may move money; after the one above them ${showLedger(afterAbove)}`)
 
+        // B52.42 — pay_invoice: the payer asks the payee for credits; the assistant pays that request from the payee, twice
+        // under one key, and one transfer is on both agents' lists.
+        await lens.fundAgent(user, payee.id, REQUEST_ULXC * 2)
+        const asked = await lens.act<{ id: string }>(user, 'POST', `/v1/workspaces/{ws}/agents/${payer.id}/requests`,
+          { from: payee.id, amount_ulxc: REQUEST_ULXC, memo: `chat invoice ${RUN_SALT}` }, { 'Idempotency-Key': key() })
+        ctx.evidence.push({ note: `${payer.name} asks ${payee.name} for ${REQUEST_ULXC} µLXC`, answer: saidOf(asked) })
+        if (!asked.ok) {
+          wrong.push(`${payer.name} could not ask ${payee.name} to be paid: ${saidOf(asked)}`)
+        } else {
+          const listed = await tool('list_incoming_requests', {})
+          if (!JSON.stringify(listed.structuredContent ?? {}).includes(asked.value.id)) wrong.push(`list_incoming_requests must list ${asked.value.id}; it answered ${words(listed).slice(0, 200)}`)
+          const payKey = `e2e-chat-${RUN_SALT}-invoice`
+          const invoice = await tool('pay_invoice', { request_id: asked.value.id, idempotency_key: payKey })
+          const again = await tool('pay_invoice', { request_id: asked.value.id, idempotency_key: payKey })
+          const of = async (agentID: string) => (await lens.transfers(user, agentID)).filter((t) => t.request_id === asked.value.id)
+          const [out, into] = [await of(payee.id), await of(payer.id)]
+          ctx.evidence.push({ note: `the transfers for ${asked.value.id} on both agents`, answer: JSON.stringify({ out, into }).slice(0, 600) })
+          if (invoice.structuredContent?.status !== 'paid' || again.structuredContent?.status !== 'paid' || out.length !== 1 || into.length !== 1 ||
+            out[0].id !== into[0].id || out[0].from_agent_id !== payee.id || out[0].to_agent_id !== payer.id || out[0].amount_ulxc !== REQUEST_ULXC) {
+            wrong.push(`pay_invoice sent twice under one key must pay ${REQUEST_ULXC} µLXC from ${payee.name} to ${payer.name} once; it answered ` +
+              `${words(invoice).slice(0, 160)} then ${words(again).slice(0, 160)}, and the transfers are ${JSON.stringify({ out, into }).slice(0, 300)}`)
+          }
+        }
+
         // create_agent under the limit: an agent with exactly those limits; one above them is refused.
         const made = await tool('create_agent', { name: `Chat-made ${RUN_SALT}`, purpose: 'Buys datasets for research', currency: ceiling.currency, ...limits })
         const madeID = String(made.structuredContent?.id ?? '')
@@ -180,12 +210,21 @@ export function connectChat(): Scenario {
         const over = await tool('create_agent', { name: `Chat-over ${RUN_SALT}`, purpose: 'Too much', currency: ceiling.currency, ...limits, daily_limit_minor: limits.daily_limit_minor + 1 })
         if (over.isError !== true) wrong.push(`create_agent above the limit must be refused; it answered ${words(over).slice(0, 200)}`)
 
-        // A raise from the chat saves nothing and waits for the person.
+        // B52.42 — a raise from the chat is filed and changes nothing until the owner approves it with a passkey on Approvals.
         if (madeID !== '') {
-          const raise = await tool('set_agent_limits', { agent_id: madeID, currency: ceiling.currency, daily_limit_minor: limits.daily_limit_minor * 10 })
+          const raised = limits.daily_limit_minor * 2 // still under the monthly limit
+          const raise = await tool('set_agent_limits', { agent_id: madeID, currency: ceiling.currency, daily_limit_minor: raised })
+          const proposalID = String(raise.structuredContent?.proposal_id ?? '')
           const after = await lens.agentRules(user, madeID) as MinorRules
-          if (after.daily_limit_minor !== limits.daily_limit_minor || !/raises it in Talyvor/.test(words(raise))) {
-            wrong.push(`set_agent_limits raising a limit must save nothing and send the person to Talyvor; it answered ${words(raise).slice(0, 200)} and the daily limit is ${after.daily_limit_minor}`)
+          if (proposalID === '' || raise.structuredContent?.approval_url !== `${origin}/approvals` || after.daily_limit_minor !== limits.daily_limit_minor) {
+            wrong.push(`set_agent_limits raising a limit must file it for the passkey, with ${origin}/approvals, and save nothing; it answered ` +
+              `${words(raise).slice(0, 200)} and the daily limit is ${after.daily_limit_minor}`)
+          } else {
+            const approved = await approveRaise(ctx, proposalID, String(made.structuredContent?.name ?? ''))
+            const now = await lens.agentRules(user, madeID) as MinorRules
+            ctx.evidence.push({ note: 'the new agent\'s rules once the owner approved the raise', answer: JSON.stringify({ daily_limit_minor: now.daily_limit_minor }) })
+            if (approved !== undefined) wrong.push(approved)
+            else if (now.daily_limit_minor !== raised) wrong.push(`approved with the passkey, the daily limit must read ${raised}; it reads ${now.daily_limit_minor}`)
           }
         }
 
@@ -198,9 +237,43 @@ export function connectChat(): Scenario {
       return {
         pass: true,
         detail: `over the MCP SDK: send_payment paid ${INSIDE_MINOR} ${CURRENCY} minor once (${paid}); ${ABOVE_MINOR} answered pending approval with the ` +
-          'link and nothing moved; create_agent made an agent with the limits set on Settings and refused one above them; a raise from the chat saved ' +
-          'nothing; open_topup gave the top-up link',
+          `link and nothing moved; pay_invoice paid a request of ${REQUEST_ULXC} µLXC once under one key, sent twice; create_agent made an agent with the ` +
+          'limits set on Settings and refused one above them; a raise from the chat saved nothing until the owner approved it with a passkey on ' +
+          'Approvals; open_topup gave the top-up link',
       }
     },
+  }
+}
+
+/**
+ * B52.42 — the owner turns on a passkey, finds the assistant's raise on Approvals in words, and approves it there, signed: a
+ * reason when any of it does not hold.
+ */
+async function approveRaise(ctx: ScenarioCtx, id: string, agentName: string): Promise<string | undefined> {
+  // B68.7 — what waits for a yes is on Chats.
+  const page = await ctx.app.tab('/chats')
+  try {
+    const made = await turnOnPasskey(ctx, page)
+    if (made !== undefined) return made
+    const signed: boolean[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith(`/limit-requests/${id}/approve`)) signed.push((r.postData() ?? '').includes('"assertion"'))
+    })
+    await page.goto(new URL('/chats', page.url()).toString())
+    await settled(page)
+    const row = page.locator(`[data-limit-request="${id}"]`)
+    const rowWords = (await row.innerText().catch(() => '')).trim()
+    ctx.evidence.push({ note: `the raise on Approvals: ${rowWords.slice(0, 300)}` })
+    if (!rowWords.includes(`Raise ${agentName}’s limits`)) return `Approvals must list the assistant's raise in words; its row reads "${rowWords.slice(0, 200)}"`
+    await row.getByRole('button', { name: 'Review' }).click()
+    const approve = page.getByRole('dialog', { name: `Raise ${agentName}’s limits` }).getByRole('button', { name: 'Approve with your passkey' })
+    await approve.waitFor({ timeout: 10_000 }).catch(() => undefined)
+    if (!(await approve.isVisible().catch(() => false))) return 'Review on Approvals shows no Approve with your passkey for the raise'
+    await approve.click()
+    await page.getByText(`Approved. ${agentName}’s new limits apply now.`).waitFor({ timeout: 30_000 }).catch(() => undefined)
+    if (signed.at(-1) !== true) return `Approve on Approvals must go up signed with the passkey; it ${signed.length === 0 ? 'sent nothing' : 'went up unsigned'}`
+    return undefined
+  } finally {
+    await page.close()
   }
 }

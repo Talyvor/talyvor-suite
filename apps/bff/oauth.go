@@ -63,7 +63,7 @@ var oauthScopes = []struct{ name, words string }{
 	{"invoices:draft", "Draft invoices and payees"},
 	{"payments:prepare", "Prepare payments for you to approve"},
 	{"payments:send", "Pay from your agents within the limits you set"},
-	{"agents:write", "Create and pause your agents, and lower their limits"},
+	{"agents:write", "Create and pause your agents, lower their limits and ask you to raise them"},
 }
 
 func oauthScopeNames() []string {

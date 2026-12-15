@@ -49,6 +49,7 @@ import { TaskSays, stoppedSentence } from './PaymentProof'
 import { ListFileDownload } from './ListFile'
 import { AwaitingCryptoSend, useCryptoSendsWaiting } from './AgentCryptoSend'
 import { LIMIT_REQUESTS_KEY, LimitRequestRow, agentLimitRequests } from './LimitRequests'
+import { useAssistantName } from './ConnectAI'
 import { useDecisionRecord } from './decisionRecord'
 
 // B28.7 — the sidebar is wallet-first: Approvals and Statements are destinations of their own, not
@@ -177,6 +178,12 @@ function whereOf(a: AgentApproval, agentName: string, what: string): string | nu
   return what.includes(where) ? null : where
 }
 
+/** B52.42 — "asked through Claude", for a request a connected assistant filed; nothing when `what` names it already. */
+function throughOf(assistant: string | null, what: string): string | null {
+  if (!assistant || what.includes(`asked by ${assistant}`)) return null
+  return `asked through ${assistant === 'A connected assistant' ? 'a connected assistant' : assistant}`
+}
+
 /** The amount as the sheet shows it: an account in another currency pays its own amount; otherwise the LXC, dollars first. */
 function amountOf(a: AgentApproval) {
   // B48.26 — another Talyvor agent's request to be paid asks in its own currency, never LXC.
@@ -275,8 +282,9 @@ function ApprovalsPage() {
   const agents = book.data?.agents ?? []
   const agentOf = (id: string) => agents.find((x) => x.id === id)
   const nameOf = (id: string) => agentOf(id)?.name ?? 'Your agent'
-
   const all = list.data?.approvals ?? []
+  // B52.42 — the connected assistant a request was asked through.
+  const assistantOf = useAssistantName(all.map((a) => a.connect_client_id))
   const waiting = all.filter((a) => a.status === 'pending')
   const requests = prepared.data?.requests ?? []
   const asked = (mandateRequests.data?.granted ?? []).filter((m) => m.status === 'requested')
@@ -555,7 +563,7 @@ function ApprovalsPage() {
                                   <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <WorkspaceLabel capability={approvalCapability(a, (id) => !!agentOf(id))} />
                                     <span>
-                                      {[what, whereOf(a, name, what), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
+                                      {[what, whereOf(a, name, what), throughOf(assistantOf(a.connect_client_id), what), a.expires_at ? `expires ${lower(expiresText(a.expires_at))}` : null]
                                         .filter(Boolean)
                                         .join(' · ')}
                                     </span>

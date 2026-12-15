@@ -81,19 +81,76 @@ func TestConnectSendPayment(t *testing.T) {
 		t.Fatalf("above the limits the assistant is told it waits for approval, with the link: %v", r)
 	}
 
-	a.cfg.connectPrepareOnly = true
+	a.cfg.connectPrepareOnly, a.cfg.lensConnectMintKey = false, ""
 	before := len(lens.calls)
 	pay["amount_minor"], pay["idempotency_key"] = 400, "k-3"
-	if r = toolCall(t, a, token, "send_payment", pay); r["isError"] != true || !strings.Contains(text(r), "Nothing has been paid") {
-		t.Fatalf("prepare-only: %v", r)
-	}
-	if len(lens.calls) != before {
-		t.Fatalf("prepare-only must reach no Lens route: %v", lens.calls[before:])
-	}
-
-	a.cfg.connectPrepareOnly, a.cfg.lensConnectMintKey = false, ""
 	if r = toolCall(t, a, token, "send_payment", pay); r["isError"] != true || len(lens.calls) != before {
 		t.Fatalf("without the mint key nothing is minted or paid: %v %v", r, lens.calls[before:])
+	}
+}
+
+// TestConnectPrepareOnlyFilesAnApproval is B52.42: with the prepare-only setting, send_payment and pay_invoice mint their
+// token with payments:prepare alone, so Lens files one approval for a payment inside the rules and pays nothing, and the
+// assistant is given the approval and its link.
+func TestConnectPrepareOnlyFilesAnApproval(t *testing.T) {
+	a, lens, token := agentsApp(t)
+	a.cfg.connectPrepareOnly = true
+	pay := map[string]any{"agent_id": "agt-1", "to_agent_id": "agt-2", "amount_minor": 400, "currency": "GBP", "idempotency_key": "k-p"}
+	r := toolCall(t, a, token, "send_payment", pay)
+	if s := structured(r); r["isError"] != false || s["status"] != "pending_approval" || s["approval_id"] != "apr-prep" ||
+		s["approval_url"] != oauthOrigin+"/approvals" || !strings.Contains(text(r), "Nothing has been paid") {
+		t.Fatalf("prepare-only send_payment inside the limits files an approval: %v", r)
+	}
+	if mint := lens.sent["POST /v1/auth/connect-token"]; len(mint["scopes"].([]any)) != 1 || mint["scopes"].([]any)[0] != "payments:prepare" {
+		t.Fatalf("prepare-only mints payments:prepare alone: %v", mint)
+	}
+	if got := lens.count("POST /v1/workspaces/ws-ada/agents/agt-1/pay Bearer jwt-connect-prepare k-p"); got != 1 {
+		t.Fatalf("the payment goes once, on the payments:prepare token: %v", lens.calls)
+	}
+
+	r = toolCall(t, a, token, "pay_invoice", map[string]any{"request_id": "mr-in", "idempotency_key": "k-pi"})
+	if s := structured(r); r["isError"] != false || s["status"] != "pending_approval" || s["approval_id"] != "apr-mr" || s["approval_url"] != oauthOrigin+"/approvals" {
+		t.Fatalf("prepare-only pay_invoice files an approval: %v", r)
+	}
+	if got := lens.count("POST /v1/workspaces/ws-ada/money-requests/mr-in/accept Bearer jwt-connect-prepare k-pi"); got != 1 {
+		t.Fatalf("the request is answered once, on the payments:prepare token: %v", lens.calls)
+	}
+}
+
+// TestConnectPayInvoice is B52.42's pay_invoice: a request made of one of the person's agents is paid once, from that
+// agent, on a Connect token minted for it alone; above its rules the assistant is given the approval and its link; a
+// request the person's agents made, or one already answered, is paid by nobody and reaches no mint.
+func TestConnectPayInvoice(t *testing.T) {
+	a, lens, token := agentsApp(t)
+	r := toolCall(t, a, token, "pay_invoice", map[string]any{"request_id": "mr-in", "idempotency_key": "k-i"})
+	if s := structured(r); r["isError"] != false || s["status"] != "paid" || s["request"].(map[string]any)["transfer_id"] != "tr-1" {
+		t.Fatalf("pay_invoice inside the rules pays: %v", r)
+	}
+	if got := lens.count("POST /v1/workspaces/ws-ada/money-requests/mr-in/accept Bearer jwt-connect k-i"); got != 1 {
+		t.Fatalf("the request is paid once on the Connect token with the idempotency key: %v", lens.calls)
+	}
+	if mint := lens.sent["POST /v1/auth/connect-token"]; mint["agent_id"] != "agt-1" || mint["client_id"] != "c-seed" || mint["scopes"].([]any)[0] != "payments:send" {
+		t.Fatalf("the token pays from the agent the request was made of, for this assistant: %v", mint)
+	}
+
+	lens.acceptAbove = true
+	r = toolCall(t, a, token, "pay_invoice", map[string]any{"request_id": "mr-in", "idempotency_key": "k-i2"})
+	if s := structured(r); r["isError"] != false || s["status"] != "pending_approval" || s["approval_id"] != "apr-mr" ||
+		s["approval_url"] != oauthOrigin+"/approvals" || !strings.Contains(text(r), "Nothing has been paid") {
+		t.Fatalf("above the rules the assistant is given the approval and its link: %v", r)
+	}
+
+	// A request the person's agents made, or none, reaches no mint; one already accepted is asked again, and Lens answers
+	// it only for the Idempotency-Key that paid it.
+	mints := lens.count("POST /v1/auth/connect-token")
+	for _, id := range []string{"mr-out", "mr-none", "mr-done"} {
+		if r = toolCall(t, a, token, "pay_invoice", map[string]any{"request_id": id, "idempotency_key": "k-" + id}); r["isError"] != true {
+			t.Fatalf("%s is not waiting on the person's agents: %v", id, r)
+		}
+	}
+	if lens.count("POST /v1/auth/connect-token") != mints+1 || lens.count("POST /v1/workspaces/ws-ada/money-requests/mr-out") != 0 ||
+		lens.count("POST /v1/workspaces/ws-ada/money-requests/mr-done/accept Bearer jwt-connect k-mr-done") != 1 {
+		t.Fatalf("only the request made of the person's agent reaches Lens: %v", lens.calls)
 	}
 }
 
@@ -188,13 +245,28 @@ func TestConnectSetAgentLimits(t *testing.T) {
 	s := structured(r)
 	waiting, _ := s["waiting"].(map[string]any)
 	if s["applied"].(map[string]any)["max_per_payment_minor"] != float64(200) || waiting["daily_limit_minor"] != float64(9000) ||
-		!strings.Contains(text(r), oauthOrigin+"/agents") {
-		t.Fatalf("the raise waits for the person: %v", r)
+		s["proposal_id"] != "rp-1" || s["approval_url"] != oauthOrigin+"/approvals" || !strings.Contains(text(r), oauthOrigin+"/approvals") {
+		t.Fatalf("the raise waits for the person's passkey, with the link: %v", r)
+	}
+	// B52.42: the raise is filed as a proposal on the person's own credential, over the rules as lowered, with every
+	// other rule kept; it is never PUT.
+	if got := lens.count("POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals Bearer jwt-for-ws-ada"); got != 1 {
+		t.Fatalf("one proposal on the person's credential: %v", lens.calls)
+	}
+	proposed, _ := lens.sent["POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals"]["rules"].(map[string]any)
+	if proposed["daily_limit_minor"] != float64(9000) || proposed["max_per_payment_minor"] != float64(200) || proposed["approval_above_minor"] != float64(300) ||
+		proposed["max_commitment_ulxc"] != float64(7000) || len(proposed["allowed_models"].([]any)) != 1 {
+		t.Fatalf("the proposal is the rules in force, lowered, with the raise: %v", proposed)
 	}
 
 	before := lens.count("PUT ")
-	if r = toolCall(t, a, token, "set_agent_limits", map[string]any{"agent_id": "agt-1", "currency": "GBP", "daily_limit_minor": 0}); r["isError"] != false || lens.count("PUT ") != before {
-		t.Fatalf("removing a limit is a raise and saves nothing: %v", r)
+	proposals := lens.count("POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals")
+	if r = toolCall(t, a, token, "set_agent_limits", map[string]any{"agent_id": "agt-1", "currency": "GBP", "daily_limit_minor": 0}); r["isError"] != false ||
+		lens.count("PUT ") != before || lens.count("POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals") != proposals+1 {
+		t.Fatalf("removing a limit is a raise: it saves nothing and is filed for the passkey: %v", r)
+	}
+	if lens.sent["POST /v1/workspaces/ws-ada/agents/agt-1/rules/proposals"]["rules"].(map[string]any)["daily_limit_minor"] != float64(0) {
+		t.Fatalf("the proposal removes the daily limit: %v", lens.sent)
 	}
 }
 

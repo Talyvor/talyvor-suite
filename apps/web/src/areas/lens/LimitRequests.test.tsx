@@ -12,7 +12,7 @@ const ASKED = {
   id: 'rprop_1', status: 'pending', agent_id: 'agt_1', filed_by: 'agent', daily_limit_minor: 2000, currency: 'USD',
   reason: 'A larger crawl today', created_at: '2026-11-29T02:00:00Z', changes: [], rules: {},
 }
-// A proposal the owner's assistant filed is not an agent's limit request.
+// B52.42 — a raise the owner's connected assistant filed (set_agent_limits) waits here too, for the passkey.
 const BY_ASSISTANT = { id: 'rprop_2', status: 'pending', agent_id: 'agt_1', filed_by: 'owner', created_at: '2026-11-29T01:00:00Z', changes: [], rules: {} }
 
 function mockBff(passkeys: object[]) {
@@ -35,13 +35,15 @@ function mockBff(passkeys: object[]) {
     if (url === '/api/money/devices') return json({ devices: [] })
     if (url === '/api/money/mandates?status=requested') return json({ granted: [], received: [] })
     if (url === '/api/agents/limit-requests') return json({ proposals })
-    const action = /^\/api\/agents\/agt_1\/limit-requests\/rprop_1\/(challenge|approve|decline)$/.exec(url)
+    const action = /^\/api\/agents\/agt_1\/limit-requests\/(rprop_[12])\/(challenge|approve|decline)$/.exec(url)
     if (action) {
+      const [, id, what] = action
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      if (action[1] === 'challenge')
-        return json({ looser: true, changes: ['Daily limit $5.00 → $20.00'], challenge: 'Y2gw', allow_credentials: passkeys.length ? ['Y3JlZDE'] : [] })
-      proposals = proposals.filter((p) => (p as { id: string }).id !== 'rprop_1')
-      return json(action[1] === 'approve' ? { currency: 'USD', daily_limit_minor: 2000 } : { id: 'rprop_1', status: 'declined' })
+      if (what === 'challenge')
+        return json({ looser: true, changes: id === 'rprop_1' ? ['Daily limit $5.00 → $20.00'] : ['Daily limit $20.00 → $90.00', 'Monthly limit $100.00 → none'],
+          challenge: 'Y2gw', allow_credentials: passkeys.length ? ['Y3JlZDE'] : [] })
+      proposals = proposals.filter((p) => (p as { id: string }).id !== id)
+      return json(what === 'approve' ? { currency: 'USD', daily_limit_minor: 2000 } : { id, status: 'declined' })
     }
     return new Response('null', { status: 404 })
   })
@@ -75,11 +77,10 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     expect(row.closest('[data-design]')).toHaveAttribute('data-design', 'pocket')
     expect(row.textContent).toContain('Researcher asks for a daily limit of $20.00')
     expect(row.textContent).toContain('“A larger crawl today” · asked')
-    // The assistant's proposal is not listed as an agent's request, and the count is the agent's one.
-    expect(document.querySelector('[data-limit-request="rprop_2"]')).toBeNull()
-    expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('1 waiting')
+    // The agent's request and the assistant's raise (B52.42) are both counted.
+    expect(screen.getByTestId('approvals-waiting')).toHaveTextContent('2 waiting')
     // B68.7 — the rail's count of what waits is on Chats.
-    expect(await screen.findByRole('link', { name: 'Chats 1 waiting' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Chats 2 waiting' })).toBeInTheDocument()
 
     // B57.236 — Review opens Pocket's approval sheet (w-home+sheet-A): the agent's face, the limit it asks for at the
     // sheet's size, what approving changes in Lens's words, when it asked, and Approve signed with the passkey.
@@ -118,5 +119,33 @@ describe('an agent’s request for a higher daily limit on Approvals (B28.44)', 
     expect(await screen.findByText('Declined. Researcher’s daily limit stays as it was.')).toBeInTheDocument()
     expect(calls.filter((c) => !c.url.endsWith('/challenge'))).toEqual([{ url: '/api/agents/agt_1/limit-requests/rprop_1/decline', body: {} }])
     expect(get).not.toHaveBeenCalled()
+  })
+
+  it('B52.42: a raise a connected assistant filed waits for the passkey, says what it changes, and applies only once approved', async () => {
+    const calls = mockBff([PASSKEY])
+    const get = vi.fn().mockResolvedValue({ rawId: new Uint8Array([1]).buffer,
+      response: { clientDataJSON: new Uint8Array([2]).buffer, authenticatorData: new Uint8Array([3]).buffer, signature: new Uint8Array([4]).buffer } })
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true })
+    window.history.pushState({}, '', '/chats')
+    render(<App />)
+    const row = (await screen.findByText('Raise Researcher’s limits')).closest<HTMLElement>('[data-limit-request="rprop_2"]')!
+    expect(row.textContent).toContain('Asked through a connected assistant · asked')
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Review' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Raise Researcher’s limits' })
+    expect(await within(sheet).findByText('Daily limit $20.00 → $90.00')).toBeInTheDocument()
+    expect(within(sheet).getByText('Monthly limit $100.00 → none')).toBeInTheDocument()
+    expect(within(sheet).getByText(/This approves these changes only\. Approving asks for your passkey\./)).toBeInTheDocument()
+    expect(calls.map((c) => c.url)).toEqual(['/api/agents/agt_1/limit-requests/rprop_2/challenge'])
+    expect(get).not.toHaveBeenCalled()
+
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Approve with your passkey' }))
+    expect(await screen.findByText('Approved. Researcher’s new limits apply now.')).toBeInTheDocument()
+    expect(calls.at(-1)).toEqual({
+      url: '/api/agents/agt_1/limit-requests/rprop_2/approve',
+      body: { assertion: { credential_id: 'AQ', client_data_json: 'Ag', authenticator_data: 'Aw', signature: 'BA' } },
+    })
+    expect(get).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(document.querySelector('[data-limit-request="rprop_2"]')).toBeNull())
   })
 })
