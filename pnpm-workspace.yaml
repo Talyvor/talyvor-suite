@@ -33,6 +33,12 @@ overrides:
   # ranges (^2.0.5, ^4.11.4) already take the fixed releases.
   '@hono/node-server@<2.1.6': ^2.1.6
   hono@<4.13.16: ^4.13.16
+  # B43.73 — the audit gate went red beside vite 6.4.6: semver (GHSA-rfgr-cjwv-66j6) through typescript-eslint and
+  # @babel/core, patched in 7.8.6 and 6.3.2, and parse5 (GHSA-wp8c-jm64-5g84) through jsdom 25, patched only in 8.1.1
+  # (jsdom 27 takes parse5 ^8; talyvor-track #273 forced the same).
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  'semver@>=6.0.0 <6.3.2': ^6.3.2
+  'parse5@<8.1.1': ^8.1.1
   # B43.54 — dompurify <3.5.0 (GHSA-hrxw-jjj6-2g2j) also reaches apps/web through mermaid, whose range (^3.4.17) takes the fix.
   dompurify@<3.5.0: ^3.5.0
   # B43.59 — cross-spawn <7.1.1 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) comes in through
