@@ -51,6 +51,8 @@ overrides:
   # under 9.13.1, were published without the trusted-publisher provenance earlier releases carry, so trustPolicy refuses
   # them; pino 10.1.0 has it, and rtc-node calls only pino's logger, which 10 keeps (10 drops Node 18).
   '@livekit/rtc-node>pino': 10.1.0
+  # B43.74 — es-toolkit <1.53.1 (GHSA-mc5p-3gj7-h877) reaches apps/web through mermaid, whose range (^1.45.1) takes the fix.
+  es-toolkit@<1.53.1: ^1.53.1
 # Each ignore is an advisory with no fix to take. Drop the line when its condition stops holding.
 auditConfig:
   ignoreGhsas:
